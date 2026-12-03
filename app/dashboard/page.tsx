@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { money } from "@/lib/utils";
+import { useBusinessRole } from "@/lib/business-context";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { Briefcase, Users, Receipt, TrendingUp, ArrowRight } from "lucide-react";
 
@@ -16,6 +17,7 @@ type DashboardStats = {
 
 export default function DashboardPage() {
   const supabase = useMemo(() => createClient(), []);
+  const role = useBusinessRole();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [currency, setCurrency] = useState("ZAR");
@@ -113,7 +115,7 @@ export default function DashboardPage() {
       )}
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
-        {cards.map((card) => (
+        {visibleCards.map((card) => (
           <div key={card.label} className="card p-4 md:p-5">
             <div className={`w-9 h-9 rounded-lg grid place-items-center ${card.color}`}>
               <card.icon className="h-4 w-4" />
@@ -154,7 +156,7 @@ export default function DashboardPage() {
                   <div className="flex-1 min-w-0">
                     <p className="font-medium truncate">{job.title}</p>
                     <p className="text-xs text-slate-500 truncate">
-                      {job.scheduled_date || "Unscheduled"} · {money(Number(job.estimated_hours) * Number(job.labor_rate), currency)}
+                      {job.scheduled_date || "Unscheduled"}{role !== "employee" ? ` · ${money(Number(job.estimated_hours) * Number(job.labor_rate), currency)}` : ""}
                     </p>
                   </div>
                   <StatusBadge status={job.status} />
