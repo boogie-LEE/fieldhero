@@ -8,11 +8,13 @@ const SetBusinessCurrencyContext = createContext<(currency: string) => void>(() 
 type BusinessTaxSettings = { rate: number; label: string };
 const BusinessTaxContext = createContext<BusinessTaxSettings>({ rate: 0, label: "VAT" });
 const SetBusinessTaxContext = createContext<(settings: BusinessTaxSettings) => void>(() => {});
+const BusinessRoleContext = createContext("employee");
 
 export function BusinessProvider({ children }: { children: React.ReactNode }) {
   const supabase = useMemo(() => createClient(), []);
   const [currency, setCurrency] = useState("ZAR");
   const [taxSettings, setTaxSettings] = useState<BusinessTaxSettings>({ rate: 0, label: "VAT" });
+  const [role, setRole] = useState("employee");
 
   useEffect(() => {
     let active = true;
@@ -23,12 +25,13 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
 
       const { data: membership } = await supabase
         .from("business_members")
-        .select("business_id")
+        .select("business_id, role")
         .eq("user_id", auth.user.id)
         .limit(1)
         .maybeSingle();
 
       if (!membership?.business_id) return;
+      if (active) setRole(membership.role || "employee");
 
       const { data: business } = await supabase
         .from("businesses")
@@ -78,3 +81,4 @@ export function useBusinessTax() {
 export function useSetBusinessTax() {
   return useContext(SetBusinessTaxContext);
 }
+\nexport function useBusinessRole() {\n  return useContext(BusinessRoleContext);\n}\n
