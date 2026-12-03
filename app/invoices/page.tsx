@@ -7,6 +7,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { useToast } from "@/components/ui/Toast";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { LineItemsEditor } from "@/components/jobs/LineItemsEditor";
+import { printDocument } from "@/lib/print-document";
 import { money, formatDate } from "@/lib/utils";
 import { Receipt, Plus, Pencil, Trash2, Bell, CheckCircle2 } from "lucide-react";
 import type { Invoice, Customer, LineItem } from "@/lib/types";
@@ -200,6 +201,7 @@ export default function InvoicesPage() {
                       <p className="text-xs text-slate-500">Paid {money(i.amount_paid, currency)} · Balance {money(Math.max(0, Number(i.total) - Number(i.amount_paid || 0)), currency)}</p>
                     </div>
                     <div className="flex gap-1 flex-wrap">
+                      <button className="btn-secondary" onClick={async () => { const { data } = await supabase.from("businesses").select("name").eq("id", i.business_id).maybeSingle(); if (!data) { push("Business details unavailable", "error"); return; } if (!printDocument({title:"Invoice", reference:i.invoice_number || "", customer:c?.name || "", business:data.name, currency, items:i.line_items, subtotal:i.subtotal, tax:i.tax, total:i.total, paid:i.amount_paid })) push("Allow popups to print this document", "error"); }}>Print / PDF</button>
                       {i.status !== "paid" && (
                         <>
                           <button className="btn-secondary text-xs" onClick={() => reminder(i)}><Bell className="h-3.5 w-3.5" /> Remind</button>
