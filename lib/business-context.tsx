@@ -8,20 +8,20 @@ const SetBusinessCurrencyContext = createContext<(currency: string) => void>(() 
 type BusinessTaxSettings = { rate: number; label: string };
 const BusinessTaxContext = createContext<BusinessTaxSettings>({ rate: 0, label: "VAT" });
 const SetBusinessTaxContext = createContext<(settings: BusinessTaxSettings) => void>(() => {});
-const BusinessRoleContext = createContext("employee");
+const BusinessRoleContext = createContext("loading");
 
 export function BusinessProvider({ children }: { children: React.ReactNode }) {
   const supabase = useMemo(() => createClient(), []);
   const [currency, setCurrency] = useState("ZAR");
   const [taxSettings, setTaxSettings] = useState<BusinessTaxSettings>({ rate: 0, label: "VAT" });
-  const [role, setRole] = useState("employee");
+  const [role, setRole] = useState("loading");
 
   useEffect(() => {
     let active = true;
 
     async function loadCurrency() {
       const { data: auth } = await supabase.auth.getUser();
-      if (!auth.user) return;
+      if (!auth.user) {\n        if (active) setRole("employee");\n        return;\n      }
 
       const { data: membership } = await supabase
         .from("business_members")
@@ -30,7 +30,7 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
         .limit(1)
         .maybeSingle();
 
-      if (!membership?.business_id) return;
+      if (!membership?.business_id) {\n        if (active) setRole("employee");\n        return;\n      }
       if (active) setRole(membership.role || "employee");
 
       const { data: business } = await supabase
