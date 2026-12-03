@@ -320,7 +320,7 @@ begin
   ) as links(source_table,source_column,target_table) loop
     execute format('alter table public.%I add constraint %I foreign key (business_id,%I) references public.%I(business_id,id)', rel.source_table, rel.source_table || '_' || rel.source_column || '_tenant_fk', rel.source_column, rel.target_table);
   end loop;
-end $;
+end $$;
 
 -- Employees may change only job status and upload evidence for jobs assigned to them.
 -- All other job edits remain manager-only through the table RLS policy.
