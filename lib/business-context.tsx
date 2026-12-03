@@ -21,7 +21,10 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
 
     async function loadCurrency() {
       const { data: auth } = await supabase.auth.getUser();
-      if (!auth.user) {\n        if (active) setRole("employee");\n        return;\n      }
+      if (!auth.user) {
+        if (active) setRole("employee");
+        return;
+      }
 
       const { data: membership } = await supabase
         .from("business_members")
@@ -30,7 +33,10 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
         .limit(1)
         .maybeSingle();
 
-      if (!membership?.business_id) {\n        if (active) setRole("employee");\n        return;\n      }
+      if (!membership?.business_id) {
+        if (active) setRole("employee");
+        return;
+      }
       if (active) setRole(membership.role || "employee");
 
       const { data: business } = await supabase
@@ -81,4 +87,7 @@ export function useBusinessTax() {
 export function useSetBusinessTax() {
   return useContext(SetBusinessTaxContext);
 }
-\nexport function useBusinessRole() {\n  return useContext(BusinessRoleContext);\n}\n
+
+export function useBusinessRole() {
+  return useContext(BusinessRoleContext);
+}
