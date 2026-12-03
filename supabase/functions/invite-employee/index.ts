@@ -64,6 +64,19 @@ Deno.serve(async (request) => {
   if (allowed.length > 1) return json({ error: "Your account belongs to more than one business. Select a workspace before inviting." }, 409);
 
   const businessId = allowed[0].business_id;
+  const { data: employee, error: employeeError } = await admin
+    .from("employees")
+    .select("id, active")
+    .eq("business_id", businessId)
+    .ilike("email", email)
+    .limit(1)
+    .maybeSingle();
+
+  if (employeeError) return json({ error: employeeError.message }, 500);
+  if (!employee || employee.active === false) {
+    return json({ error: "Add an active employee profile with this email address before sending an invitation." }, 400);
+  }
+
   if (email === (authData.user.email ?? "").toLowerCase()) {
     return json({ error: "You cannot invite your own account." }, 400);
   }
