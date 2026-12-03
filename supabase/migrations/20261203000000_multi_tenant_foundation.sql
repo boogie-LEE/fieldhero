@@ -30,6 +30,18 @@ create table if not exists public.business_members (
 create index if not exists business_members_user_id_idx on public.business_members(user_id);
 create index if not exists business_members_business_id_idx on public.business_members(business_id);
 
+create table if not exists public.business_invites (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid not null references public.businesses(id) on delete cascade,
+  email text not null,
+  role text not null default 'employee' check (role in ('admin','manager','employee')),
+  invited_by uuid not null references auth.users(id) on delete cascade,
+  expires_at timestamptz not null default (now() + interval '7 days'),
+  accepted_at timestamptz,
+  created_at timestamptz not null default now(),
+  unique (business_id, email)
+);
+
 create table if not exists public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   full_name text,
@@ -97,16 +109,51 @@ declare
   new_business_id uuid;
   business_name text;
   person_name text;
+  invite_record public.business_invites%rowtype;
+  invite_value text;
 begin
   person_name := nullif(trim(coalesce(new.raw_user_meta_data ->> 'full_name', '')), '');
-  business_name := nullif(trim(coalesce(new.raw_user_meta_data ->> 'business_name', '')), '');
-  if business_name is null then
-    business_name := coalesce(person_name, split_part(new.email, '@', 1)) || '''s Business';
-  end if;
 
   insert into public.profiles (id, full_name)
   values (new.id, person_name)
   on conflict (id) do update set full_name = excluded.full_name;
+
+  -- Invited employees join the inviter's existing workspace. The invite UUID is
+  -- generated and stored by the service-role Edge Function, never by the browser.
+  invite_value := nullif(new.raw_user_meta_data ->> 'fieldhero_invite_id', '');
+  if invite_value is not null then
+    select * into invite_record
+    from public.business_invites
+    where id = invite_value::uuid
+      and lower(email) = lower(new.email)
+      and accepted_at is null
+      and expires_at > now()
+    for update;
+
+    if invite_record.id is null then
+      raise exception 'This FieldHero invitation is invalid or has expired';
+    end if;
+
+    insert into public.business_members (business_id, user_id, role)
+    values (invite_record.business_id, new.id, invite_record.role)
+    on conflict (business_id, user_id) do nothing;
+
+    update public.business_invites
+    set accepted_at = now()
+    where id = invite_record.id;
+
+    if to_regclass('public.employees') is not null then
+      execute 'update public.employees set auth_user_id = $1 where business_id = $2 and lower(email) = lower($3)'
+      using new.id, invite_record.business_id, new.email;
+    end if;
+
+    return new;
+  end if;
+
+  business_name := nullif(trim(coalesce(new.raw_user_meta_data ->> 'business_name', '')), '');
+  if business_name is null then
+    business_name := coalesce(person_name, split_part(new.email, '@', 1)) || '''s Business';
+  end if;
 
   insert into public.businesses (name, email)
   values (business_name, new.email)
@@ -188,6 +235,9 @@ begin
   foreach v_table_name in array array['customers','employees','jobs','quotes','invoices'] loop
     if to_regclass('public.' || v_table_name) is not null then
       execute format('alter table public.%I add column if not exists business_id uuid references public.businesses(id) on delete cascade', v_table_name);
+      if v_table_name = 'employees' then
+        execute 'alter table public.employees add column if not exists auth_user_id uuid references auth.users(id) on delete set null';
+      end if;
       execute format('create index if not exists %I on public.%I(business_id)', v_table_name || '_business_id_idx', v_table_name);
       -- Backfill records according to the legacy user_id owner mapping.
       if exists (
@@ -217,6 +267,12 @@ begin
     end if;
   end loop;
 end $$;
+
+alter table public.business_invites enable row level security;
+grant select on public.business_invites to authenticated;
+drop policy if exists business_invites_read_manager on public.business_invites;
+create policy business_invites_read_manager on public.business_invites
+for select to authenticated using (public.can_manage_business(business_id));
 
 alter table public.businesses enable row level security;
 alter table public.business_members enable row level security;
