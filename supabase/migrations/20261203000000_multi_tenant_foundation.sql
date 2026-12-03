@@ -329,7 +329,18 @@ create policy businesses_update_manager on public.businesses
 for update to authenticated using (public.can_manage_business(id))
 with check (public.can_manage_business(id));
 
-drop policy if exists profiles_read_self on public.profiles;
+do $
+declare
+  profile_policy record;
+begin
+  for profile_policy in
+    select policyname from pg_policies
+    where schemaname = 'public' and tablename = 'profiles'
+  loop
+    execute format('drop policy %I on public.profiles', profile_policy.policyname);
+  end loop;
+end $;
+
 create policy profiles_read_self on public.profiles for select to authenticated
 using (id = (select auth.uid()));
 drop policy if exists profiles_update_self on public.profiles;
