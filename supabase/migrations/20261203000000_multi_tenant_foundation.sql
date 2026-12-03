@@ -301,6 +301,27 @@ begin
   end loop;
 end $$;
 
+-- Enforce tenant consistency for linked records.
+do $
+declare
+  t text;
+  rel record;
+begin
+  foreach t in array array['customers','employees','jobs','quotes','invoices'] loop
+    execute format('alter table public.%I add constraint %I unique (business_id,id)', t, t || '_business_id_id_key');
+  end loop;
+  for rel in select * from (values
+    ('jobs','customer_id','customers'),
+    ('jobs','assigned_employee_id','employees'),
+    ('quotes','customer_id','customers'),
+    ('quotes','job_id','jobs'),
+    ('invoices','customer_id','customers'),
+    ('invoices','job_id','jobs')
+  ) as links(source_table,source_column,target_table) loop
+    execute format('alter table public.%I add constraint %I foreign key (business_id,%I) references public.%I(business_id,id)', rel.source_table, rel.source_table || '_' || rel.source_column || '_tenant_fk', rel.source_column, rel.target_table);
+  end loop;
+end $;
+
 -- Employees may change only job status and upload evidence for jobs assigned to them.
 -- All other job edits remain manager-only through the table RLS policy.
 create or replace function public.employee_update_job_status(target_job_id uuid, new_status text)
@@ -445,6 +466,7 @@ as $function$
       join public.employees e on e.id = j.assigned_employee_id
       where j.id = target_job_id
         and j.business_id = target_business_id
+        and e.business_id = j.business_id
         and e.active is true
         and e.auth_user_id = (select auth.uid())
         and public.is_business_member(target_business_id)
