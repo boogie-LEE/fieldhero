@@ -10,12 +10,14 @@ import { LineItemsEditor } from "@/components/jobs/LineItemsEditor";
 import { money, formatDate } from "@/lib/utils";
 import { Receipt, Plus, Pencil, Trash2, Bell, CheckCircle2 } from "lucide-react";
 import type { Invoice, Customer, LineItem } from "@/lib/types";
+import { useBusinessCurrency } from "@/lib/business-context";
 
 const empty = { customer_id: "", invoice_number: "", line_items: [] as LineItem[], tax: 0, amount_paid: 0, status: "unpaid", due_date: "" };
 
 export default function InvoicesPage() {
   const supabase = createClient();
   const { push } = useToast();
+  const currency = useBusinessCurrency();
   const [loading, setLoading] = useState(true);
   const [items, setItems] = useState<Invoice[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
@@ -88,7 +90,7 @@ export default function InvoicesPage() {
     const c = customers.find((x) => x.id === i.customer_id);
     const subject = encodeURIComponent(`Payment reminder: ${i.invoice_number}`);
     const body = encodeURIComponent(
-      `Hi ${c?.name || "there"},\n\nThis is a friendly reminder that invoice ${i.invoice_number} for ${money(i.total)} was due on ${formatDate(i.due_date)}.\n\nPlease let us know if you have any questions.\n\nThank you!`
+      `Hi ${c?.name || "there"},\n\nThis is a friendly reminder that invoice ${i.invoice_number} for ${money(i.total, currency)} was due on ${formatDate(i.due_date)}.\n\nPlease let us know if you have any questions.\n\nThank you!`
     );
     if (c?.email) window.location.href = `mailto:${c.email}?subject=${subject}&body=${body}`;
     else push("Customer has no email on file", "error");
@@ -137,7 +139,7 @@ export default function InvoicesPage() {
                         <StatusBadge status={i.status} />
                       </div>
                       <p className="font-medium mt-1 truncate">{c?.name || "—"}</p>
-                      <p className="text-xs text-slate-500">Due {formatDate(i.due_date)} · {money(i.total)}</p>
+                      <p className="text-xs text-slate-500">Due {formatDate(i.due_date)} · {money(i.total, currency)}</p>
                     </div>
                     <div className="flex gap-1 flex-wrap">
                       {i.status !== "paid" && (
@@ -176,12 +178,12 @@ export default function InvoicesPage() {
           <div><label className="label">Line items</label>
             <LineItemsEditor items={form.line_items || []} onChange={(v) => setForm({ ...form, line_items: v })} /></div>
           <div className="grid grid-cols-2 gap-3">
-            <div><label className="label">Tax ($)</label><input className="input" type="number" step="0.01" value={form.tax} onChange={(e) => setForm({ ...form, tax: e.target.value })} /></div>
-            <div><label className="label">Amount paid ($)</label><input className="input" type="number" step="0.01" value={form.amount_paid} onChange={(e) => setForm({ ...form, amount_paid: e.target.value })} /></div>
+            <div><label className="label">Tax ({currency})</label><input className="input" type="number" step="0.01" value={form.tax} onChange={(e) => setForm({ ...form, tax: e.target.value })} /></div>
+            <div><label className="label">Amount paid ({currency})</label><input className="input" type="number" step="0.01" value={form.amount_paid} onChange={(e) => setForm({ ...form, amount_paid: e.target.value })} /></div>
           </div>
           <div><label className="label">Due date</label><input className="input" type="date" value={form.due_date || ""} onChange={(e) => setForm({ ...form, due_date: e.target.value })} /></div>
           <div className="rounded-lg bg-slate-50 px-3 py-2 text-sm flex justify-between">
-            <span className="text-slate-500">Total</span><span className="font-semibold">{money(total())}</span>
+            <span className="text-slate-500">Total</span><span className="font-semibold">{money(total(), currency)}</span>
           </div>
         </div>
       </Modal>
