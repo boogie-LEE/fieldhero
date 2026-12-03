@@ -263,7 +263,7 @@ begin
       if v_table_name = 'jobs' then
         execute 'create policy fieldhero_tenant_select on public.jobs for select to authenticated using (
           public.can_manage_business(business_id)
-          or exists (select 1 from public.employees e where e.id = jobs.assigned_employee_id and e.business_id = jobs.business_id and e.auth_user_id = (select auth.uid()))
+          or exists (select 1 from public.employees e where e.id = jobs.assigned_employee_id and e.business_id = jobs.business_id and e.active is true\n        and e.active is true\n        and e.auth_user_id = (select auth.uid()))
         )';
         execute 'create policy fieldhero_tenant_insert on public.jobs for insert to authenticated with check (public.can_manage_business(business_id))';
         execute 'create policy fieldhero_tenant_update on public.jobs for update to authenticated using (public.can_manage_business(business_id)) with check (public.can_manage_business(business_id))';
@@ -272,7 +272,7 @@ begin
         execute 'create policy fieldhero_tenant_select on public.customers for select to authenticated using (
           public.can_manage_business(business_id)
           or exists (select 1 from public.jobs j join public.employees e on e.id = j.assigned_employee_id
-            where j.customer_id = customers.id and j.business_id = customers.business_id and e.auth_user_id = (select auth.uid()))
+            where j.customer_id = customers.id and j.business_id = customers.business_id and e.active is true\n        and e.active is true\n        and e.auth_user_id = (select auth.uid()))
         )';
         execute 'create policy fieldhero_tenant_insert on public.customers for insert to authenticated with check (public.can_manage_business(business_id))';
         execute 'create policy fieldhero_tenant_update on public.customers for update to authenticated using (public.can_manage_business(business_id)) with check (public.can_manage_business(business_id))';
@@ -316,7 +316,7 @@ begin
       join public.business_members bm on bm.business_id = e.business_id
       where e.id = j.assigned_employee_id
         and e.business_id = j.business_id
-        and e.auth_user_id = (select auth.uid())
+        and e.active is true\n        and e.active is true\n        and e.auth_user_id = (select auth.uid())
         and bm.user_id = (select auth.uid())
         and bm.role = 'employee'
     );
@@ -350,7 +350,7 @@ begin
   join public.business_members bm on bm.business_id = j.business_id
   where j.id = target_job_id
     and e.business_id = j.business_id
-    and e.auth_user_id = (select auth.uid())
+    and e.active is true\n        and e.active is true\n        and e.auth_user_id = (select auth.uid())
     and bm.user_id = (select auth.uid())
     and bm.role = 'employee';
 
@@ -436,7 +436,7 @@ as $
       join public.employees e on e.id = j.assigned_employee_id
       where j.id = target_job_id
         and j.business_id = target_business_id
-        and e.auth_user_id = (select auth.uid())
+        and e.active is true\n        and e.active is true\n        and e.auth_user_id = (select auth.uid())
     )
 $;
 
