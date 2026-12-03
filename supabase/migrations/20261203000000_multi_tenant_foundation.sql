@@ -329,7 +329,7 @@ begin
     raise exception 'This job is not assigned to your employee account';
   end if;
 end;
-$;
+$function$;
 
 create or replace function public.employee_set_job_photo(
   target_job_id uuid,
@@ -373,7 +373,7 @@ begin
     update public.jobs set after_photo_url = object_path where id = target_job_id;
   end if;
 end;
-$;
+$function$;
 
 revoke all on function public.employee_update_job_status(uuid, text) from public;
 revoke all on function public.employee_set_job_photo(uuid, text, text) from public;
@@ -409,7 +409,7 @@ create policy businesses_update_manager on public.businesses
 for update to authenticated using (public.can_manage_business(id))
 with check (public.can_manage_business(id));
 
-do $
+do $do$
 declare
   profile_policy record;
 begin
@@ -419,7 +419,7 @@ begin
   loop
     execute format('drop policy %I on public.profiles', profile_policy.policyname);
   end loop;
-end $;
+end $do$;
 
 create policy profiles_read_self on public.profiles for select to authenticated
 using (id = (select auth.uid()));
@@ -444,7 +444,7 @@ as $
         and e.active is true
         and e.auth_user_id = (select auth.uid())
     )
-$;
+$function$;
 
 revoke all on function public.can_access_job_photo(uuid, uuid) from public;
 grant execute on function public.can_access_job_photo(uuid, uuid) to authenticated;
