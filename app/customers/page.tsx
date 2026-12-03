@@ -132,9 +132,9 @@ export default function CustomersPage() {
           <div><label className="label">Address</label><input className="input" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} /></div>
           <div><label className="label">Notes</label><textarea className="input" rows={3} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></div>
         </div>
-      </Modal>
+      </Modal>}
 
-      <Confirm open={!!delTarget} onClose={() => setDelTarget(null)} onConfirm={confirmDelete} loading={deleting}
+      {canManage && <Confirm open={!!delTarget} onClose={() => setDelTarget(null)} onConfirm={confirmDelete} loading={deleting}
         title="Delete customer?" message={`This will delete "${delTarget?.name}" and all related jobs, quotes and invoices.`} />}
     </div>
   );
