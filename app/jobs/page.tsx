@@ -253,10 +253,10 @@ export default function JobsPage() {
                       {canManage && <span className="flex items-center gap-1 text-emerald-700"><DollarSign className="h-3 w-3" />Estimated profit: {money(profit(j), currency)}</span>}
                     </div>
                   </div>
-                  <div className="flex gap-1 shrink-0">
+                  {canManage && <div className="flex gap-1 shrink-0">
                     <button className="p-1.5 rounded hover:bg-slate-100" onClick={() => openEdit(j)}><Pencil className="h-3.5 w-3.5" /></button>
                     <button className="p-1.5 rounded hover:bg-red-50 text-red-600" onClick={() => setDelTarget(j)}><Trash2 className="h-3.5 w-3.5" /></button>
-                  </div>
+                  </div>}
                 </div>
 
                 <div className="grid grid-cols-2 gap-2 mt-3">
@@ -272,7 +272,7 @@ export default function JobsPage() {
                   {canManage && j.approval_status !== "approved" &&
                     <button className="btn-secondary text-xs text-emerald-700" onClick={() => setApproval(j, "approved")}><CheckCircle2 className="h-3.5 w-3.5" /> Approve</button>}
                   {canManage && j.approval_status !== "rejected" &&
-                    <button className="btn-secondary text-xs text-red-600" onClick={() => setApproval(j, "rejected")}><XCircle className="h-3.5 w-3.5" /> Reject</button>
+                    <button className="btn-secondary text-xs text-red-600" onClick={() => setApproval(j, "rejected")}><XCircle className="h-3.5 w-3.5" /> Reject</button>}
                 </div>
               </div>
             );
