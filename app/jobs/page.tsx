@@ -241,7 +241,7 @@ export default function JobsPage() {
                       <span className="flex items-center gap-1"><CalIcon className="h-3 w-3" /> {formatDate(j.scheduled_date)}</span>
                       {emp && <span>🧑‍🔧 {emp.name}</span>}
                       {j.address && <span className="flex items-center gap-1 truncate"><MapPin className="h-3 w-3" />{j.address}</span>}
-                      <span className="flex items-center gap-1 text-emerald-700"><DollarSign className="h-3 w-3" />Profit: {money(profit(j), currency)}</span>
+                      {canManage && <span className="flex items-center gap-1 text-emerald-700"><DollarSign className="h-3 w-3" />Profit: {money(profit(j), currency)}</span>}
                     </div>
                   </div>
                   <div className="flex gap-1 shrink-0">
