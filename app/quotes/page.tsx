@@ -10,12 +10,14 @@ import { LineItemsEditor } from "@/components/jobs/LineItemsEditor";
 import { money, formatDate } from "@/lib/utils";
 import { FileText, Plus, Pencil, Trash2 } from "lucide-react";
 import type { Quote, Customer, LineItem } from "@/lib/types";
+import { useBusinessCurrency } from "@/lib/business-context";
 
 const empty = { customer_id: "", quote_number: "", line_items: [] as LineItem[], tax: 0, status: "draft", notes: "", valid_until: "" };
 
 export default function QuotesPage() {
   const supabase = createClient();
   const { push } = useToast();
+  const currency = useBusinessCurrency();
   const [loading, setLoading] = useState(true);
   const [items, setItems] = useState<Quote[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
@@ -111,7 +113,7 @@ export default function QuotesPage() {
                       <StatusBadge status={q.status} />
                     </div>
                     <p className="font-medium mt-1 truncate">{c?.name || "—"}</p>
-                    <p className="text-xs text-slate-500">Total: {money(q.total)} · Valid until {formatDate(q.valid_until)}</p>
+                    <p className="text-xs text-slate-500">Total: {money(q.total, currency)} · Valid until {formatDate(q.valid_until)}</p>
                   </div>
                   <div className="flex gap-1">
                     <button className="p-1.5 rounded hover:bg-slate-100" onClick={() => openEdit(q)}><Pencil className="h-3.5 w-3.5" /></button>
@@ -143,11 +145,11 @@ export default function QuotesPage() {
           <div><label className="label">Line items</label>
             <LineItemsEditor items={form.line_items || []} onChange={(v) => setForm({ ...form, line_items: v })} /></div>
           <div className="grid grid-cols-2 gap-3">
-            <div><label className="label">Tax ($)</label><input className="input" type="number" step="0.01" value={form.tax} onChange={(e) => setForm({ ...form, tax: e.target.value })} /></div>
+            <div><label className="label">Tax ({currency})</label><input className="input" type="number" step="0.01" value={form.tax} onChange={(e) => setForm({ ...form, tax: e.target.value })} /></div>
             <div><label className="label">Valid until</label><input className="input" type="date" value={form.valid_until || ""} onChange={(e) => setForm({ ...form, valid_until: e.target.value })} /></div>
           </div>
           <div className="rounded-lg bg-slate-50 px-3 py-2 text-sm flex justify-between">
-            <span className="text-slate-500">Total</span><span className="font-semibold">{money(total())}</span>
+            <span className="text-slate-500">Total</span><span className="font-semibold">{money(total(), currency)}</span>
           </div>
           <div><label className="label">Notes</label><textarea className="input" rows={2} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></div>
         </div>
