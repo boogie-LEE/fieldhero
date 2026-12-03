@@ -72,6 +72,10 @@ Job photos are stored privately under:
 
 The app stores the object path in the job record and creates short-lived signed URLs for display.
 
+## Current scope
+
+The current reports cover invoice totals, payments received, outstanding balances, quote totals and job activity. They do not yet represent full net profit because FieldHero does not yet have a complete operating-expense ledger. Subscription checkout/recurring billing, plan enforcement and a platform-wide super-admin console also remain separate launch features; they are not falsely represented as completed here.
+
 ## Before production launch
 
 - Apply the migration to the correct Supabase project and verify all existing records were assigned to the intended business.
