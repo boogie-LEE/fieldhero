@@ -255,6 +255,11 @@ begin
       execute format('alter table public.%I alter column business_id set not null', v_table_name);
       execute format('drop trigger if exists set_fieldhero_business on public.%I', v_table_name);
       execute format('create trigger set_fieldhero_business before insert or update on public.%I for each row execute procedure public.assign_fieldhero_business()', v_table_name);
+    end if;
+  end loop;
+
+  foreach v_table_name in array array['customers','employees','jobs','quotes','invoices'] loop
+    if to_regclass('public.' || v_table_name) is not null then
       execute format('alter table public.%I enable row level security', v_table_name);
       for v_policy in select policyname from pg_policies
         where schemaname = 'public' and tablename = v_table_name
