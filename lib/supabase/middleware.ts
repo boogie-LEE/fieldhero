@@ -3,15 +3,18 @@ import { NextResponse, type NextRequest } from "next/server";
 
 export async function updateSession(request: NextRequest) {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const supabaseKey =
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
   if (!supabaseUrl || !supabaseKey) {
-    console.error("Supabase env vars missing in middleware, skipping auth.");
+    console.error(
+      "FieldHero Supabase configuration is missing. Set NEXT_PUBLIC_SUPABASE_URL and a public Supabase key."
+    );
     return NextResponse.next({ request });
   }
 
   let response = NextResponse.next({ request });
-
   const supabase = createServerClient(supabaseUrl, supabaseKey, {
     cookies: {
       get(name: string) {
@@ -32,25 +35,32 @@ export async function updateSession(request: NextRequest) {
 
   let user = null;
   try {
-    const { data } = await supabase.auth.getUser();
+    const { data, error } = await supabase.auth.getUser();
+    if (error) console.error("FieldHero session refresh failed:", error.message);
     user = data.user;
-  } catch (err) {
-    console.error("Supabase getUser failed in middleware:", err);
+  } catch (error) {
+    console.error("FieldHero could not contact Supabase during session refresh:", error);
     return NextResponse.next({ request });
   }
 
   const path = request.nextUrl.pathname;
-  const isAuth = path.startsWith("/login") || path.startsWith("/signup");
+  const isLoginOrSignup = path === "/login" || path === "/signup";
+  const isPublicAuthRoute =
+    isLoginOrSignup ||
+    path === "/forgot-password" ||
+    path === "/auth/callback";
 
-  if (!user && !isAuth && path !== "/") {
+  if (!user && !isPublicAuthRoute && path !== "/") {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
+    url.search = "";
     return NextResponse.redirect(url);
   }
 
-  if (user && isAuth) {
+  if (user && isLoginOrSignup) {
     const url = request.nextUrl.clone();
     url.pathname = "/dashboard";
+    url.search = "";
     return NextResponse.redirect(url);
   }
 
