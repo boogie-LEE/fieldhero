@@ -4,10 +4,11 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   LayoutDashboard, Users, Calendar, FileText, Receipt, UserCog,
-  LogOut, Menu, X, Sparkles, Briefcase,
+  LogOut, Menu, X, Sparkles, Briefcase, Settings, BarChart3,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { ToastProvider } from "@/components/ui/Toast";
+import { BusinessProvider } from "@/lib/business-context";
 
 const nav = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -16,6 +17,8 @@ const nav = [
   { href: "/quotes", label: "Quotes", icon: FileText },
   { href: "/invoices", label: "Invoices", icon: Receipt },
   { href: "/employees", label: "Employees", icon: UserCog },
+  { href: "/reports", label: "Financial reports", icon: BarChart3 },
+  { href: "/settings", label: "Business settings", icon: Settings },
 ];
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
@@ -24,10 +27,23 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const supabase = createClient();
   const [open, setOpen] = useState(false);
   const [email, setEmail] = useState("");
+  const [memberRole, setMemberRole] = useState("loading");
 
   useEffect(() => { setOpen(false); }, [path]);
   useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => setEmail(data.user?.email || ""));
+    async function loadAccount() {
+      const { data } = await supabase.auth.getUser();
+      setEmail(data.user?.email || "");
+      if (!data.user) return;
+      const { data: membership } = await supabase
+        .from("business_members")
+        .select("role")
+        .eq("user_id", data.user.id)
+        .limit(1)
+        .maybeSingle();
+      setMemberRole(membership?.role || "employee");
+    }
+    loadAccount();
   }, []);
 
   async function logout() {
@@ -38,6 +54,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <ToastProvider>
+      <BusinessProvider>
       <div className="min-h-screen flex bg-slate-50">
         <aside
           className={`fixed z-40 inset-y-0 left-0 w-64 bg-white border-r border-slate-200 flex flex-col transition-transform md:translate-x-0 ${
@@ -59,7 +76,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             </button>
           </div>
           <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
-            {nav.map((n) => {
+            {nav.filter((n) => memberRole !== "employee" || ["/dashboard", "/jobs", "/customers"].includes(n.href)).map((n) => {
               const active = path === n.href || path.startsWith(n.href + "/");
               return (
                 <Link
@@ -114,6 +131,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           <main className="flex-1 p-4 md:p-6 max-w-[1400px] w-full mx-auto">{children}</main>
         </div>
       </div>
+      </BusinessProvider>
     </ToastProvider>
   );
 }

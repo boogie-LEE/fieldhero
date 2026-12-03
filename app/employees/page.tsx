@@ -8,12 +8,15 @@ import { useToast } from "@/components/ui/Toast";
 import { money } from "@/lib/utils";
 import { UserCog, Plus, Pencil, Trash2, Mail, Phone } from "lucide-react";
 import type { Employee } from "@/lib/types";
+import { useBusinessCurrency, useBusinessRole } from "@/lib/business-context";
 
 const empty = { name: "", email: "", phone: "", role: "Technician", hourly_rate: 0, active: true };
 
 export default function EmployeesPage() {
   const supabase = createClient();
   const { push } = useToast();
+  const currency = useBusinessCurrency();
+  const role = useBusinessRole();
   const [loading, setLoading] = useState(true);
   const [items, setItems] = useState<Employee[]>([]);
   const [modal, setModal] = useState(false);
@@ -22,6 +25,9 @@ export default function EmployeesPage() {
   const [saving, setSaving] = useState(false);
   const [delTarget, setDelTarget] = useState<Employee | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [inviteEmail, setInviteEmail] = useState("");
+  const [inviteRole, setInviteRole] = useState("employee");
+  const [inviting, setInviting] = useState(false);
 
   useEffect(() => {
     supabase.from("employees").select("*").order("created_at", { ascending: false }).then(({ data }) => {
@@ -29,6 +35,22 @@ export default function EmployeesPage() {
       setLoading(false);
     });
   }, []);
+
+  async function sendInvite(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setInviting(true);
+    const { data, error } = await supabase.functions.invoke("invite-employee", {
+      body: { email: inviteEmail.trim().toLowerCase(), role: inviteRole },
+    });
+    if (error || data?.error) {
+      push(data?.error || error?.message || "Could not send invitation", "error");
+    } else {
+      push(data?.message || "Invitation sent");
+      setInviteEmail("");
+      setInviteRole("employee");
+    }
+    setInviting(false);
+  }
 
   function openNew() { setEditing(null); setForm(empty); setModal(true); }
   function openEdit(e: Employee) {
@@ -64,6 +86,19 @@ export default function EmployeesPage() {
     setDelTarget(null);
   }
 
+  if (role === "loading") {
+    return <div className="card h-40 animate-pulse" />;
+  }
+
+  if (role === "employee") {
+    return (
+      <div className="card p-6">
+        <h1 className="text-xl font-semibold">Access restricted</h1>
+        <p className="text-sm text-slate-500 mt-2">Employee accounts do not have permission to manage the team.</p>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center gap-3 justify-between">
@@ -73,6 +108,32 @@ export default function EmployeesPage() {
         </div>
         <button className="btn-primary self-start sm:self-auto" onClick={openNew}><Plus className="h-4 w-4" /> Add employee</button>
       </div>
+
+      <form onSubmit={sendInvite} className="card p-4 space-y-3">
+        <div>
+          <h2 className="font-semibold">Invite an employee to sign in</h2>
+          <p className="text-xs text-slate-500 mt-1">
+            Add their employee profile below first, using the same email address, then send their secure workspace invitation.
+          </p>
+        </div>
+        <div className="grid sm:grid-cols-[1fr_160px_auto] gap-2">
+          <input
+            className="input"
+            type="email"
+            required
+            placeholder="employee@company.com"
+            value={inviteEmail}
+            onChange={(e) => setInviteEmail(e.target.value)}
+          />
+          <select className="input" value={inviteRole} onChange={(e) => setInviteRole(e.target.value)}>
+            <option value="employee">Employee</option>
+            <option value="manager">Manager</option>
+          </select>
+          <button className="btn-secondary" type="submit" disabled={inviting}>
+            {inviting ? "Sending..." : "Send invitation"}
+          </button>
+        </div>
+      </form>
 
       {loading ? (
         <div className="space-y-2">{[...Array(4)].map((_, i) => <div key={i} className="card h-16 animate-pulse" />)}</div>
@@ -91,7 +152,7 @@ export default function EmployeesPage() {
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="font-medium truncate">{e.name} {!e.active && <span className="badge bg-slate-100 text-slate-500 ml-1">Inactive</span>}</p>
-                  <p className="text-xs text-slate-500">{e.role} · {money(e.hourly_rate)}/hr</p>
+                  <p className="text-xs text-slate-500">{e.role} · {money(e.hourly_rate, currency)}/hr</p>
                 </div>
                 <div className="hidden sm:flex items-center gap-3 text-xs text-slate-500">
                   {e.email && <span className="flex items-center gap-1"><Mail className="h-3 w-3" />{e.email}</span>}
@@ -116,7 +177,7 @@ export default function EmployeesPage() {
           <div><label className="label">Phone</label><input className="input" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></div>
           <div className="grid grid-cols-2 gap-3">
             <div><label className="label">Role</label><input className="input" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })} /></div>
-            <div><label className="label">Hourly rate ($)</label><input className="input" type="number" step="0.01" value={form.hourly_rate} onChange={(e) => setForm({ ...form, hourly_rate: e.target.value })} /></div>
+            <div><label className="label">Hourly rate ({currency})</label><input className="input" type="number" step="0.01" value={form.hourly_rate} onChange={(e) => setForm({ ...form, hourly_rate: e.target.value })} /></div>
           </div>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.active} onChange={(e) => setForm({ ...form, active: e.target.checked })} /> Active</label>
         </div>

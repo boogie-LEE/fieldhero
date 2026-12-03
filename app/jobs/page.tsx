@@ -9,6 +9,8 @@ import { StatusBadge } from "@/components/ui/StatusBadge";
 import { money, formatDate } from "@/lib/utils";
 import { Briefcase, Plus, Pencil, Trash2, Camera, MapPin, Calendar as CalIcon, CheckCircle2, XCircle, DollarSign, Upload } from "lucide-react";
 import type { Job, Customer, Employee } from "@/lib/types";
+import { useBusinessRole } from "@/lib/business-context";
+import { useBusinessCurrency } from "@/lib/business-context";
 
 const empty = {
   title: "", description: "", status: "scheduled", scheduled_date: "", scheduled_time: "",
@@ -19,6 +21,9 @@ const empty = {
 export default function JobsPage() {
   const supabase = createClient();
   const { push } = useToast();
+  const role = useBusinessRole();
+  const canManage = role !== "employee";
+  const currency = useBusinessCurrency();
   const [loading, setLoading] = useState(true);
   const [items, setItems] = useState<Job[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
@@ -30,16 +35,43 @@ export default function JobsPage() {
   const [delTarget, setDelTarget] = useState<Job | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [filter, setFilter] = useState("all");
+  const [businessId, setBusinessId] = useState<string | null>(null);
+  const [photoUrls, setPhotoUrls] = useState<Record<string, { before?: string; after?: string }>>({});
 
   async function load() {
-    const [j, c, e] = await Promise.all([
+    const { data: auth } = await supabase.auth.getUser();
+    const [j, c, e, membership] = await Promise.all([
       supabase.from("jobs").select("*").order("created_at", { ascending: false }),
       supabase.from("customers").select("*").order("name"),
       supabase.from("employees").select("*").order("name"),
+      auth.user
+        ? supabase.from("business_members").select("business_id").eq("user_id", auth.user.id).limit(1).maybeSingle()
+        : Promise.resolve({ data: null, error: null }),
     ]);
-    setItems(j.data || []);
+    const workspaceId = membership.data?.business_id ?? null;
+    setBusinessId(workspaceId);
+    const jobs = j.data || [];
+    const resolved: Record<string, { before?: string; after?: string }> = {};
+
+    await Promise.all(jobs.map(async (job) => {
+      for (const which of ["before", "after"] as const) {
+        const storedPath = which === "before" ? job.before_photo_url : job.after_photo_url;
+        if (!storedPath) continue;
+        if (storedPath.startsWith("http")) {
+          resolved[job.id] = { ...resolved[job.id], [which]: storedPath };
+          continue;
+        }
+        const { data } = await supabase.storage.from("job-photos").createSignedUrl(storedPath, 3600);
+        if (data?.signedUrl) resolved[job.id] = { ...resolved[job.id], [which]: data.signedUrl };
+      }
+    }));
+
+    setPhotoUrls(resolved);
+    setItems(jobs);
     setCustomers(c.data || []);
     setEmployees(e.data || []);
+    if (j.error) push(j.error.message, "error");
+    if (membership.error) push(membership.error.message, "error");
     setLoading(false);
   }
   useEffect(() => { load(); }, []);
@@ -89,8 +121,10 @@ export default function JobsPage() {
 
   async function updateStatus(j: Job, status: string) {
     setItems((p) => p.map((x) => (x.id === j.id ? { ...x, status } : x)));
-    const { error } = await supabase.from("jobs").update({ status }).eq("id", j.id);
-    if (error) { push(error.message, "error"); load(); } else push(`Marked ${status}`);
+    const result = role === "employee"
+      ? await supabase.rpc("employee_update_job_status", { target_job_id: j.id, new_status: status })
+      : await supabase.from("jobs").update({ status }).eq("id", j.id);
+    if (result.error) { push(result.error.message, "error"); load(); } else push(`Marked ${status}`);
   }
 
   async function setApproval(j: Job, status: "approved" | "rejected") {
@@ -100,14 +134,55 @@ export default function JobsPage() {
   }
 
   async function uploadPhoto(j: Job, which: "before" | "after", file: File) {
-    const path = `${j.id}/${which}-${Date.now()}-${file.name}`;
-    const { error: upErr } = await supabase.storage.from("job-photos").upload(path, file);
-    if (upErr) { push(upErr.message, "error"); return; }
-    const { data } = supabase.storage.from("job-photos").getPublicUrl(path);
+    if (!businessId) {
+      push("Your business workspace is not ready. Apply the FieldHero database migration first.", "error");
+      return;
+    }
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      push("Choose a JPG, PNG or WebP image.", "error");
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      push("Images must be smaller than 10 MB.", "error");
+      return;
+    }
+
+    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "-");
+    const path = `${businessId}/${j.id}/${which}-${Date.now()}-${safeName}`;
+    const { error: uploadError } = await supabase.storage.from("job-photos").upload(path, file, {
+      contentType: file.type,
+      upsert: false,
+    });
+    if (uploadError) { push(uploadError.message, "error"); return; }
+
+    const { data: signed, error: signedError } = await supabase.storage
+      .from("job-photos").createSignedUrl(path, 3600);
+    if (signedError || !signed?.signedUrl) {
+      await supabase.storage.from("job-photos").remove([path]);
+      push(signedError?.message || "Could not preview the uploaded image.", "error");
+      return;
+    }
+
     const field = which === "before" ? "before_photo_url" : "after_photo_url";
-    const { error } = await supabase.from("jobs").update({ [field]: data.publicUrl }).eq("id", j.id);
-    if (error) { push(error.message, "error"); return; }
-    setItems((p) => p.map((x) => (x.id === j.id ? { ...x, [field]: data.publicUrl } : x)));
+    const result = role === "employee"
+      ? await supabase.rpc("employee_set_job_photo", {
+          target_job_id: j.id,
+          photo_kind: which,
+          object_path: path,
+        })
+      : await supabase.from("jobs").update({ [field]: path }).eq("id", j.id);
+    if (result.error) {
+      await supabase.storage.from("job-photos").remove([path]);
+      push(result.error.message, "error");
+      return;
+    }
+    setPhotoUrls((previous) => ({
+      ...previous,
+      [j.id]: { ...previous[j.id], [which]: signed.signedUrl },
+    }));
+    setItems((previous) => previous.map((job) =>
+      job.id === j.id ? { ...job, [field]: path } : job
+    ));
     push(`${which === "before" ? "Before" : "After"} photo uploaded`);
   }
 
@@ -115,8 +190,9 @@ export default function JobsPage() {
 
   const profit = (j: Job) => {
     const revenue = Number(j.estimated_hours) * Number(j.labor_rate);
-    const cost = Number(j.actual_hours) * Number(j.labor_rate) * 0.4 + Number(j.material_cost);
-    return revenue - cost;
+    const assignedEmployee = employees.find((employee) => employee.id === j.assigned_employee_id);
+    const laborCost = Number(j.actual_hours) * Number(assignedEmployee?.hourly_rate || 0);
+    return revenue - laborCost - Number(j.material_cost || 0);
   };
 
   return (
@@ -152,7 +228,7 @@ export default function JobsPage() {
       ) : filtered.length === 0 ? (
         <div className="card">
           <EmptyState icon={<Briefcase className="h-6 w-6" />} title="No jobs here" description="Create a job to start tracking work and get approval from customers."
-            action={<button className="btn-primary" onClick={openNew} disabled={customers.length === 0}><Plus className="h-4 w-4" /> New job</button>} />
+            action={canManage ? <button className="btn-primary" onClick={openNew} disabled={customers.length === 0}><Plus className="h-4 w-4" /> New job</button> : undefined} />
         </div>
       ) : (
         <div className="grid gap-3">
@@ -174,18 +250,18 @@ export default function JobsPage() {
                       <span className="flex items-center gap-1"><CalIcon className="h-3 w-3" /> {formatDate(j.scheduled_date)}</span>
                       {emp && <span>🧑‍🔧 {emp.name}</span>}
                       {j.address && <span className="flex items-center gap-1 truncate"><MapPin className="h-3 w-3" />{j.address}</span>}
-                      <span className="flex items-center gap-1 text-emerald-700"><DollarSign className="h-3 w-3" />Profit: {money(profit(j))}</span>
+                      {canManage && <span className="flex items-center gap-1 text-emerald-700"><DollarSign className="h-3 w-3" />Estimated profit: {money(profit(j), currency)}</span>}
                     </div>
                   </div>
-                  <div className="flex gap-1 shrink-0">
+                  {canManage && <div className="flex gap-1 shrink-0">
                     <button className="p-1.5 rounded hover:bg-slate-100" onClick={() => openEdit(j)}><Pencil className="h-3.5 w-3.5" /></button>
                     <button className="p-1.5 rounded hover:bg-red-50 text-red-600" onClick={() => setDelTarget(j)}><Trash2 className="h-3.5 w-3.5" /></button>
-                  </div>
+                  </div>}
                 </div>
 
                 <div className="grid grid-cols-2 gap-2 mt-3">
-                  <PhotoBox label="Before" url={j.before_photo_url} onUpload={(f) => uploadPhoto(j, "before", f)} />
-                  <PhotoBox label="After" url={j.after_photo_url} onUpload={(f) => uploadPhoto(j, "after", f)} />
+                  <PhotoBox label="Before" url={photoUrls[j.id]?.before} onUpload={(f) => uploadPhoto(j, "before", f)} />
+                  <PhotoBox label="After" url={photoUrls[j.id]?.after} onUpload={(f) => uploadPhoto(j, "after", f)} />
                 </div>
 
                 <div className="flex flex-wrap gap-1.5 mt-3">
@@ -193,9 +269,9 @@ export default function JobsPage() {
                     <button className="btn-secondary text-xs" onClick={() => updateStatus(j, "in-progress")}>▶ Start</button>}
                   {j.status !== "completed" &&
                     <button className="btn-secondary text-xs" onClick={() => updateStatus(j, "completed")}><CheckCircle2 className="h-3.5 w-3.5" /> Complete</button>}
-                  {j.approval_status !== "approved" &&
+                  {canManage && j.approval_status !== "approved" &&
                     <button className="btn-secondary text-xs text-emerald-700" onClick={() => setApproval(j, "approved")}><CheckCircle2 className="h-3.5 w-3.5" /> Approve</button>}
-                  {j.approval_status !== "rejected" &&
+                  {canManage && j.approval_status !== "rejected" &&
                     <button className="btn-secondary text-xs text-red-600" onClick={() => setApproval(j, "rejected")}><XCircle className="h-3.5 w-3.5" /> Reject</button>}
                 </div>
               </div>
@@ -204,7 +280,7 @@ export default function JobsPage() {
         </div>
       )}
 
-      <Modal open={modal} onClose={() => setModal(false)} title={editing ? "Edit job" : "New job"}
+      {canManage && <Modal open={modal} onClose={() => setModal(false)} title={editing ? "Edit job" : "New job"}
         footer={<><button className="btn-secondary" onClick={() => setModal(false)}>Cancel</button>
           <button className="btn-primary" onClick={save} disabled={saving || !form.title || !form.customer_id}>{saving ? "Saving..." : "Save"}</button></>}>
         <div className="space-y-3">
@@ -228,18 +304,18 @@ export default function JobsPage() {
           <div className="grid grid-cols-2 gap-3">
             <div><label className="label">Est. hours</label><input className="input" type="number" step="0.5" value={form.estimated_hours} onChange={(e) => setForm({ ...form, estimated_hours: e.target.value })} /></div>
             <div><label className="label">Actual hours</label><input className="input" type="number" step="0.5" value={form.actual_hours} onChange={(e) => setForm({ ...form, actual_hours: e.target.value })} /></div>
-            <div><label className="label">Labor rate ($/hr)</label><input className="input" type="number" step="0.01" value={form.labor_rate} onChange={(e) => setForm({ ...form, labor_rate: e.target.value })} /></div>
-            <div><label className="label">Material cost ($)</label><input className="input" type="number" step="0.01" value={form.material_cost} onChange={(e) => setForm({ ...form, material_cost: e.target.value })} /></div>
+            <div><label className="label">Labor rate ({currency}/hr)</label><input className="input" type="number" step="0.01" value={form.labor_rate} onChange={(e) => setForm({ ...form, labor_rate: e.target.value })} /></div>
+            <div><label className="label">Material cost ({currency})</label><input className="input" type="number" step="0.01" value={form.material_cost} onChange={(e) => setForm({ ...form, material_cost: e.target.value })} /></div>
           </div>
           <div><label className="label">Status</label>
             <select className="input" value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}>
               {["scheduled", "in-progress", "completed", "cancelled"].map((s) => <option key={s} value={s}>{s}</option>)}
             </select></div>
         </div>
-      </Modal>
+      </Modal>}
 
-      <Confirm open={!!delTarget} onClose={() => setDelTarget(null)} onConfirm={confirmDelete} loading={deleting}
-        title="Delete job?" message="This job will be permanently removed." />
+      {canManage && <Confirm open={!!delTarget} onClose={() => setDelTarget(null)} onConfirm={confirmDelete} loading={deleting}
+        title="Delete job?" message="This job will be permanently removed." />}
     </div>
   );
 }
