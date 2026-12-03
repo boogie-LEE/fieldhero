@@ -313,11 +313,9 @@ alter table public.profiles enable row level security;
 drop policy if exists business_members_read_own on public.business_members;
 create policy business_members_read_own on public.business_members
 for select to authenticated using (public.is_business_member(business_id));
+-- Membership changes are performed only by trusted database triggers and the
+-- invitation Edge Function using the service role. Clients cannot self-promote.
 drop policy if exists business_members_manage on public.business_members;
-create policy business_members_manage on public.business_members
-for all to authenticated
-using (public.can_manage_business(business_id))
-with check (public.can_manage_business(business_id));
 
 drop policy if exists businesses_read_member on public.businesses;
 create policy businesses_read_member on public.businesses
