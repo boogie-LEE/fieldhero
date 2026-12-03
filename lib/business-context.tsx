@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 
 const BusinessCurrencyContext = createContext("ZAR");
+const SetBusinessCurrencyContext = createContext<(currency: string) => void>(() => {});
 
 export function BusinessProvider({ children }: { children: React.ReactNode }) {
   const supabase = useMemo(() => createClient(), []);
@@ -43,11 +44,17 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <BusinessCurrencyContext.Provider value={currency}>
-      {children}
+      <SetBusinessCurrencyContext.Provider value={setCurrency}>
+        {children}
+      </SetBusinessCurrencyContext.Provider>
     </BusinessCurrencyContext.Provider>
   );
 }
 
 export function useBusinessCurrency() {
   return useContext(BusinessCurrencyContext);
+}
+
+export function useSetBusinessCurrency() {
+  return useContext(SetBusinessCurrencyContext);
 }
