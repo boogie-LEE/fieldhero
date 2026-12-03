@@ -162,33 +162,58 @@ $$;
 
 do $$
 declare
-  table_name text;
+  v_table_name text;
+  v_policy record;
 begin
-  foreach table_name in array array['customers','employees','jobs','quotes','invoices'] loop
-    if to_regclass('public.' || table_name) is not null then
-      execute format('alter table public.%I add column if not exists business_id uuid references public.businesses(id) on delete cascade', table_name);
-      execute format('create index if not exists %I on public.%I(business_id)', table_name || '_business_id_idx', table_name);
+  -- Migrate existing accounts into their own workspaces first.
+  insert into public.profiles (id, full_name)
+  select u.id, nullif(trim(coalesce(u.raw_user_meta_data ->> 'full_name', '')), '')
+  from auth.users u
+  on conflict (id) do nothing;
+
+  insert into public.businesses (name, email)
+  select coalesce(
+    nullif(trim(u.raw_user_meta_data ->> 'business_name'), ''),
+    coalesce(nullif(trim(u.raw_user_meta_data ->> 'full_name'), ''), split_part(u.email, '@', 1)) || '''s Business'
+  ), u.email
+  from auth.users u
+  where not exists (select 1 from public.business_members bm where bm.user_id = u.id);
+
+  insert into public.business_members (business_id, user_id, role)
+  select b.id, u.id, 'owner'
+  from auth.users u
+  join public.businesses b on b.email = u.email
+  where not exists (select 1 from public.business_members bm where bm.user_id = u.id);
+
+  foreach v_table_name in array array['customers','employees','jobs','quotes','invoices'] loop
+    if to_regclass('public.' || v_table_name) is not null then
+      execute format('alter table public.%I add column if not exists business_id uuid references public.businesses(id) on delete cascade', v_table_name);
+      execute format('create index if not exists %I on public.%I(business_id)', v_table_name || '_business_id_idx', v_table_name);
       -- Backfill records according to the legacy user_id owner mapping.
       if exists (
         select 1 from information_schema.columns
-        where table_schema='public' and table_name=table_name and column_name='user_id'
+        where table_schema='public' and information_schema.columns.table_name=v_table_name and column_name='user_id'
       ) then
         execute format(
           'update public.%I as resource set business_id = member.business_id from public.business_members as member where resource.business_id is null and resource.user_id = member.user_id',
-          table_name
+          v_table_name
         );
       end if;
-      execute format('drop trigger if exists set_fieldhero_business on public.%I', table_name);
-      execute format('create trigger set_fieldhero_business before insert or update on public.%I for each row execute procedure public.assign_fieldhero_business()', table_name);
-      execute format('alter table public.%I enable row level security', table_name);
-      execute format('drop policy if exists fieldhero_tenant_select on public.%I', table_name);
-      execute format('drop policy if exists fieldhero_tenant_insert on public.%I', table_name);
-      execute format('drop policy if exists fieldhero_tenant_update on public.%I', table_name);
-      execute format('drop policy if exists fieldhero_tenant_delete on public.%I', table_name);
-      execute format('create policy fieldhero_tenant_select on public.%I for select to authenticated using (public.is_business_member(business_id))', table_name);
-      execute format('create policy fieldhero_tenant_insert on public.%I for insert to authenticated with check (public.is_business_member(business_id))', table_name);
-      execute format('create policy fieldhero_tenant_update on public.%I for update to authenticated using (public.is_business_member(business_id)) with check (public.is_business_member(business_id))', table_name);
-      execute format('create policy fieldhero_tenant_delete on public.%I for delete to authenticated using (public.can_manage_business(business_id))', table_name);
+      execute format('drop trigger if exists set_fieldhero_business on public.%I', v_table_name);
+      execute format('create trigger set_fieldhero_business before insert or update on public.%I for each row execute procedure public.assign_fieldhero_business()', v_table_name);
+      execute format('alter table public.%I enable row level security', v_table_name);
+      for v_policy in select policyname from pg_policies
+        where schemaname = 'public' and tablename = v_table_name
+      loop
+        execute format('drop policy %I on public.%I', v_policy.policyname, v_table_name);
+      end loop;
+      execute format('drop policy if exists fieldhero_tenant_insert on public.%I', v_table_name);
+      execute format('drop policy if exists fieldhero_tenant_update on public.%I', v_table_name);
+      execute format('drop policy if exists fieldhero_tenant_delete on public.%I', v_table_name);
+      execute format('create policy fieldhero_tenant_select on public.%I for select to authenticated using (public.is_business_member(business_id))', v_table_name);
+      execute format('create policy fieldhero_tenant_insert on public.%I for insert to authenticated with check (public.is_business_member(business_id))', v_table_name);
+      execute format('create policy fieldhero_tenant_update on public.%I for update to authenticated using (public.is_business_member(business_id)) with check (public.is_business_member(business_id))', v_table_name);
+      execute format('create policy fieldhero_tenant_delete on public.%I for delete to authenticated using (public.can_manage_business(business_id))', v_table_name);
     end if;
   end loop;
 end $$;
