@@ -17,6 +17,7 @@ const nav = [
   { href: "/quotes", label: "Quotes", icon: FileText },
   { href: "/invoices", label: "Invoices", icon: Receipt },
   { href: "/employees", label: "Employees", icon: UserCog },
+  { href: "/payments", label: "Payments (test)", icon: Receipt },
   { href: "/reports", label: "Financial reports", icon: BarChart3 },
   { href: "/settings", label: "Business settings", icon: Settings },
 ];
@@ -83,7 +84,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             </button>
           </div>
           <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
-            {nav.filter((n) => ["owner", "admin", "manager"].includes(memberRole) || ["/dashboard", "/jobs", "/customers"].includes(n.href)).map((n) => {
+            {nav.filter((n) => n.href !== "/payments" || ["owner", "admin"].includes(memberRole)).filter((n) => ["owner", "admin", "manager"].includes(memberRole) || ["/dashboard", "/jobs", "/customers"].includes(n.href)).map((n) => {
               const active = path === n.href || path.startsWith(n.href + "/");
               return (
                 <Link
