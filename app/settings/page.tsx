@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { useBusinessCurrency, useSetBusinessCurrency } from "@/lib/business-context";
+import { useBusinessCurrency, useSetBusinessCurrency, useSetBusinessTax } from "@/lib/business-context";
 import { useToast } from "@/components/ui/Toast";
 import { Save, Settings } from "lucide-react";
 
@@ -33,6 +33,7 @@ export default function SettingsPage() {
   const { push } = useToast();
   const currency = useBusinessCurrency();
   const setBusinessCurrency = useSetBusinessCurrency();
+  const setBusinessTax = useSetBusinessTax();
   const [form, setForm] = useState<BusinessForm>(initialForm);
   const [canEdit, setCanEdit] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -130,6 +131,7 @@ export default function SettingsPage() {
       push(error.message, "error");
     } else {
       setBusinessCurrency(form.currency_code);
+      setBusinessTax({ rate: Number(form.tax_rate), label: form.tax_label.trim() || "Tax" });
       push("Business settings saved.");
     }
     setSaving(false);
