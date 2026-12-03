@@ -1,0 +1,23 @@
+import type { LineItem } from "@/lib/types";
+import { money } from "@/lib/utils";
+export function printDocument(input: { title: string; reference: string; customer: string; business: string; currency: string; items: LineItem[]; subtotal: number; tax: number; total: number; paid?: number; notes?: string }) {
+  const popup = window.open("", "_blank", "width=850,height=900");
+  if (!popup) return false;
+  const d = popup.document;
+  d.title = input.title + " " + input.reference;
+  const style = d.createElement("style");
+  style.textContent = "body{font:15px Arial,sans-serif;color:#172033;padding:32px;max-width:800px;margin:auto}h1{color:#235cc4}table{width:100%;border-collapse:collapse;margin:24px 0}td,th{padding:12px 8px;border-bottom:1px solid #ddd;text-align:left}p{white-space:pre-wrap}@media print{button{display:none}body{padding:0}}";
+  d.head.append(style);
+  const add = (tag:string,value:string) => { const e=d.createElement(tag); e.textContent=value; d.body.append(e); };
+  add("h1",input.business); add("h2",input.title+" "+input.reference); add("p","Bill to: "+input.customer);
+  const table=d.createElement("table");
+  const row=(values:string[],header=false)=>{const tr=table.insertRow(); for(const v of values){const cell=d.createElement(header?"th":"td");cell.textContent=v;tr.append(cell);}};
+  row(["Description","Quantity","Rate","Amount"],true);
+  for(const item of input.items || []) row([item.description,String(item.qty),money(item.rate,input.currency),money(Number(item.qty)*Number(item.rate),input.currency)]);
+  d.body.append(table);
+  add("p","Subtotal: "+money(input.subtotal,input.currency));add("p","Tax: "+money(input.tax,input.currency));add("h2","Total: "+money(input.total,input.currency));
+  if(input.paid!==undefined){add("p","Paid: "+money(input.paid,input.currency));add("p","Balance: "+money(Math.max(0,input.total-input.paid),input.currency));}
+  if(input.notes)add("p",input.notes);
+  const button=d.createElement("button");button.textContent="Print / Save as PDF";button.onclick=()=>popup.print();d.body.append(button);
+  popup.focus();return true;
+}
