@@ -264,7 +264,8 @@ begin
         execute 'create policy fieldhero_tenant_select on public.jobs for select to authenticated using (
           public.can_manage_business(business_id)
           or exists (select 1 from public.employees e where e.id = jobs.assigned_employee_id and e.business_id = jobs.business_id and e.active is true
-        and e.auth_user_id = (select auth.uid()))
+        and e.auth_user_id = (select auth.uid())
+        and public.is_business_member(jobs.business_id))
         )';
         execute 'create policy fieldhero_tenant_insert on public.jobs for insert to authenticated with check (public.can_manage_business(business_id))';
         execute 'create policy fieldhero_tenant_update on public.jobs for update to authenticated using (public.can_manage_business(business_id)) with check (public.can_manage_business(business_id))';
