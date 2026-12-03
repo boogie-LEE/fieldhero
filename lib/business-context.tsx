@@ -5,10 +5,14 @@ import { createClient } from "@/lib/supabase/client";
 
 const BusinessCurrencyContext = createContext("ZAR");
 const SetBusinessCurrencyContext = createContext<(currency: string) => void>(() => {});
+type BusinessTaxSettings = { rate: number; label: string };
+const BusinessTaxContext = createContext<BusinessTaxSettings>({ rate: 0, label: "VAT" });
+const SetBusinessTaxContext = createContext<(settings: BusinessTaxSettings) => void>(() => {});
 
 export function BusinessProvider({ children }: { children: React.ReactNode }) {
   const supabase = useMemo(() => createClient(), []);
   const [currency, setCurrency] = useState("ZAR");
+  const [taxSettings, setTaxSettings] = useState<BusinessTaxSettings>({ rate: 0, label: "VAT" });
 
   useEffect(() => {
     let active = true;
@@ -28,12 +32,16 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
 
       const { data: business } = await supabase
         .from("businesses")
-        .select("currency_code")
+        .select("currency_code, tax_rate, tax_label")
         .eq("id", membership.business_id)
         .maybeSingle();
 
       const code = business?.currency_code;
       if (active && code && /^[A-Z]{3}$/.test(code)) setCurrency(code);
+      if (active) setTaxSettings({
+        rate: Math.min(100, Math.max(0, Number(business?.tax_rate || 0))),
+        label: business?.tax_label || "VAT",
+      });
     }
 
     loadCurrency();
@@ -57,4 +65,12 @@ export function useBusinessCurrency() {
 
 export function useSetBusinessCurrency() {
   return useContext(SetBusinessCurrencyContext);
+}
+
+export function useBusinessTax() {
+  return useContext(BusinessTaxContext);
+}
+
+export function useSetBusinessTax() {
+  return useContext(SetBusinessTaxContext);
 }
