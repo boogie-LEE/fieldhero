@@ -7,6 +7,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { useToast } from "@/components/ui/Toast";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { LineItemsEditor } from "@/components/jobs/LineItemsEditor";
+import { printDocument } from "@/lib/print-document";
 import { money, formatDate } from "@/lib/utils";
 import { FileText, Plus, Pencil, Trash2 } from "lucide-react";
 import type { Quote, Customer, LineItem } from "@/lib/types";
@@ -174,7 +175,8 @@ export default function QuotesPage() {
                     <p className="text-xs text-slate-500">Total: {money(q.total, currency)} · Valid until {formatDate(q.valid_until)}</p>
                   </div>
                   <div className="flex flex-wrap gap-1">
-                    <button className="btn-secondary" onClick={() => emailQuote(q)}>Email</button>
+                    <button className="btn-secondary" onClick={async () => { const { data } = await supabase.from("businesses").select("name").eq("id", q.business_id).maybeSingle(); if (!data) { push("Business details unavailable", "error"); return; } if (!printDocument({title:"Quotation", reference:q.quote_number || "", customer:c?.name || "", business:data.name, currency, items:q.line_items, subtotal:q.subtotal, tax:q.tax, total:q.total, notes:q.notes || undefined })) push("Allow popups to print this document", "error"); }}>Print / PDF</button>
+                      <button className="btn-secondary" onClick={() => emailQuote(q)}>Email</button>
                     {q.status === "accepted" && <button className="btn-primary" onClick={() => convertToInvoice(q)}>Create invoice</button>}
                     <button className="p-1.5 rounded hover:bg-slate-100" onClick={() => openEdit(q)}><Pencil className="h-3.5 w-3.5" /></button>
                     <button className="p-1.5 rounded hover:bg-red-50 text-red-600" onClick={() => setDelTarget(q)}><Trash2 className="h-3.5 w-3.5" /></button>
