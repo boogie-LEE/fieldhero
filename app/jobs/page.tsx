@@ -121,8 +121,10 @@ export default function JobsPage() {
 
   async function updateStatus(j: Job, status: string) {
     setItems((p) => p.map((x) => (x.id === j.id ? { ...x, status } : x)));
-    const { error } = await supabase.from("jobs").update({ status }).eq("id", j.id);
-    if (error) { push(error.message, "error"); load(); } else push(`Marked ${status}`);
+    const result = role === "employee"
+      ? await supabase.rpc("employee_update_job_status", { target_job_id: j.id, new_status: status })
+      : await supabase.from("jobs").update({ status }).eq("id", j.id);
+    if (result.error) { push(result.error.message, "error"); load(); } else push(`Marked ${status}`);
   }
 
   async function setApproval(j: Job, status: "approved" | "rejected") {
@@ -162,10 +164,16 @@ export default function JobsPage() {
     }
 
     const field = which === "before" ? "before_photo_url" : "after_photo_url";
-    const { error } = await supabase.from("jobs").update({ [field]: path }).eq("id", j.id);
-    if (error) {
+    const result = role === "employee"
+      ? await supabase.rpc("employee_set_job_photo", {
+          target_job_id: j.id,
+          photo_kind: which,
+          object_path: path,
+        })
+      : await supabase.from("jobs").update({ [field]: path }).eq("id", j.id);
+    if (result.error) {
       await supabase.storage.from("job-photos").remove([path]);
-      push(error.message, "error");
+      push(result.error.message, "error");
       return;
     }
     setPhotoUrls((previous) => ({
@@ -261,10 +269,10 @@ export default function JobsPage() {
                     <button className="btn-secondary text-xs" onClick={() => updateStatus(j, "in-progress")}>▶ Start</button>}
                   {j.status !== "completed" &&
                     <button className="btn-secondary text-xs" onClick={() => updateStatus(j, "completed")}><CheckCircle2 className="h-3.5 w-3.5" /> Complete</button>}
-                  {j.approval_status !== "approved" &&
+                  {canManage && j.approval_status !== "approved" &&
                     <button className="btn-secondary text-xs text-emerald-700" onClick={() => setApproval(j, "approved")}><CheckCircle2 className="h-3.5 w-3.5" /> Approve</button>}
-                  {j.approval_status !== "rejected" &&
-                    <button className="btn-secondary text-xs text-red-600" onClick={() => setApproval(j, "rejected")}><XCircle className="h-3.5 w-3.5" /> Reject</button>}
+                  {canManage && j.approval_status !== "rejected" &&
+                    <button className="btn-secondary text-xs text-red-600" onClick={() => setApproval(j, "rejected")}><XCircle className="h-3.5 w-3.5" /> Reject</button>
                 </div>
               </div>
             );
