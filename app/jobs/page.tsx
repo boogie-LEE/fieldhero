@@ -303,9 +303,9 @@ export default function JobsPage() {
               {["scheduled", "in-progress", "completed", "cancelled"].map((s) => <option key={s} value={s}>{s}</option>)}
             </select></div>
         </div>
-      </Modal>
+      </Modal>}
 
-      <Confirm open={!!delTarget} onClose={() => setDelTarget(null)} onConfirm={confirmDelete} loading={deleting}
+      {canManage && <Confirm open={!!delTarget} onClose={() => setDelTarget(null)} onConfirm={confirmDelete} loading={deleting}
         title="Delete job?" message="This job will be permanently removed." />
     </div>
   );
