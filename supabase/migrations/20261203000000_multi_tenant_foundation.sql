@@ -302,7 +302,7 @@ begin
 end $$;
 
 -- Enforce tenant consistency for linked records.
-do $
+do $$
 declare
   t text;
   rel record;
