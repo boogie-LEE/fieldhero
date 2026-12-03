@@ -90,3 +90,7 @@ The current reports cover invoice totals, payments received, outstanding balance
 ## Important
 
 The GitHub build workflow uses placeholder public Supabase values only to compile the Next.js application. A successful build does not prove that your Supabase project, Auth email delivery, Edge Function, database migration or production deployment is configured correctly. Those require testing against your own Supabase project.
+
+
+### Paystack sandbox
+The `/payments` page provides an owner/admin-only R10 test checkout. Configure `PAYSTACK_SECRET_KEY` with a test key. This does not settle invoices or activate subscriptions.
