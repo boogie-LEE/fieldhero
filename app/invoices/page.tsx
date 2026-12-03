@@ -10,7 +10,7 @@ import { LineItemsEditor } from "@/components/jobs/LineItemsEditor";
 import { money, formatDate } from "@/lib/utils";
 import { Receipt, Plus, Pencil, Trash2, Bell, CheckCircle2 } from "lucide-react";
 import type { Invoice, Customer, LineItem } from "@/lib/types";
-import { useBusinessCurrency } from "@/lib/business-context";
+import { useBusinessCurrency, useBusinessTax } from "@/lib/business-context";
 
 const empty = { customer_id: "", invoice_number: "", line_items: [] as LineItem[], tax: 0, amount_paid: 0, status: "unpaid", due_date: "" };
 
@@ -26,6 +26,7 @@ export default function InvoicesPage() {
   const supabase = createClient();
   const { push } = useToast();
   const currency = useBusinessCurrency();
+  const taxSettings = useBusinessTax();
   const [loading, setLoading] = useState(true);
   const [items, setItems] = useState<Invoice[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
@@ -217,9 +218,12 @@ export default function InvoicesPage() {
               {customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select></div>
           <div><label className="label">Line items</label>
-            <LineItemsEditor items={form.line_items || []} onChange={(v) => setForm({ ...form, line_items: v })} /></div>
+            <LineItemsEditor items={form.line_items || []} onChange={(v) => {
+              const lineSubtotal = v.reduce((sum, item) => sum + Number(item.qty) * Number(item.rate), 0);
+              setForm({ ...form, line_items: v, tax: Number((lineSubtotal * taxSettings.rate / 100).toFixed(2)) });
+            }} /></div>
           <div className="grid grid-cols-2 gap-3">
-            <div><label className="label">Tax ({currency})</label><input className="input" type="number" step="0.01" value={form.tax} onChange={(e) => setForm({ ...form, tax: e.target.value })} /></div>
+            <div><label className="label">{taxSettings.label} amount ({currency})</label><input className="input" type="number" step="0.01" value={form.tax} onChange={(e) => setForm({ ...form, tax: e.target.value })} /></div>
             <div><label className="label">Amount paid ({currency})</label><input className="input" type="number" step="0.01" value={form.amount_paid} onChange={(e) => setForm({ ...form, amount_paid: e.target.value })} /></div>
           </div>
           <div><label className="label">Due date</label><input className="input" type="date" value={form.due_date || ""} onChange={(e) => setForm({ ...form, due_date: e.target.value })} /></div>
