@@ -100,6 +100,7 @@ export default function DashboardPage() {
     { label: "Payments received", value: money(stats.revenue, currency), icon: TrendingUp, color: "text-emerald-600 bg-emerald-50" },
     { label: "Outstanding balance", value: money(stats.outstanding, currency), icon: Receipt, color: "text-amber-600 bg-amber-50" },
   ];
+  const visibleCards = role === "employee" ? cards.slice(0, 2) : cards;
 
   return (
     <div className="space-y-6">
