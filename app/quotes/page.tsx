@@ -10,7 +10,7 @@ import { LineItemsEditor } from "@/components/jobs/LineItemsEditor";
 import { money, formatDate } from "@/lib/utils";
 import { FileText, Plus, Pencil, Trash2 } from "lucide-react";
 import type { Quote, Customer, LineItem } from "@/lib/types";
-import { useBusinessCurrency } from "@/lib/business-context";
+import { useBusinessCurrency, useBusinessTax } from "@/lib/business-context";
 
 const empty = { customer_id: "", quote_number: "", line_items: [] as LineItem[], tax: 0, status: "draft", notes: "", valid_until: "" };
 
@@ -18,6 +18,7 @@ export default function QuotesPage() {
   const supabase = createClient();
   const { push } = useToast();
   const currency = useBusinessCurrency();
+  const taxSettings = useBusinessTax();
   const [loading, setLoading] = useState(true);
   const [items, setItems] = useState<Quote[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
@@ -55,10 +56,32 @@ export default function QuotesPage() {
 
   async function save() {
     if (!form.customer_id) { push("Select a customer", "error"); return; }
+    const lineItems = (form.line_items || []) as LineItem[];
+    if (lineItems.length === 0 || lineItems.some((item) =>
+      !String(item.description || "").trim() ||
+      !Number.isFinite(Number(item.qty)) || Number(item.qty) <= 0 ||
+      !Number.isFinite(Number(item.rate)) || Number(item.rate) < 0
+    )) {
+      push("Add valid quote line items with a description, quantity above zero and a non-negative rate.", "error");
+      return;
+    }
+    const taxAmount = Number(form.tax);
+    if (!Number.isFinite(taxAmount) || taxAmount < 0) {
+      push("Tax must be a non-negative amount.", "error");
+      return;
+    }
+    const calculatedSubtotal = lineItems.reduce((sum, item) => sum + Number(item.qty) * Number(item.rate), 0);
     setSaving(true);
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) { setSaving(false); return; }
-    const payload = { ...form, subtotal: subtotal(), total: total(), tax: Number(form.tax) || 0, valid_until: form.valid_until || null };
+    const payload = {
+      ...form,
+      line_items: lineItems,
+      subtotal: calculatedSubtotal,
+      total: calculatedSubtotal + taxAmount,
+      tax: taxAmount,
+      valid_until: form.valid_until || null,
+    };
     if (editing) {
       const { error } = await supabase.from("quotes").update(payload).eq("id", editing.id);
       if (error) push(error.message, "error");
@@ -143,9 +166,12 @@ export default function QuotesPage() {
               {customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select></div>
           <div><label className="label">Line items</label>
-            <LineItemsEditor items={form.line_items || []} onChange={(v) => setForm({ ...form, line_items: v })} /></div>
+            <LineItemsEditor items={form.line_items || []} onChange={(v) => {
+              const lineSubtotal = v.reduce((sum, item) => sum + Number(item.qty) * Number(item.rate), 0);
+              setForm({ ...form, line_items: v, tax: Number((lineSubtotal * taxSettings.rate / 100).toFixed(2)) });
+            }} /></div>
           <div className="grid grid-cols-2 gap-3">
-            <div><label className="label">Tax ({currency})</label><input className="input" type="number" step="0.01" value={form.tax} onChange={(e) => setForm({ ...form, tax: e.target.value })} /></div>
+            <div><label className="label">{taxSettings.label} amount ({currency})</label><input className="input" type="number" step="0.01" value={form.tax} onChange={(e) => setForm({ ...form, tax: e.target.value })} /></div>
             <div><label className="label">Valid until</label><input className="input" type="date" value={form.valid_until || ""} onChange={(e) => setForm({ ...form, valid_until: e.target.value })} /></div>
           </div>
           <div className="rounded-lg bg-slate-50 px-3 py-2 text-sm flex justify-between">
