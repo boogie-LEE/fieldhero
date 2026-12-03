@@ -2,8 +2,11 @@
 import { Plus, Trash2 } from "lucide-react";
 import { money } from "@/lib/utils";
 import type { LineItem } from "@/lib/types";
+import { useBusinessCurrency } from "@/lib/business-context";
 
 export function LineItemsEditor({ items, onChange }: { items: LineItem[]; onChange: (v: LineItem[]) => void }) {
+  const currency = useBusinessCurrency();
+
   function update(i: number, patch: Partial<LineItem>) {
     onChange(items.map((x, idx) => (idx === i ? { ...x, ...patch } : x)));
   }
@@ -24,7 +27,7 @@ export function LineItemsEditor({ items, onChange }: { items: LineItem[]; onChan
         <button className="btn-ghost text-xs" onClick={() => onChange([...items, { description: "", qty: 1, rate: 0 }])}>
           <Plus className="h-3.5 w-3.5" /> Add line
         </button>
-        <p className="text-sm font-medium">Subtotal: {money(subtotal)}</p>
+        <p className="text-sm font-medium">Subtotal: {money(subtotal, currency)}</p>
       </div>
     </div>
   );
