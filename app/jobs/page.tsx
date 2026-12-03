@@ -182,8 +182,9 @@ export default function JobsPage() {
 
   const profit = (j: Job) => {
     const revenue = Number(j.estimated_hours) * Number(j.labor_rate);
-    const cost = Number(j.actual_hours) * Number(j.labor_rate) * 0.4 + Number(j.material_cost);
-    return revenue - cost;
+    const assignedEmployee = employees.find((employee) => employee.id === j.assigned_employee_id);
+    const laborCost = Number(j.actual_hours) * Number(assignedEmployee?.hourly_rate || 0);
+    return revenue - laborCost - Number(j.material_cost || 0);
   };
 
   return (
@@ -241,7 +242,7 @@ export default function JobsPage() {
                       <span className="flex items-center gap-1"><CalIcon className="h-3 w-3" /> {formatDate(j.scheduled_date)}</span>
                       {emp && <span>🧑‍🔧 {emp.name}</span>}
                       {j.address && <span className="flex items-center gap-1 truncate"><MapPin className="h-3 w-3" />{j.address}</span>}
-                      {canManage && <span className="flex items-center gap-1 text-emerald-700"><DollarSign className="h-3 w-3" />Profit: {money(profit(j), currency)}</span>}
+                      {canManage && <span className="flex items-center gap-1 text-emerald-700"><DollarSign className="h-3 w-3" />Estimated profit: {money(profit(j), currency)}</span>}
                     </div>
                   </div>
                   <div className="flex gap-1 shrink-0">
