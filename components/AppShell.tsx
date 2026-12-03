@@ -26,10 +26,23 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const supabase = createClient();
   const [open, setOpen] = useState(false);
   const [email, setEmail] = useState("");
+  const [memberRole, setMemberRole] = useState("employee");
 
   useEffect(() => { setOpen(false); }, [path]);
   useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => setEmail(data.user?.email || ""));
+    async function loadAccount() {
+      const { data } = await supabase.auth.getUser();
+      setEmail(data.user?.email || "");
+      if (!data.user) return;
+      const { data: membership } = await supabase
+        .from("business_members")
+        .select("role")
+        .eq("user_id", data.user.id)
+        .limit(1)
+        .maybeSingle();
+      setMemberRole(membership?.role || "employee");
+    }
+    loadAccount();
   }, []);
 
   async function logout() {
@@ -62,7 +75,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             </button>
           </div>
           <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
-            {nav.map((n) => {
+            {nav.filter((n) => memberRole !== "employee" || ["/dashboard", "/jobs", "/customers"].includes(n.href)).map((n) => {
               const active = path === n.href || path.startsWith(n.href + "/");
               return (
                 <Link
