@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { ToastProvider } from "@/components/ui/Toast";
+import { BusinessProvider } from "@/lib/business-context";
 
 const nav = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -38,6 +39,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <ToastProvider>
+      <BusinessProvider>
       <div className="min-h-screen flex bg-slate-50">
         <aside
           className={`fixed z-40 inset-y-0 left-0 w-64 bg-white border-r border-slate-200 flex flex-col transition-transform md:translate-x-0 ${
@@ -114,6 +116,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           <main className="flex-1 p-4 md:p-6 max-w-[1400px] w-full mx-auto">{children}</main>
         </div>
       </div>
+      </BusinessProvider>
     </ToastProvider>
   );
 }
