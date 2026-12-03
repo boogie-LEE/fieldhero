@@ -260,10 +260,42 @@ begin
       execute format('drop policy if exists fieldhero_tenant_insert on public.%I', v_table_name);
       execute format('drop policy if exists fieldhero_tenant_update on public.%I', v_table_name);
       execute format('drop policy if exists fieldhero_tenant_delete on public.%I', v_table_name);
-      execute format('create policy fieldhero_tenant_select on public.%I for select to authenticated using (public.is_business_member(business_id))', v_table_name);
-      execute format('create policy fieldhero_tenant_insert on public.%I for insert to authenticated with check (public.is_business_member(business_id))', v_table_name);
-      execute format('create policy fieldhero_tenant_update on public.%I for update to authenticated using (public.is_business_member(business_id)) with check (public.is_business_member(business_id))', v_table_name);
-      execute format('create policy fieldhero_tenant_delete on public.%I for delete to authenticated using (public.can_manage_business(business_id))', v_table_name);
+      if v_table_name = 'jobs' then
+        execute 'create policy fieldhero_tenant_select on public.jobs for select to authenticated using (
+          public.can_manage_business(business_id)
+          or exists (select 1 from public.employees e where e.id = jobs.assigned_employee_id and e.business_id = jobs.business_id and e.auth_user_id = (select auth.uid()))
+        )';
+        execute 'create policy fieldhero_tenant_insert on public.jobs for insert to authenticated with check (public.can_manage_business(business_id))';
+        execute 'create policy fieldhero_tenant_update on public.jobs for update to authenticated using (
+          public.can_manage_business(business_id)
+          or exists (select 1 from public.employees e where e.id = jobs.assigned_employee_id and e.business_id = jobs.business_id and e.auth_user_id = (select auth.uid()))
+        ) with check (
+          public.can_manage_business(business_id)
+          or exists (select 1 from public.employees e where e.id = jobs.assigned_employee_id and e.business_id = jobs.business_id and e.auth_user_id = (select auth.uid()))
+        )';
+        execute 'create policy fieldhero_tenant_delete on public.jobs for delete to authenticated using (public.can_manage_business(business_id))';
+      elsif v_table_name = 'customers' then
+        execute 'create policy fieldhero_tenant_select on public.customers for select to authenticated using (
+          public.can_manage_business(business_id)
+          or exists (select 1 from public.jobs j join public.employees e on e.id = j.assigned_employee_id
+            where j.customer_id = customers.id and j.business_id = customers.business_id and e.auth_user_id = (select auth.uid()))
+        )';
+        execute 'create policy fieldhero_tenant_insert on public.customers for insert to authenticated with check (public.can_manage_business(business_id))';
+        execute 'create policy fieldhero_tenant_update on public.customers for update to authenticated using (public.can_manage_business(business_id)) with check (public.can_manage_business(business_id))';
+        execute 'create policy fieldhero_tenant_delete on public.customers for delete to authenticated using (public.can_manage_business(business_id))';
+      elsif v_table_name = 'employees' then
+        execute 'create policy fieldhero_tenant_select on public.employees for select to authenticated using (
+          public.can_manage_business(business_id) or auth_user_id = (select auth.uid())
+        )';
+        execute 'create policy fieldhero_tenant_insert on public.employees for insert to authenticated with check (public.can_manage_business(business_id))';
+        execute 'create policy fieldhero_tenant_update on public.employees for update to authenticated using (public.can_manage_business(business_id)) with check (public.can_manage_business(business_id))';
+        execute 'create policy fieldhero_tenant_delete on public.employees for delete to authenticated using (public.can_manage_business(business_id))';
+      else
+        execute format('create policy fieldhero_tenant_select on public.%I for select to authenticated using (public.can_manage_business(business_id))', v_table_name);
+        execute format('create policy fieldhero_tenant_insert on public.%I for insert to authenticated with check (public.can_manage_business(business_id))', v_table_name);
+        execute format('create policy fieldhero_tenant_update on public.%I for update to authenticated using (public.can_manage_business(business_id)) with check (public.can_manage_business(business_id))', v_table_name);
+        execute format('create policy fieldhero_tenant_delete on public.%I for delete to authenticated using (public.can_manage_business(business_id))', v_table_name);
+      end if;
     end if;
   end loop;
 end $$;
