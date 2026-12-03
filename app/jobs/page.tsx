@@ -9,6 +9,7 @@ import { StatusBadge } from "@/components/ui/StatusBadge";
 import { money, formatDate } from "@/lib/utils";
 import { Briefcase, Plus, Pencil, Trash2, Camera, MapPin, Calendar as CalIcon, CheckCircle2, XCircle, DollarSign, Upload } from "lucide-react";
 import type { Job, Customer, Employee } from "@/lib/types";
+import { useBusinessCurrency } from "@/lib/business-context";
 
 const empty = {
   title: "", description: "", status: "scheduled", scheduled_date: "", scheduled_time: "",
@@ -19,6 +20,7 @@ const empty = {
 export default function JobsPage() {
   const supabase = createClient();
   const { push } = useToast();
+  const currency = useBusinessCurrency();
   const [loading, setLoading] = useState(true);
   const [items, setItems] = useState<Job[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
@@ -236,7 +238,7 @@ export default function JobsPage() {
                       <span className="flex items-center gap-1"><CalIcon className="h-3 w-3" /> {formatDate(j.scheduled_date)}</span>
                       {emp && <span>🧑‍🔧 {emp.name}</span>}
                       {j.address && <span className="flex items-center gap-1 truncate"><MapPin className="h-3 w-3" />{j.address}</span>}
-                      <span className="flex items-center gap-1 text-emerald-700"><DollarSign className="h-3 w-3" />Profit: {money(profit(j))}</span>
+                      <span className="flex items-center gap-1 text-emerald-700"><DollarSign className="h-3 w-3" />Profit: {money(profit(j), currency)}</span>
                     </div>
                   </div>
                   <div className="flex gap-1 shrink-0">
@@ -290,8 +292,8 @@ export default function JobsPage() {
           <div className="grid grid-cols-2 gap-3">
             <div><label className="label">Est. hours</label><input className="input" type="number" step="0.5" value={form.estimated_hours} onChange={(e) => setForm({ ...form, estimated_hours: e.target.value })} /></div>
             <div><label className="label">Actual hours</label><input className="input" type="number" step="0.5" value={form.actual_hours} onChange={(e) => setForm({ ...form, actual_hours: e.target.value })} /></div>
-            <div><label className="label">Labor rate ($/hr)</label><input className="input" type="number" step="0.01" value={form.labor_rate} onChange={(e) => setForm({ ...form, labor_rate: e.target.value })} /></div>
-            <div><label className="label">Material cost ($)</label><input className="input" type="number" step="0.01" value={form.material_cost} onChange={(e) => setForm({ ...form, material_cost: e.target.value })} /></div>
+            <div><label className="label">Labor rate ({currency}/hr)</label><input className="input" type="number" step="0.01" value={form.labor_rate} onChange={(e) => setForm({ ...form, labor_rate: e.target.value })} /></div>
+            <div><label className="label">Material cost ({currency})</label><input className="input" type="number" step="0.01" value={form.material_cost} onChange={(e) => setForm({ ...form, material_cost: e.target.value })} /></div>
           </div>
           <div><label className="label">Status</label>
             <select className="input" value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}>
