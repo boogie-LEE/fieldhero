@@ -60,6 +60,7 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
   }, [supabase]);
 
   return (
+    <BusinessRoleContext.Provider value={role}>
     <BusinessCurrencyContext.Provider value={currency}>
       <SetBusinessCurrencyContext.Provider value={setCurrency}>
         <BusinessTaxContext.Provider value={taxSettings}>
@@ -69,6 +70,7 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
         </BusinessTaxContext.Provider>
       </SetBusinessCurrencyContext.Provider>
     </BusinessCurrencyContext.Provider>
+    </BusinessRoleContext.Provider>
   );
 }
 
