@@ -7,12 +7,15 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { useToast } from "@/components/ui/Toast";
 import { Users, Plus, Pencil, Trash2, Mail, Phone, MapPin, Search } from "lucide-react";
 import type { Customer } from "@/lib/types";
+import { useBusinessRole } from "@/lib/business-context";
 
 const empty = { name: "", email: "", phone: "", address: "", notes: "" };
 
 export default function CustomersPage() {
   const supabase = createClient();
   const { push } = useToast();
+  const role = useBusinessRole();
+  const canManage = role !== "employee";
   const [loading, setLoading] = useState(true);
   const [items, setItems] = useState<Customer[]>([]);
   const [query, setQuery] = useState("");
@@ -93,7 +96,7 @@ export default function CustomersPage() {
       ) : filtered.length === 0 ? (
         <div className="card">
           <EmptyState icon={<Users className="h-6 w-6" />} title="No customers yet" description="Add your first customer to start scheduling jobs."
-            action={<button className="btn-primary" onClick={openNew}><Plus className="h-4 w-4" /> Add customer</button>} />
+            action={canManage ? <button className="btn-primary" onClick={openNew}><Plus className="h-4 w-4" /> Add customer</button> : undefined} />
         </div>
       ) : (
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -119,7 +122,7 @@ export default function CustomersPage() {
         </div>
       )}
 
-      <Modal open={modal} onClose={() => setModal(false)} title={editing ? "Edit customer" : "Add customer"}
+      {canManage && <Modal open={modal} onClose={() => setModal(false)} title={editing ? "Edit customer" : "Add customer"}
         footer={<><button className="btn-secondary" onClick={() => setModal(false)}>Cancel</button>
           <button className="btn-primary" onClick={save} disabled={saving || !form.name}>{saving ? "Saving..." : editing ? "Save changes" : "Add customer"}</button></>}>
         <div className="space-y-3">
@@ -132,7 +135,7 @@ export default function CustomersPage() {
       </Modal>
 
       <Confirm open={!!delTarget} onClose={() => setDelTarget(null)} onConfirm={confirmDelete} loading={deleting}
-        title="Delete customer?" message={`This will delete "${delTarget?.name}" and all related jobs, quotes and invoices.`} />
+        title="Delete customer?" message={`This will delete "${delTarget?.name}" and all related jobs, quotes and invoices.`} />}
     </div>
   );
 }
