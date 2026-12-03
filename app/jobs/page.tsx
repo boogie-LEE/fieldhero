@@ -30,16 +30,43 @@ export default function JobsPage() {
   const [delTarget, setDelTarget] = useState<Job | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [filter, setFilter] = useState("all");
+  const [businessId, setBusinessId] = useState<string | null>(null);
+  const [photoUrls, setPhotoUrls] = useState<Record<string, { before?: string; after?: string }>>({});
 
   async function load() {
-    const [j, c, e] = await Promise.all([
+    const { data: auth } = await supabase.auth.getUser();
+    const [j, c, e, membership] = await Promise.all([
       supabase.from("jobs").select("*").order("created_at", { ascending: false }),
       supabase.from("customers").select("*").order("name"),
       supabase.from("employees").select("*").order("name"),
+      auth.user
+        ? supabase.from("business_members").select("business_id").eq("user_id", auth.user.id).limit(1).maybeSingle()
+        : Promise.resolve({ data: null, error: null }),
     ]);
-    setItems(j.data || []);
+    const workspaceId = membership.data?.business_id ?? null;
+    setBusinessId(workspaceId);
+    const jobs = j.data || [];
+    const resolved: Record<string, { before?: string; after?: string }> = {};
+
+    await Promise.all(jobs.map(async (job) => {
+      for (const which of ["before", "after"] as const) {
+        const storedPath = which === "before" ? job.before_photo_url : job.after_photo_url;
+        if (!storedPath) continue;
+        if (storedPath.startsWith("http")) {
+          resolved[job.id] = { ...resolved[job.id], [which]: storedPath };
+          continue;
+        }
+        const { data } = await supabase.storage.from("job-photos").createSignedUrl(storedPath, 3600);
+        if (data?.signedUrl) resolved[job.id] = { ...resolved[job.id], [which]: data.signedUrl };
+      }
+    }));
+
+    setPhotoUrls(resolved);
+    setItems(jobs);
     setCustomers(c.data || []);
     setEmployees(e.data || []);
+    if (j.error) push(j.error.message, "error");
+    if (membership.error) push(membership.error.message, "error");
     setLoading(false);
   }
   useEffect(() => { load(); }, []);
@@ -100,14 +127,49 @@ export default function JobsPage() {
   }
 
   async function uploadPhoto(j: Job, which: "before" | "after", file: File) {
-    const path = `${j.id}/${which}-${Date.now()}-${file.name}`;
-    const { error: upErr } = await supabase.storage.from("job-photos").upload(path, file);
-    if (upErr) { push(upErr.message, "error"); return; }
-    const { data } = supabase.storage.from("job-photos").getPublicUrl(path);
+    if (!businessId) {
+      push("Your business workspace is not ready. Apply the FieldHero database migration first.", "error");
+      return;
+    }
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      push("Choose a JPG, PNG or WebP image.", "error");
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      push("Images must be smaller than 10 MB.", "error");
+      return;
+    }
+
+    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "-");
+    const path = `${businessId}/${j.id}/${which}-${Date.now()}-${safeName}`;
+    const { error: uploadError } = await supabase.storage.from("job-photos").upload(path, file, {
+      contentType: file.type,
+      upsert: false,
+    });
+    if (uploadError) { push(uploadError.message, "error"); return; }
+
+    const { data: signed, error: signedError } = await supabase.storage
+      .from("job-photos").createSignedUrl(path, 3600);
+    if (signedError || !signed?.signedUrl) {
+      await supabase.storage.from("job-photos").remove([path]);
+      push(signedError?.message || "Could not preview the uploaded image.", "error");
+      return;
+    }
+
     const field = which === "before" ? "before_photo_url" : "after_photo_url";
-    const { error } = await supabase.from("jobs").update({ [field]: data.publicUrl }).eq("id", j.id);
-    if (error) { push(error.message, "error"); return; }
-    setItems((p) => p.map((x) => (x.id === j.id ? { ...x, [field]: data.publicUrl } : x)));
+    const { error } = await supabase.from("jobs").update({ [field]: path }).eq("id", j.id);
+    if (error) {
+      await supabase.storage.from("job-photos").remove([path]);
+      push(error.message, "error");
+      return;
+    }
+    setPhotoUrls((previous) => ({
+      ...previous,
+      [j.id]: { ...previous[j.id], [which]: signed.signedUrl },
+    }));
+    setItems((previous) => previous.map((job) =>
+      job.id === j.id ? { ...job, [field]: path } : job
+    ));
     push(`${which === "before" ? "Before" : "After"} photo uploaded`);
   }
 
@@ -184,8 +246,8 @@ export default function JobsPage() {
                 </div>
 
                 <div className="grid grid-cols-2 gap-2 mt-3">
-                  <PhotoBox label="Before" url={j.before_photo_url} onUpload={(f) => uploadPhoto(j, "before", f)} />
-                  <PhotoBox label="After" url={j.after_photo_url} onUpload={(f) => uploadPhoto(j, "after", f)} />
+                  <PhotoBox label="Before" url={photoUrls[j.id]?.before} onUpload={(f) => uploadPhoto(j, "before", f)} />
+                  <PhotoBox label="After" url={photoUrls[j.id]?.after} onUpload={(f) => uploadPhoto(j, "after", f)} />
                 </div>
 
                 <div className="flex flex-wrap gap-1.5 mt-3">
