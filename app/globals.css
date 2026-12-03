@@ -26,3 +26,22 @@ body {
   .card { @apply bg-white rounded-xl border border-slate-200/80 shadow-sm; }
   .badge { @apply inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium; }
 }
+
+/* Responsive interaction and motion */
+@keyframes fieldhero-enter { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes fieldhero-fade { from { opacity: 0; } to { opacity: 1; } }
+.fieldhero-page { animation: fieldhero-enter 220ms ease-out both; }
+.fieldhero-overlay { animation: fieldhero-fade 180ms ease-out both; }
+.fieldhero-nav { transition: background-color 160ms, color 160ms, transform 160ms; }
+.fieldhero-nav:active { transform: scale(.98); }
+@media (max-width: 767px) {
+  .btn { min-height: 44px; white-space: normal; }
+  .input, input, select, textarea { font-size: 16px; }
+  .input { min-height: 44px; }
+  .fieldhero-page .card { min-width: 0; }
+  .fieldhero-page .overflow-x-auto { -webkit-overflow-scrolling: touch; }
+  .fieldhero-page { overflow-wrap: anywhere; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
