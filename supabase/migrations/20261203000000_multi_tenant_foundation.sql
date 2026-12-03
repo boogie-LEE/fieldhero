@@ -264,7 +264,6 @@ begin
         execute 'create policy fieldhero_tenant_select on public.jobs for select to authenticated using (
           public.can_manage_business(business_id)
           or exists (select 1 from public.employees e where e.id = jobs.assigned_employee_id and e.business_id = jobs.business_id and e.active is true
-        and e.active is true
         and e.auth_user_id = (select auth.uid()))
         )';
         execute 'create policy fieldhero_tenant_insert on public.jobs for insert to authenticated with check (public.can_manage_business(business_id))';
@@ -275,7 +274,6 @@ begin
           public.can_manage_business(business_id)
           or exists (select 1 from public.jobs j join public.employees e on e.id = j.assigned_employee_id
             where j.customer_id = customers.id and j.business_id = customers.business_id and e.active is true
-        and e.active is true
         and e.auth_user_id = (select auth.uid()))
         )';
         execute 'create policy fieldhero_tenant_insert on public.customers for insert to authenticated with check (public.can_manage_business(business_id))';
@@ -321,7 +319,6 @@ begin
       where e.id = j.assigned_employee_id
         and e.business_id = j.business_id
         and e.active is true
-        and e.active is true
         and e.auth_user_id = (select auth.uid())
         and bm.user_id = (select auth.uid())
         and bm.role = 'employee'
@@ -357,7 +354,6 @@ begin
   where j.id = target_job_id
     and e.business_id = j.business_id
     and e.active is true
-        and e.active is true
         and e.auth_user_id = (select auth.uid())
     and bm.user_id = (select auth.uid())
     and bm.role = 'employee';
@@ -444,7 +440,6 @@ as $
       join public.employees e on e.id = j.assigned_employee_id
       where j.id = target_job_id
         and j.business_id = target_business_id
-        and e.active is true
         and e.active is true
         and e.auth_user_id = (select auth.uid())
     )
