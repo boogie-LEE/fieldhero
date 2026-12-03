@@ -9,6 +9,7 @@ import { StatusBadge } from "@/components/ui/StatusBadge";
 import { money, formatDate } from "@/lib/utils";
 import { Briefcase, Plus, Pencil, Trash2, Camera, MapPin, Calendar as CalIcon, CheckCircle2, XCircle, DollarSign, Upload } from "lucide-react";
 import type { Job, Customer, Employee } from "@/lib/types";
+import { useBusinessRole } from "@/lib/business-context";
 import { useBusinessCurrency } from "@/lib/business-context";
 
 const empty = {
@@ -20,6 +21,8 @@ const empty = {
 export default function JobsPage() {
   const supabase = createClient();
   const { push } = useToast();
+  const role = useBusinessRole();
+  const canManage = role !== "employee";
   const currency = useBusinessCurrency();
   const [loading, setLoading] = useState(true);
   const [items, setItems] = useState<Job[]>([]);
@@ -216,7 +219,7 @@ export default function JobsPage() {
       ) : filtered.length === 0 ? (
         <div className="card">
           <EmptyState icon={<Briefcase className="h-6 w-6" />} title="No jobs here" description="Create a job to start tracking work and get approval from customers."
-            action={<button className="btn-primary" onClick={openNew} disabled={customers.length === 0}><Plus className="h-4 w-4" /> New job</button>} />
+            action={canManage ? <button className="btn-primary" onClick={openNew} disabled={customers.length === 0}><Plus className="h-4 w-4" /> New job</button> : undefined} />
         </div>
       ) : (
         <div className="grid gap-3">
@@ -268,7 +271,7 @@ export default function JobsPage() {
         </div>
       )}
 
-      <Modal open={modal} onClose={() => setModal(false)} title={editing ? "Edit job" : "New job"}
+      {canManage && <Modal open={modal} onClose={() => setModal(false)} title={editing ? "Edit job" : "New job"}
         footer={<><button className="btn-secondary" onClick={() => setModal(false)}>Cancel</button>
           <button className="btn-primary" onClick={save} disabled={saving || !form.title || !form.customer_id}>{saving ? "Saving..." : "Save"}</button></>}>
         <div className="space-y-3">
