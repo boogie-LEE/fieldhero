@@ -10,7 +10,7 @@ import { LineItemsEditor } from "@/components/jobs/LineItemsEditor";
 import { money, formatDate } from "@/lib/utils";
 import { Receipt, Plus, Pencil, Trash2, Bell, CheckCircle2 } from "lucide-react";
 import type { Invoice, Customer, LineItem } from "@/lib/types";
-import { useBusinessCurrency, useBusinessTax } from "@/lib/business-context";
+import { useBusinessCurrency, useBusinessTax, useBusinessRole } from "@/lib/business-context";
 
 const empty = { customer_id: "", invoice_number: "", line_items: [] as LineItem[], tax: 0, amount_paid: 0, status: "unpaid", due_date: "" };
 
@@ -26,6 +26,7 @@ export default function InvoicesPage() {
   const supabase = createClient();
   const { push } = useToast();
   const currency = useBusinessCurrency();
+  const role = useBusinessRole();
   const taxSettings = useBusinessTax();
   const [loading, setLoading] = useState(true);
   const [items, setItems] = useState<Invoice[]>([]);
@@ -147,6 +148,15 @@ export default function InvoicesPage() {
     else { setItems((p) => p.filter((x) => x.id !== delTarget.id)); push("Invoice deleted"); }
     setDeleting(false);
     setDelTarget(null);
+  }
+
+  if (role === "employee") {
+    return (
+      <div className="card p-6">
+        <h1 className="text-xl font-semibold">Access restricted</h1>
+        <p className="text-sm text-slate-500 mt-2">Only a business owner, admin or manager can access financial records.</p>
+      </div>
+    );
   }
 
   return (
