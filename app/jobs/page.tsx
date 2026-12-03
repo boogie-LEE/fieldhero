@@ -306,7 +306,7 @@ export default function JobsPage() {
       </Modal>}
 
       {canManage && <Confirm open={!!delTarget} onClose={() => setDelTarget(null)} onConfirm={confirmDelete} loading={deleting}
-        title="Delete job?" message="This job will be permanently removed." />
+        title="Delete job?" message="This job will be permanently removed." />}
     </div>
   );
 }
