@@ -8,12 +8,14 @@ import { useToast } from "@/components/ui/Toast";
 import { money } from "@/lib/utils";
 import { UserCog, Plus, Pencil, Trash2, Mail, Phone } from "lucide-react";
 import type { Employee } from "@/lib/types";
+import { useBusinessCurrency } from "@/lib/business-context";
 
 const empty = { name: "", email: "", phone: "", role: "Technician", hourly_rate: 0, active: true };
 
 export default function EmployeesPage() {
   const supabase = createClient();
   const { push } = useToast();
+  const currency = useBusinessCurrency();
   const [loading, setLoading] = useState(true);
   const [items, setItems] = useState<Employee[]>([]);
   const [modal, setModal] = useState(false);
@@ -136,7 +138,7 @@ export default function EmployeesPage() {
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="font-medium truncate">{e.name} {!e.active && <span className="badge bg-slate-100 text-slate-500 ml-1">Inactive</span>}</p>
-                  <p className="text-xs text-slate-500">{e.role} · {money(e.hourly_rate)}/hr</p>
+                  <p className="text-xs text-slate-500">{e.role} · {money(e.hourly_rate, currency)}/hr</p>
                 </div>
                 <div className="hidden sm:flex items-center gap-3 text-xs text-slate-500">
                   {e.email && <span className="flex items-center gap-1"><Mail className="h-3 w-3" />{e.email}</span>}
@@ -161,7 +163,7 @@ export default function EmployeesPage() {
           <div><label className="label">Phone</label><input className="input" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></div>
           <div className="grid grid-cols-2 gap-3">
             <div><label className="label">Role</label><input className="input" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })} /></div>
-            <div><label className="label">Hourly rate ($)</label><input className="input" type="number" step="0.01" value={form.hourly_rate} onChange={(e) => setForm({ ...form, hourly_rate: e.target.value })} /></div>
+            <div><label className="label">Hourly rate ({currency})</label><input className="input" type="number" step="0.01" value={form.hourly_rate} onChange={(e) => setForm({ ...form, hourly_rate: e.target.value })} /></div>
           </div>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.active} onChange={(e) => setForm({ ...form, active: e.target.checked })} /> Active</label>
         </div>
