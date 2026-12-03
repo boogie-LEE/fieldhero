@@ -266,13 +266,7 @@ begin
           or exists (select 1 from public.employees e where e.id = jobs.assigned_employee_id and e.business_id = jobs.business_id and e.auth_user_id = (select auth.uid()))
         )';
         execute 'create policy fieldhero_tenant_insert on public.jobs for insert to authenticated with check (public.can_manage_business(business_id))';
-        execute 'create policy fieldhero_tenant_update on public.jobs for update to authenticated using (
-          public.can_manage_business(business_id)
-          or exists (select 1 from public.employees e where e.id = jobs.assigned_employee_id and e.business_id = jobs.business_id and e.auth_user_id = (select auth.uid()))
-        ) with check (
-          public.can_manage_business(business_id)
-          or exists (select 1 from public.employees e where e.id = jobs.assigned_employee_id and e.business_id = jobs.business_id and e.auth_user_id = (select auth.uid()))
-        )';
+        execute 'create policy fieldhero_tenant_update on public.jobs for update to authenticated using (public.can_manage_business(business_id)) with check (public.can_manage_business(business_id))';
         execute 'create policy fieldhero_tenant_delete on public.jobs for delete to authenticated using (public.can_manage_business(business_id))';
       elsif v_table_name = 'customers' then
         execute 'create policy fieldhero_tenant_select on public.customers for select to authenticated using (
@@ -299,6 +293,87 @@ begin
     end if;
   end loop;
 end $$;
+
+-- Employees may change only job status and upload evidence for jobs assigned to them.
+-- All other job edits remain manager-only through the table RLS policy.
+create or replace function public.employee_update_job_status(target_job_id uuid, new_status text)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $
+begin
+  if new_status not in ('scheduled','in-progress','completed','cancelled') then
+    raise exception 'Invalid job status';
+  end if;
+
+  update public.jobs j
+  set status = new_status
+  where j.id = target_job_id
+    and exists (
+      select 1
+      from public.employees e
+      join public.business_members bm on bm.business_id = e.business_id
+      where e.id = j.assigned_employee_id
+        and e.business_id = j.business_id
+        and e.auth_user_id = (select auth.uid())
+        and bm.user_id = (select auth.uid())
+        and bm.role = 'employee'
+    );
+
+  if not found then
+    raise exception 'This job is not assigned to your employee account';
+  end if;
+end;
+$;
+
+create or replace function public.employee_set_job_photo(
+  target_job_id uuid,
+  photo_kind text,
+  object_path text
+)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  target_business_id uuid;
+begin
+  if photo_kind not in ('before','after') then
+    raise exception 'Invalid photo type';
+  end if;
+
+  select j.business_id into target_business_id
+  from public.jobs j
+  join public.employees e on e.id = j.assigned_employee_id
+  join public.business_members bm on bm.business_id = j.business_id
+  where j.id = target_job_id
+    and e.business_id = j.business_id
+    and e.auth_user_id = (select auth.uid())
+    and bm.user_id = (select auth.uid())
+    and bm.role = 'employee';
+
+  if target_business_id is null then
+    raise exception 'This job is not assigned to your employee account';
+  end if;
+
+  if object_path not like target_business_id::text || '/' || target_job_id::text || '/%' then
+    raise exception 'Photo path does not match this job workspace';
+  end if;
+
+  if photo_kind = 'before' then
+    update public.jobs set before_photo_url = object_path where id = target_job_id;
+  else
+    update public.jobs set after_photo_url = object_path where id = target_job_id;
+  end if;
+end;
+$;
+
+revoke all on function public.employee_update_job_status(uuid, text) from public;
+revoke all on function public.employee_set_job_photo(uuid, text, text) from public;
+grant execute on function public.employee_update_job_status(uuid, text) to authenticated;
+grant execute on function public.employee_set_job_photo(uuid, text, text) to authenticated;
 
 alter table public.business_invites enable row level security;
 grant select on public.business_invites to authenticated;
