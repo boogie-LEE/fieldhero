@@ -304,7 +304,7 @@ returns void
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $function$
 begin
   if new_status not in ('scheduled','in-progress','completed','cancelled') then
     raise exception 'Invalid job status';
@@ -340,7 +340,7 @@ returns void
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $function$
 declare
   target_business_id uuid;
 begin
@@ -433,7 +433,7 @@ language sql
 stable
 security definer
 set search_path = ''
-as $
+as $function$
   select public.can_manage_business(target_business_id)
     or exists (
       select 1
@@ -443,6 +443,7 @@ as $
         and j.business_id = target_business_id
         and e.active is true
         and e.auth_user_id = (select auth.uid())
+        and public.is_business_member(target_business_id)
     )
 $function$;
 
