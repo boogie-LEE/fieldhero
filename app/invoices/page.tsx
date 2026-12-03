@@ -14,6 +14,14 @@ import { useBusinessCurrency } from "@/lib/business-context";
 
 const empty = { customer_id: "", invoice_number: "", line_items: [] as LineItem[], tax: 0, amount_paid: 0, status: "unpaid", due_date: "" };
 
+function invoiceStatus(total: number, amountPaid: number, dueDate?: string | null) {
+  if (total > 0 && amountPaid >= total) return "paid";
+  if (amountPaid > 0) return "partial";
+  const today = new Date();
+  const todayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+  return dueDate && dueDate < todayKey ? "overdue" : "unpaid";
+}
+
 export default function InvoicesPage() {
   const supabase = createClient();
   const { push } = useToast();
@@ -33,7 +41,10 @@ export default function InvoicesPage() {
       supabase.from("invoices").select("*").order("created_at", { ascending: false }),
       supabase.from("customers").select("*").order("name"),
     ]);
-    setItems(i.data || []);
+    setItems((i.data || []).map((invoice) => ({
+      ...invoice,
+      status: invoiceStatus(Number(invoice.total || 0), Number(invoice.amount_paid || 0), invoice.due_date),
+    })));
     setCustomers(c.data || []);
     setLoading(false);
   }
@@ -60,13 +71,43 @@ export default function InvoicesPage() {
 
   async function save() {
     if (!form.customer_id) { push("Select a customer", "error"); return; }
+    const lineItems = (form.line_items || []) as LineItem[];
+    if (lineItems.length === 0 || lineItems.some((item) =>
+      !String(item.description || "").trim() ||
+      !Number.isFinite(Number(item.qty)) || Number(item.qty) <= 0 ||
+      !Number.isFinite(Number(item.rate)) || Number(item.rate) < 0
+    )) {
+      push("Add valid invoice line items with a description, quantity above zero and a non-negative rate.", "error");
+      return;
+    }
+    const taxAmount = Number(form.tax);
+    if (!Number.isFinite(taxAmount) || taxAmount < 0) {
+      push("Tax must be a non-negative amount.", "error");
+      return;
+    }
+    const calculatedSubtotal = lineItems.reduce((sum, item) => sum + Number(item.qty) * Number(item.rate), 0);
+    const calculatedTotal = calculatedSubtotal + taxAmount;
+    const amountPaid = Number(form.amount_paid);
+    if (!Number.isFinite(amountPaid) || amountPaid < 0 || amountPaid > calculatedTotal) {
+      push("Amount paid must be between zero and the invoice total.", "error");
+      return;
+    }
+
     setSaving(true);
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) { setSaving(false); return; }
+    const dueDate = form.due_date || null;
+    const status = invoiceStatus(calculatedTotal, amountPaid, dueDate);
     const payload = {
-      ...form, subtotal: subtotal(), total: total(), tax: Number(form.tax) || 0,
-      amount_paid: Number(form.amount_paid) || 0, due_date: form.due_date || null,
-      paid_at: form.status === "paid" ? new Date().toISOString() : null,
+      ...form,
+      line_items: lineItems,
+      subtotal: calculatedSubtotal,
+      total: calculatedTotal,
+      tax: taxAmount,
+      amount_paid: amountPaid,
+      status,
+      due_date: dueDate,
+      paid_at: status === "paid" ? (editing?.paid_at || new Date().toISOString()) : null,
     };
     if (editing) {
       const { error } = await supabase.from("invoices").update(payload).eq("id", editing.id);
@@ -81,8 +122,9 @@ export default function InvoicesPage() {
   }
 
   async function markPaid(i: Invoice) {
-    setItems((p) => p.map((x) => (x.id === i.id ? { ...x, status: "paid", amount_paid: x.total, paid_at: new Date().toISOString() } : x)));
-    const { error } = await supabase.from("invoices").update({ status: "paid", amount_paid: i.total, paid_at: new Date().toISOString() }).eq("id", i.id);
+    const paidAt = new Date().toISOString();
+    setItems((p) => p.map((x) => (x.id === i.id ? { ...x, status: "paid", amount_paid: x.total, paid_at: paidAt } : x)));
+    const { error } = await supabase.from("invoices").update({ status: "paid", amount_paid: i.total, paid_at: paidAt }).eq("id", i.id);
     if (error) { push(error.message, "error"); load(); } else push("Marked as paid");
   }
 
@@ -139,7 +181,8 @@ export default function InvoicesPage() {
                         <StatusBadge status={i.status} />
                       </div>
                       <p className="font-medium mt-1 truncate">{c?.name || "—"}</p>
-                      <p className="text-xs text-slate-500">Due {formatDate(i.due_date)} · {money(i.total, currency)}</p>
+                      <p className="text-xs text-slate-500">Due {formatDate(i.due_date)} · Total {money(i.total, currency)}</p>
+                      <p className="text-xs text-slate-500">Paid {money(i.amount_paid, currency)} · Balance {money(Math.max(0, Number(i.total) - Number(i.amount_paid || 0)), currency)}</p>
                     </div>
                     <div className="flex gap-1 flex-wrap">
                       {i.status !== "paid" && (
@@ -165,10 +208,8 @@ export default function InvoicesPage() {
         <div className="space-y-3">
           <div className="grid grid-cols-2 gap-3">
             <div><label className="label">Invoice #</label><input className="input" value={form.invoice_number} onChange={(e) => setForm({ ...form, invoice_number: e.target.value })} /></div>
-            <div><label className="label">Status</label>
-              <select className="input" value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}>
-                {["unpaid", "partial", "paid", "overdue"].map((s) => <option key={s} value={s}>{s}</option>)}
-              </select></div>
+            <div><label className="label">Payment status</label>
+              <div className="input capitalize bg-slate-50">{invoiceStatus(total(), Number(form.amount_paid) || 0, form.due_date)}</div></div>
           </div>
           <div><label className="label">Customer *</label>
             <select className="input" value={form.customer_id} onChange={(e) => setForm({ ...form, customer_id: e.target.value })}>
