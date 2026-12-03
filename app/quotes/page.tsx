@@ -95,6 +95,27 @@ export default function QuotesPage() {
     setSaving(false);
   }
 
+  async function convertToInvoice(q: Quote) {
+    if (q.status !== "accepted") { push("Accept the quote before invoicing.", "error"); return; }
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return;
+    const due = new Date(); due.setDate(due.getDate() + 14);
+    const { error } = await supabase.from("invoices").insert({
+      user_id: user.id, business_id: q.business_id, customer_id: q.customer_id,
+      job_id: q.job_id || null, invoice_number: "INV-Q-" + q.id,
+      line_items: q.line_items, subtotal: q.subtotal, tax: q.tax, total: q.total,
+      amount_paid: 0, status: "unpaid", due_date: due.toISOString().slice(0, 10)
+    });
+    if (error) push(error.message, "error"); else push("Invoice created. Open Invoices to review it.");
+  }
+
+  function emailQuote(q: Quote) {
+    const customer = customers.find(c => c.id === q.customer_id);
+    if (!customer?.email) { push("Customer has no email on file", "error"); return; }
+    const body = ["Quotation " + q.quote_number, ...q.line_items.map(x => x.description + " × " + x.qty + " @ " + money(x.rate, currency)), "Total: " + money(q.total, currency), "Valid until: " + formatDate(q.valid_until), q.notes || ""].join("\n");
+    window.location.href = "mailto:" + encodeURIComponent(customer.email) + "?subject=" + encodeURIComponent("Quotation " + q.quote_number) + "&body=" + encodeURIComponent(body);
+  }
+
   async function confirmDelete() {
     if (!delTarget) return;
     setDeleting(true);
@@ -143,7 +164,7 @@ export default function QuotesPage() {
             {items.map((q) => {
               const c = customers.find((x) => x.id === q.customer_id);
               return (
-                <li key={q.id} className="p-4 flex items-center gap-3">
+                <li key={q.id} className="p-4 flex flex-wrap items-center gap-3">
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="font-mono text-xs bg-slate-100 px-2 py-0.5 rounded">{q.quote_number}</span>
@@ -152,7 +173,9 @@ export default function QuotesPage() {
                     <p className="font-medium mt-1 truncate">{c?.name || "—"}</p>
                     <p className="text-xs text-slate-500">Total: {money(q.total, currency)} · Valid until {formatDate(q.valid_until)}</p>
                   </div>
-                  <div className="flex gap-1">
+                  <div className="flex flex-wrap gap-1">
+                    <button className="btn-secondary" onClick={() => emailQuote(q)}>Email</button>
+                    {q.status === "accepted" && <button className="btn-primary" onClick={() => convertToInvoice(q)}>Create invoice</button>}
                     <button className="p-1.5 rounded hover:bg-slate-100" onClick={() => openEdit(q)}><Pencil className="h-3.5 w-3.5" /></button>
                     <button className="p-1.5 rounded hover:bg-red-50 text-red-600" onClick={() => setDelTarget(q)}><Trash2 className="h-3.5 w-3.5" /></button>
                   </div>
