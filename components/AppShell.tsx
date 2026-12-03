@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   LayoutDashboard, Users, Calendar, FileText, Receipt, UserCog,
-  LogOut, Menu, X, Sparkles, Briefcase,
+  LogOut, Menu, X, Sparkles, Briefcase, Settings,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { ToastProvider } from "@/components/ui/Toast";
@@ -17,6 +17,7 @@ const nav = [
   { href: "/quotes", label: "Quotes", icon: FileText },
   { href: "/invoices", label: "Invoices", icon: Receipt },
   { href: "/employees", label: "Employees", icon: UserCog },
+  { href: "/settings", label: "Business settings", icon: Settings },
 ];
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
