@@ -76,9 +76,10 @@ The app stores the object path in the job record and creates short-lived signed 
 
 - Apply the migration to the correct Supabase project and verify all existing records were assigned to the intended business.
 - Configure Supabase Auth site URL, allowed redirect URLs, email confirmation and production SMTP.
-- Deploy the Edge Function and test invitations with a separate employee email address.
+- Add an active employee profile first, then deploy the Edge Function and test invitations with a separate employee email address.
 - Test with at least two independent business accounts. Confirm that neither can read or change the other's customers, jobs, employees, quotes, invoices or storage objects.
 - Test owner, manager and employee permissions separately.
+- Existing job photos created before the private-storage migration may need to be re-uploaded because the new storage layout is business-scoped and private.
 - Configure production environment variables in the hosting provider.
 - Review subscription billing, terms, privacy policy, data retention, backups and monitoring before accepting paying customers.
 
