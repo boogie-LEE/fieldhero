@@ -334,21 +334,60 @@ drop policy if exists profiles_update_self on public.profiles;
 create policy profiles_update_self on public.profiles for update to authenticated
 using (id = (select auth.uid())) with check (id = (select auth.uid()));
 
+create or replace function public.can_access_job_photo(target_business_id uuid, target_job_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $
+  select public.can_manage_business(target_business_id)
+    or exists (
+      select 1
+      from public.jobs j
+      join public.employees e on e.id = j.assigned_employee_id
+      where j.id = target_job_id
+        and j.business_id = target_business_id
+        and e.auth_user_id = (select auth.uid())
+    )
+$;
+
+revoke all on function public.can_access_job_photo(uuid, uuid) from public;
+grant execute on function public.can_access_job_photo(uuid, uuid) to authenticated;
+
 -- Storage bucket for job evidence. Objects are stored as <business UUID>/<job UUID>/<file>.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('job-photos', 'job-photos', false, 10485760, array['image/jpeg','image/png','image/webp'])
 on conflict (id) do update set public = false, file_size_limit = 10485760,
   allowed_mime_types = array['image/jpeg','image/png','image/webp'];
 
-drop policy if exists fieldhero_job_photos_read on storage.objects;
+do $$
+declare
+  storage_policy record;
+begin
+  -- Remove older job-photos-specific policies so permissive legacy rules cannot
+  -- override the new tenant-aware object policies.
+  for storage_policy in
+    select policyname from pg_policies
+    where schemaname = 'storage' and tablename = 'objects'
+      and (coalesce(qual, '') || ' ' || coalesce(with_check, '')) ilike '%job-photos%'
+  loop
+    execute format('drop policy %I on storage.objects', storage_policy.policyname);
+  end loop;
+end $$;
+
 create policy fieldhero_job_photos_read on storage.objects for select to authenticated
-using (bucket_id = 'job-photos' and (storage.foldername(name))[1] in
-  (select business_id::text from public.business_members where user_id = (select auth.uid())));
-drop policy if exists fieldhero_job_photos_insert on storage.objects;
+using (
+  bucket_id = 'job-photos'
+  and public.can_access_job_photo((storage.foldername(name))[1]::uuid, (storage.foldername(name))[2]::uuid)
+);
 create policy fieldhero_job_photos_insert on storage.objects for insert to authenticated
-with check (bucket_id = 'job-photos' and (storage.foldername(name))[1] in
-  (select business_id::text from public.business_members where user_id = (select auth.uid())));
-drop policy if exists fieldhero_job_photos_delete on storage.objects;
+with check (
+  bucket_id = 'job-photos'
+  and public.can_access_job_photo((storage.foldername(name))[1]::uuid, (storage.foldername(name))[2]::uuid)
+);
 create policy fieldhero_job_photos_delete on storage.objects for delete to authenticated
-using (bucket_id = 'job-photos' and (storage.foldername(name))[1] in
-  (select business_id::text from public.business_members where user_id = (select auth.uid())));
+using (
+  bucket_id = 'job-photos'
+  and public.can_access_job_photo((storage.foldername(name))[1]::uuid, (storage.foldername(name))[2]::uuid)
+);
