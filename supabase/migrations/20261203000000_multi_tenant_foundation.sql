@@ -1,3 +1,4 @@
+begin;
 -- FieldHero multi-tenant foundation
 -- Apply with the Supabase SQL Editor or: supabase db push
 -- Existing business data is assigned to the account owner that already owns each row.
@@ -156,7 +157,7 @@ begin
   end if;
 
   insert into public.businesses (name, email)
-  values (business_name, new.email)
+  values (left(business_name, 120), new.email)
   returning id into new_business_id;
 
   insert into public.business_members (business_id, user_id, role)
@@ -167,6 +168,7 @@ begin
 end;
 $$;
 
+drop trigger if exists on_auth_user_created on auth.users;
 drop trigger if exists on_auth_user_created_fieldhero on auth.users;
 create trigger on_auth_user_created_fieldhero
 after insert on auth.users
@@ -219,10 +221,11 @@ begin
   on conflict (id) do nothing;
 
   insert into public.businesses (name, email)
-  select coalesce(
-    nullif(trim(u.raw_user_meta_data ->> 'business_name'), ''),
+  select left(coalesce(
+    nullif(left(trim(u.raw_user_meta_data ->> 'business_name'), 120), ''),
+    nullif(left(trim((select to_jsonb(p)->>'company_name' from public.profiles p where p.id = u.id)), 120), ''),
     coalesce(nullif(trim(u.raw_user_meta_data ->> 'full_name'), ''), split_part(u.email, '@', 1)) || '''s Business'
-  ), u.email
+  ), 120), u.email
   from auth.users u
   where not exists (select 1 from public.business_members bm where bm.user_id = u.id);
 
@@ -249,6 +252,7 @@ begin
           v_table_name
         );
       end if;
+      execute format('alter table public.%I alter column business_id set not null', v_table_name);
       execute format('drop trigger if exists set_fieldhero_business on public.%I', v_table_name);
       execute format('create trigger set_fieldhero_business before insert or update on public.%I for each row execute procedure public.assign_fieldhero_business()', v_table_name);
       execute format('alter table public.%I enable row level security', v_table_name);
@@ -486,3 +490,5 @@ using (
   bucket_id = 'job-photos'
   and public.can_access_job_photo((storage.foldername(name))[1]::uuid, (storage.foldername(name))[2]::uuid)
 );
+
+commit;
