@@ -53,7 +53,11 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
   return (
     <BusinessCurrencyContext.Provider value={currency}>
       <SetBusinessCurrencyContext.Provider value={setCurrency}>
-        {children}
+        <BusinessTaxContext.Provider value={taxSettings}>
+          <SetBusinessTaxContext.Provider value={setTaxSettings}>
+            {children}
+          </SetBusinessTaxContext.Provider>
+        </BusinessTaxContext.Provider>
       </SetBusinessCurrencyContext.Provider>
     </BusinessCurrencyContext.Provider>
   );
