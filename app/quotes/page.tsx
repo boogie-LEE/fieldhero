@@ -10,7 +10,7 @@ import { LineItemsEditor } from "@/components/jobs/LineItemsEditor";
 import { money, formatDate } from "@/lib/utils";
 import { FileText, Plus, Pencil, Trash2 } from "lucide-react";
 import type { Quote, Customer, LineItem } from "@/lib/types";
-import { useBusinessCurrency, useBusinessTax } from "@/lib/business-context";
+import { useBusinessCurrency, useBusinessTax, useBusinessRole } from "@/lib/business-context";
 
 const empty = { customer_id: "", quote_number: "", line_items: [] as LineItem[], tax: 0, status: "draft", notes: "", valid_until: "" };
 
@@ -18,6 +18,7 @@ export default function QuotesPage() {
   const supabase = createClient();
   const { push } = useToast();
   const currency = useBusinessCurrency();
+  const role = useBusinessRole();
   const taxSettings = useBusinessTax();
   const [loading, setLoading] = useState(true);
   const [items, setItems] = useState<Quote[]>([]);
@@ -102,6 +103,15 @@ export default function QuotesPage() {
     else { setItems((p) => p.filter((x) => x.id !== delTarget.id)); push("Quote deleted"); }
     setDeleting(false);
     setDelTarget(null);
+  }
+
+  if (role === "employee") {
+    return (
+      <div className="card p-6">
+        <h1 className="text-xl font-semibold">Access restricted</h1>
+        <p className="text-sm text-slate-500 mt-2">Only a business owner, admin or manager can access financial records.</p>
+      </div>
+    );
   }
 
   return (
