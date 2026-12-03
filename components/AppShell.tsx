@@ -27,7 +27,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const supabase = createClient();
   const [open, setOpen] = useState(false);
   const [email, setEmail] = useState("");
-  const [memberRole, setMemberRole] = useState("employee");
+  const [memberRole, setMemberRole] = useState("loading");
 
   useEffect(() => { setOpen(false); }, [path]);
   useEffect(() => {
