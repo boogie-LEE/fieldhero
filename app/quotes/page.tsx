@@ -105,6 +105,10 @@ export default function QuotesPage() {
     setDelTarget(null);
   }
 
+  if (role === "loading") {
+    return <div className="card h-40 animate-pulse" />;
+  }
+
   if (role === "employee") {
     return (
       <div className="card p-6">
