@@ -310,6 +310,10 @@ alter table public.businesses enable row level security;
 alter table public.business_members enable row level security;
 alter table public.profiles enable row level security;
 
+grant select, update on public.businesses to authenticated;
+grant select on public.business_members to authenticated;
+grant select, update on public.profiles to authenticated;
+
 drop policy if exists business_members_read_own on public.business_members;
 create policy business_members_read_own on public.business_members
 for select to authenticated using (public.is_business_member(business_id));
