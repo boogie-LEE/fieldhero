@@ -1,10 +1,10 @@
 "use client";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Home, LayoutDashboard, Users, Calendar, FileText, Receipt, UserCog,
-  LogOut, Menu, X, Sparkles, Briefcase, Settings, BarChart3, Bell, Package, ShieldCheck,
+  LogOut, Menu, X, Sparkles, Briefcase, Settings, BarChart3, Bell, Package, ShieldCheck, UserRound, ChevronDown,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { ToastProvider } from "@/components/ui/Toast";
@@ -51,6 +51,10 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     return ()=>media.removeEventListener("change",apply);
   },[theme]);
   const [email, setEmail] = useState("");
+  const [profileOpen,setProfileOpen]=useState(false);
+  const profileRef=useRef<HTMLDivElement>(null);
+  useEffect(()=>{setProfileOpen(false)},[path]);
+  useEffect(()=>{if(!profileOpen)return;const click=(e:PointerEvent)=>{if(e.target instanceof Node&&!profileRef.current?.contains(e.target))setProfileOpen(false)};const key=(e:KeyboardEvent)=>{if(e.key==="Escape")setProfileOpen(false)};document.addEventListener("pointerdown",click);document.addEventListener("keydown",key);return()=>{document.removeEventListener("pointerdown",click);document.removeEventListener("keydown",key)}},[profileOpen]);
   const [memberRole, setMemberRole] = useState("loading");
   const [platformAdmin,setPlatformAdmin]=useState(false);
 
@@ -67,6 +71,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       setEmail(data.user?.email || "");
       if (!data.user) return;
       const admin=await supabase.rpc("is_platform_admin");setPlatformAdmin(!admin.error&&admin.data===true);
+      void supabase.rpc("record_workspace_activity").then(()=>{});
       const { data: membership } = await supabase
         .from("business_members")
         .select("role")
@@ -148,7 +153,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         )}
 
         <div className="flex-1 md:ml-64 flex flex-col min-w-0">
-          <header className="h-16 bg-white/80 backdrop-blur sticky top-0 z-20 border-b border-slate-200 flex items-center px-4 md:px-6 gap-3">
+          <header className="fh-app-header bg-white/95 backdrop-blur sticky top-0 z-30 border-b border-slate-200 flex items-center px-3 sm:px-5 md:px-6 gap-3 sm:gap-5">
             <button
               aria-label="Open navigation"
               aria-expanded={open}
@@ -157,10 +162,17 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             >
               <Menu className="h-5 w-5" />
             </button>
-            <span className="md:hidden font-semibold">FieldHero</span>
-            <div className="flex-1" /><Link href="/notifications" className="p-2 rounded-lg" aria-label="Notification centre"><Bell size={20}/></Link><select className="btn-secondary max-w-[110px]" aria-label="Appearance" value={theme} onChange={e=>{const value=e.target.value;if(value==="system"||value==="light"||value==="dark"){setTheme(value);try{localStorage.setItem("fh-theme",value);}catch{}}}}><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select>
-            <div className="w-8 h-8 rounded-full bg-brand-100 text-brand-700 grid place-items-center text-xs font-bold">
-              {email?.[0]?.toUpperCase() || "U"}
+            <span className="hidden sm:inline md:hidden font-semibold">FieldHero</span>
+            <div className="flex-1 min-w-0" /><Link href="/notifications" className="fh-header-action" aria-label="Notification centre"><Bell size={20}/></Link><select className="fh-theme-select btn-secondary" aria-label="Appearance" value={theme} onChange={e=>{const value=e.target.value;if(value==="system"||value==="light"||value==="dark"){setTheme(value);try{localStorage.setItem("fh-theme",value);}catch{}}}}><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select>
+            <div className="relative shrink-0" ref={profileRef}>
+              <button type="button" className="fh-profile-trigger" aria-label="Account menu" aria-expanded={profileOpen} aria-controls="fh-profile-menu" onClick={()=>setProfileOpen(v=>!v)}><span className="fh-profile-avatar">{email?email[0].toUpperCase():<UserRound size={23}/>}</span><ChevronDown size={15} className="hidden sm:block"/></button>
+              {profileOpen&&<div id="fh-profile-menu" className="absolute right-0 top-full mt-3 w-64 max-w-[calc(100vw-24px)] rounded-2xl bg-white border border-slate-200 shadow-xl p-3 space-y-2">
+                <div className="px-3 py-2 border-b border-slate-200"><p className="text-xs text-slate-500">Signed in</p><p className="text-sm font-semibold break-all">{email||"Account"}</p><p className="text-xs capitalize text-slate-500 mt-1">{memberRole==="loading"?"":memberRole}</p></div>
+                <Link href="/security" className="flex items-center gap-3 px-3 py-3 rounded-xl hover:bg-slate-50"><ShieldCheck size={18}/> Security centre</Link>
+                {["owner","admin","manager"].includes(memberRole)&&<Link href="/settings" className="flex items-center gap-3 px-3 py-3 rounded-xl hover:bg-slate-50"><Settings size={18}/> Business settings</Link>}
+                {platformAdmin&&<Link href="/admin" className="flex items-center gap-3 px-3 py-3 rounded-xl hover:bg-slate-50"><LayoutDashboard size={18}/> Platform administration</Link>}
+                <button type="button" className="w-full flex items-center gap-3 px-3 py-3 rounded-xl text-red-600" onClick={logout}><LogOut size={18}/> Sign out</button>
+              </div>}
             </div>
           </header>
           <main className="flex-1 min-w-0 p-3 sm:p-4 md:p-6 max-w-[1400px] w-full mx-auto pb-24 md:pb-6"><div key={path} className="fieldhero-page">{children}</div></main>
