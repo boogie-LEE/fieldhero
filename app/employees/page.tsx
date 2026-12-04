@@ -1,4 +1,5 @@
 "use client";
+import TeamAccess from "@/components/TeamAccess";
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { Modal } from "@/components/ui/Modal";
@@ -127,7 +128,7 @@ export default function EmployeesPage() {
           />
           <select className="input" value={inviteRole} onChange={(e) => setInviteRole(e.target.value)}>
             <option value="employee">Employee</option>
-            <option value="manager">Manager</option>
+            {["owner","admin"].includes(role)&&<option value="manager">Manager</option>}
           </select>
           <button className="btn-secondary" type="submit" disabled={inviting}>
             {inviting ? "Sending..." : "Send invitation"}
@@ -135,6 +136,7 @@ export default function EmployeesPage() {
         </div>
       </form>
 
+      <TeamAccess/>
       {loading ? (
         <div className="space-y-2">{[...Array(4)].map((_, i) => <div key={i} className="card h-16 animate-pulse" />)}</div>
       ) : items.length === 0 ? (
@@ -184,7 +186,7 @@ export default function EmployeesPage() {
       </Modal>
 
       <Confirm open={!!delTarget} onClose={() => setDelTarget(null)} onConfirm={confirmDelete} loading={deleting}
-        title="Delete employee?" message={`Remove "${delTarget?.name}"? Jobs will be unassigned.`} />
+        title="Delete employee?" message={`Remove "${delTarget?.name}"? Remove sign-in access separately using Team account access. Records linked to timesheets may prevent deletion.`} />
     </div>
   );
 }
