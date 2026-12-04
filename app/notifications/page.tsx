@@ -2,10 +2,12 @@
 import {useEffect,useState} from "react";
 import Link from "next/link";
 import AppShell from "@/components/AppShell";
+import {useAnnouncements} from "@/lib/use-announcements";
 import {useWorkspace} from "@/lib/use-workspace";
 type Notice={id:string;title:string;detail:string;href:string;kind:string};
 function day(d:Date){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
 function Notifications(){
+ const announcements=useAnnouncements();
  const {db,workspace,error,manage}=useWorkspace();const [items,setItems]=useState<Notice[]>([]),[filter,setFilter]=useState("all"),[issue,setIssue]=useState(""),[loading,setLoading]=useState(true),[refresh,setRefresh]=useState(0);
  useEffect(()=>{if(!workspace)return;let active=true;setLoading(true);(async()=>{
  const today=day(new Date()),until=day(new Date(Date.now()+7*86400000));
@@ -16,7 +18,8 @@ function Notifications(){
  for(const q of quotes.data||[])next.push({id:"q"+q.id,title:"Quote "+q.quote_number,detail:"Validity ends "+q.valid_until,href:"/quotes",kind:"Quotes"});
  setItems(next);setIssue([jobs,invoices,quotes].some(r=>r.error)?"Some reminders could not load.":"");
  })().catch(()=>{if(active)setIssue("Could not load reminders.")}).finally(()=>{if(active)setLoading(false)});return()=>{active=false}},[db,workspace,manage,refresh]);
+ const combined:Notice[]=[...announcements.items.filter(a=>!a.is_read).map(a=>({id:"a"+a.id,title:a.title,detail:"Company "+a.category+" · "+a.priority,href:"/announcements",kind:"Announcements"})),...items];
  if(error)return <p role="alert">{error}</p>;
- return <div className="space-y-5"><div className="flex flex-wrap justify-between gap-3"><div><h1 className="text-2xl font-bold">Notification centre</h1><p className="text-sm text-slate-500">Live reminders from your workspace, not push or email notifications.</p></div><button className="btn-secondary" onClick={()=>setRefresh(x=>x+1)}>Refresh</button></div><div className="flex flex-wrap gap-2">{["all","Jobs","Invoices","Quotes"].filter(x=>manage||["all","Jobs"].includes(x)).map(x=><button key={x} aria-pressed={filter===x} className={filter===x?"btn-primary":"btn-secondary"} onClick={()=>setFilter(x)}>{x==="all"?"All":x}</button>)}</div>{issue&&<p role="alert">{issue}</p>}{loading?<p>Loading reminders...</p>:<section className="card p-4 divide-y divide-slate-200">{items.filter(i=>filter==="all"||i.kind===filter).length===0?<p className="p-4">No reminders to display.</p>:items.filter(i=>filter==="all"||i.kind===filter).map(i=><article key={i.id} className="py-4 flex flex-wrap items-center gap-3 justify-between"><div><p className="font-semibold">{i.title}</p><p className="text-sm text-slate-500">{i.detail}</p></div><Link className="btn-secondary" href={i.href}>Open {i.kind.toLowerCase()}</Link></article>)}</section>}</div>
+ return <div className="space-y-5"><div className="flex flex-wrap justify-between gap-3"><div><h1 className="text-2xl font-bold">Notification centre</h1><p className="text-sm text-slate-500">Company announcements and live reminders from your workspace.</p></div><button className="btn-secondary" onClick={()=>setRefresh(x=>x+1)}>Refresh</button></div><Link href="/announcements" className="btn-primary">Company announcements ({announcements.unread} unread)</Link><div className="flex flex-wrap gap-2">{["all","Announcements","Jobs","Invoices","Quotes"].filter(x=>manage||["all","Announcements","Jobs"].includes(x)).map(x=><button key={x} aria-pressed={filter===x} className={filter===x?"btn-primary":"btn-secondary"} onClick={()=>setFilter(x)}>{x==="all"?"All":x}</button>)}</div>{issue&&<p role="alert">{issue}</p>}{loading?<p>Loading reminders...</p>:<section className="card p-4 divide-y divide-slate-200">{combined.filter(i=>filter==="all"||i.kind===filter).length===0?<p className="p-4">No reminders to display.</p>:items.filter(i=>filter==="all"||i.kind===filter).map(i=><article key={i.id} className="py-4 flex flex-wrap items-center gap-3 justify-between"><div><p className="font-semibold">{i.title}</p><p className="text-sm text-slate-500">{i.detail}</p></div><Link className="btn-secondary" href={i.href}>Open {i.kind.toLowerCase()}</Link></article>)}</section>}</div>
 }
 export default function Page(){return <AppShell><Notifications/></AppShell>}
