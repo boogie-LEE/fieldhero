@@ -21,6 +21,12 @@ jobs:
           node-version: 20
       - name: Install dependencies
         run: npm install --no-audit --no-fund
+      - name: Check offline JavaScript and run regression tests
+        run: |
+          node --check public/offline-workspace.js
+          node --check public/offline-notebook.js
+          node --check public/sw.js
+          node --test tests/*.test.cjs
       - name: Build application
         run: npm run build
         env:
