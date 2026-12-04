@@ -60,20 +60,18 @@ export default function SignupPage() {
   }
 
   return (
-    <main className="min-h-screen grid place-items-center px-5 py-10 bg-gradient-to-b from-brand-50 to-white">
-      <div className="w-full max-w-sm">
+    <main className="fh-auth min-h-screen grid place-items-center px-5 py-12">
+      <div className="w-full max-w-md">
         <Link href="/" className="flex items-center gap-2 justify-center mb-8">
-          <div className="w-9 h-9 rounded-lg bg-brand-600 flex items-center justify-center">
-            <Sparkles className="h-4 w-4 text-white" />
-          </div>
+          <img src="/fieldhero-icon.svg" width={48} height={48} alt=""/>
           <span className="font-bold text-lg">FieldHero</span>
         </Link>
-        <section className="card p-6">
-          <h1 className="text-xl font-semibold">Create your business workspace</h1>
+        <section className="card p-6 sm:p-9">
+          <h1 className="text-2xl font-bold tracking-tight">Create your business workspace</h1>
           <p className="text-sm text-slate-500 mt-1">
             Your private workspace is created automatically when you register.
           </p>
-          <form onSubmit={onSubmit} className="mt-5 space-y-3">
+          <form onSubmit={onSubmit} className="mt-7 space-y-5">
             <div>
               <label className="label" htmlFor="full_name">Your full name</label>
               <input
@@ -133,7 +131,7 @@ export default function SignupPage() {
             </button>
           </form>
           <p className="text-sm text-slate-500 mt-4 text-center">
-            Have an account? <Link href="/login" className="text-brand-600 font-medium">Log in</Link>
+            Already have an account? <Link href="/login" className="fh-public-secondary w-full mt-4">Log in</Link>
           </p>
         </section>
       </div>
