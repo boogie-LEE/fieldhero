@@ -51,18 +51,16 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="min-h-screen grid place-items-center px-5 py-10 bg-gradient-to-b from-brand-50 to-white">
-      <div className="w-full max-w-sm">
+    <main className="fh-auth min-h-screen grid place-items-center px-5 py-12">
+      <div className="w-full max-w-md">
         <Link href="/" className="flex items-center gap-2 justify-center mb-8">
-          <div className="w-9 h-9 rounded-lg bg-brand-600 flex items-center justify-center">
-            <Sparkles className="h-4 w-4 text-white" />
-          </div>
+          <img src="/fieldhero-icon.svg" width={48} height={48} alt=""/>
           <span className="font-bold text-lg">FieldHero</span>
         </Link>
-        <section className="card p-6">
-          <h1 className="text-xl font-semibold">Welcome back</h1>
+        <section className="card p-6 sm:p-9">
+          <h1 className="text-2xl font-bold tracking-tight">Welcome back</h1>
           <p className="text-sm text-slate-500 mt-1">Log in to your workspace.</p>
-          <form onSubmit={onSubmit} className="mt-5 space-y-3">
+          <form onSubmit={onSubmit} className="mt-7 space-y-5">
             <div>
               <label className="label" htmlFor="email">Email</label>
               <input
@@ -98,11 +96,11 @@ export default function LoginPage() {
           </form>
           <button type="button" disabled={loading} onClick={passkeyLogin} className="btn-secondary w-full mt-4"><Fingerprint size={20}/> Sign in with passkey</button>
           <p className="text-xs text-slate-500 mt-2">Use a registered passkey with Face ID, fingerprint or device verification.</p>
-          <div className="flex justify-between items-center text-sm mt-4">
+          <div className="flex flex-col gap-4 text-center text-sm mt-6 border-t border-slate-200 pt-5">
             <Link href="/forgot-password" className="text-brand-600 font-medium">
               Forgot password?
             </Link>
-            <Link href="/signup" className="text-brand-600 font-medium">
+            <Link href="/signup" className="fh-public-secondary w-full">
               Create account
             </Link>
           </div>
