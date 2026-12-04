@@ -140,7 +140,7 @@ export default function ReportsPage() {
 
   const cards = [
     { label: "Invoiced", value: money(totals.invoiced, currency), icon: Receipt },
-    { label: "Payments received", value: money(totals.received, currency), icon: TrendingUp },
+    { label: "Paid on period invoices", value: money(totals.received, currency), icon: TrendingUp },
     { label: "Outstanding", value: money(totals.outstanding, currency), icon: FileText },
     { label: "Quotes issued", value: money(totals.quoted, currency), icon: BarChart3 },
     { label: "Active jobs", value: String(totals.activeJobs), icon: Briefcase },
@@ -154,7 +154,7 @@ export default function ReportsPage() {
           <h1 className="text-2xl font-bold tracking-tight">Financial reports</h1>
           <p className="text-sm text-slate-500 mt-1">Review invoices, payments, quotes and job activity for your workspace.</p>
         </div>
-        <button className="btn-secondary" onClick={exportCsv} disabled={!loaded}>
+        <button className="btn-secondary" onClick={exportCsv} disabled={!loaded || loading}>
           <Download className="h-4 w-4" /> Export CSV
         </button>
       </div>
@@ -178,14 +178,14 @@ export default function ReportsPage() {
 
       {error && <p role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
 
-      <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
         {cards.map((card) => (
           <div key={card.label} className="card p-4">
             <div className="w-9 h-9 rounded-lg bg-brand-50 text-brand-700 grid place-items-center">
               <card.icon className="h-4 w-4" />
             </div>
             <p className="text-xs text-slate-500 mt-3">{card.label}</p>
-            <p className="text-lg md:text-xl font-bold mt-1 truncate">{loaded ? card.value : "—"}</p>
+            <p className="text-lg md:text-xl font-bold mt-1 break-words">{loaded ? card.value : "—"}</p>
           </div>
         ))}
       </div>
@@ -215,7 +215,7 @@ export default function ReportsPage() {
         {invoices.length === 0 ? (
           <p className="p-6 text-sm text-slate-500">No invoices in this date range.</p>
         ) : (
-          <div className="overflow-x-auto">
+          <><div className="sm:hidden divide-y divide-slate-100">{invoices.map((row,index)=><article key={index} className="p-4 space-y-3"><div className="flex flex-wrap justify-between gap-2"><strong>{row.invoice_number}</strong><span className="capitalize">{row.status}</span></div><p className="text-sm text-slate-500">{formatDate(row.created_at)}</p>{[{label:"Total",value:row.total},{label:"Paid",value:row.amount_paid},{label:"Balance",value:Math.max(0,Number(row.total)-Number(row.amount_paid))}].map(x=><div key={x.label} className="flex justify-between gap-3"><span>{x.label}</span><strong>{money(x.value,currency)}</strong></div>)}</article>)}</div><div className="hidden sm:block overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="bg-slate-50 text-left text-xs text-slate-500">
                 <tr><th className="p-3">Invoice</th><th className="p-3">Created</th><th className="p-3">Status</th><th className="p-3 text-right">Total</th><th className="p-3 text-right">Paid</th><th className="p-3 text-right">Balance</th></tr>
@@ -233,7 +233,7 @@ export default function ReportsPage() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </div></>
         )}
       </div>
     </div>
