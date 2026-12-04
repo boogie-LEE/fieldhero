@@ -82,3 +82,10 @@ body {
 }
 @keyframes fh-scroll-reveal{from{opacity:.85;translate:0 6px}to{opacity:1;translate:0 0}}
 @media(prefers-reduced-motion:reduce){.fh-modal-panel,.fieldhero-page .card{animation:none!important}}
+
+.fh-public,.fh-auth{background:radial-gradient(ellipse at 90% 5%,#dbeafe 0,transparent 45%),#f8fafc;color:#0f172a}
+.fh-public-primary,.fh-public-secondary{display:inline-flex;align-items:center;justify-content:center;gap:10px;padding:14px 22px;min-height:50px;border-radius:12px;font-weight:600;text-align:center;transition:background .25s,box-shadow .25s,transform .25s}
+.fh-public-primary{background:#2563eb;color:white;box-shadow:0 5px 15px #2563eb22}.fh-public-primary:hover{background:#1d4ed8}.fh-public-secondary{border:1px solid #cbd5e1;background:white;color:#0f172a}.fh-public-secondary:hover{background:#eff6ff}
+.fh-auth .card{border-radius:24px;box-shadow:0 18px 65px #0f172a0c}.fh-auth .input{min-height:48px;border-radius:10px}.fh-auth .label{font-size:13px}.fh-auth .btn{min-height:48px;border-radius:12px}
+@media(prefers-reduced-motion:no-preference){.fh-hero,.fh-auth .card{animation:fieldhero-enter .55s ease-out both}.fh-hero-preview{animation:fieldhero-enter .75s ease-out both}}
+.fh-dark .fh-public,.fh-dark .fh-auth{background:radial-gradient(ellipse at 90% 0%,#1e3a5f,transparent 50%),#0f172a;color:#e2e8f0}.fh-dark .fh-public-secondary{background:#1e293b;color:#e2e8f0;border-color:#475569}
