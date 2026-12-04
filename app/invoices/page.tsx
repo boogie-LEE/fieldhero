@@ -30,6 +30,7 @@ export default function InvoicesPage() {
   const role = useBusinessRole();
   const taxSettings = useBusinessTax();
   const [loading, setLoading] = useState(true);
+  const [customerError,setCustomerError]=useState("");
   const [items, setItems] = useState<Invoice[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [modal, setModal] = useState(false);
@@ -49,6 +50,8 @@ export default function InvoicesPage() {
       status: invoiceStatus(Number(invoice.total || 0), Number(invoice.amount_paid || 0), invoice.due_date),
     })));
     setCustomers(c.data || []);
+    setCustomerError(c.error?.message || "");
+    if(i.error) push(i.error.message,"error");
     setLoading(false);
   }
   useEffect(() => { load(); }, []);
@@ -172,17 +175,18 @@ export default function InvoicesPage() {
           <h1 className="text-2xl font-bold tracking-tight">Invoices</h1>
           <p className="text-sm text-slate-500 mt-1">Send bills, track payments, remind.</p>
         </div>
-        <button className="btn-primary self-start sm:self-auto" onClick={openNew} disabled={customers.length === 0}>
+        <button className="btn-primary self-start sm:self-auto" onClick={openNew} disabled={loading}>
           <Plus className="h-4 w-4" /> New invoice
         </button>
       </div>
 
+      {customerError && <div role="alert" className="card p-4 space-y-2"><p>Customers could not be loaded: {customerError}</p><button className="btn-secondary" onClick={load}>Retry</button></div>}
       {loading ? (
         <div className="space-y-2">{[...Array(3)].map((_, i) => <div key={i} className="card h-20 animate-pulse" />)}</div>
       ) : items.length === 0 ? (
         <div className="card">
           <EmptyState icon={<Receipt className="h-6 w-6" />} title="No invoices yet" description="Create an invoice to bill your customers."
-            action={<button className="btn-primary" onClick={openNew} disabled={customers.length === 0}><Plus className="h-4 w-4" /> New invoice</button>} />
+            action={<button className="btn-primary" onClick={openNew} disabled={loading}><Plus className="h-4 w-4" /> New invoice</button>} />
         </div>
       ) : (
         <div>
@@ -234,6 +238,7 @@ export default function InvoicesPage() {
               <div className="input capitalize bg-slate-50">{invoiceStatus(total(), Number(form.amount_paid) || 0, form.due_date)}</div></div>
           </div>
           <div><label className="label">Customer *</label>
+            {customers.length===0 && <p className="text-sm mb-2">{customerError?"Customer loading failed. Close and retry.": "Create a customer before saving an invoice."} <a href="/customers" className="underline text-brand-600">Open customers</a></p>}
             <select className="input" value={form.customer_id} onChange={(e) => setForm({ ...form, customer_id: e.target.value })}>
               <option value="">Select customer</option>
               {customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
