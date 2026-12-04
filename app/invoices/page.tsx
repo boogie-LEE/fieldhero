@@ -102,7 +102,8 @@ export default function InvoicesPage() {
     const dueDate = form.due_date || null;
     const status = invoiceStatus(calculatedTotal, amountPaid, dueDate);
     const payload = {
-      ...form,
+      customer_id: form.customer_id,
+      invoice_number: form.invoice_number,
       line_items: lineItems,
       subtotal: calculatedSubtotal,
       total: calculatedTotal,
@@ -135,7 +136,7 @@ export default function InvoicesPage() {
     const c = customers.find((x) => x.id === i.customer_id);
     const subject = encodeURIComponent(`Payment reminder: ${i.invoice_number}`);
     const body = encodeURIComponent(
-      `Hi ${c?.name || "there"},\n\nThis is a friendly reminder that invoice ${i.invoice_number} for ${money(i.total, currency)} was due on ${formatDate(i.due_date)}.\n\nPlease let us know if you have any questions.\n\nThank you!`
+      `Hi ${c?.name || "there"},\n\nThis is a friendly reminder that invoice ${i.invoice_number} for ${money(Math.max(0,Number(i.total)-Number(i.amount_paid||0)), currency)} remains outstanding, with a due date of ${formatDate(i.due_date)}.\n\nPlease let us know if you have any questions.\n\nThank you!`
     );
     if (c?.email) window.location.href = `mailto:${c.email}?subject=${subject}&body=${body}`;
     else push("Customer has no email on file", "error");
@@ -184,32 +185,36 @@ export default function InvoicesPage() {
             action={<button className="btn-primary" onClick={openNew} disabled={customers.length === 0}><Plus className="h-4 w-4" /> New invoice</button>} />
         </div>
       ) : (
-        <div className="card overflow-hidden">
-          <ul className="divide-y divide-slate-100">
+        <div>
+          <ul className="grid grid-cols-1 xl:grid-cols-2 gap-4">
             {items.map((i) => {
               const c = customers.find((x) => x.id === i.customer_id);
               return (
-                <li key={i.id} className="p-4">
-                  <div className="flex items-center gap-3 flex-wrap">
+                <li key={i.id} className="card p-4 sm:p-5">
+                  <div className="flex flex-col gap-4">
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className="font-mono text-xs bg-slate-100 px-2 py-0.5 rounded">{i.invoice_number}</span>
                         <StatusBadge status={i.status} />
                       </div>
-                      <p className="font-medium mt-1 truncate">{c?.name || "—"}</p>
-                      <p className="text-xs text-slate-500">Due {formatDate(i.due_date)} · Total {money(i.total, currency)}</p>
-                      <p className="text-xs text-slate-500">Paid {money(i.amount_paid, currency)} · Balance {money(Math.max(0, Number(i.total) - Number(i.amount_paid || 0)), currency)}</p>
+                      <p className="font-semibold mt-3 break-words">{c?.name || "—"}</p>
+                      <p className="text-sm text-slate-500 mt-1">Due {formatDate(i.due_date)}</p>
+                      <dl className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-3 rounded-xl bg-slate-50 p-3">
+                        <div><dt className="text-xs text-slate-500">Total</dt><dd className="font-semibold break-words">{money(i.total,currency)}</dd></div>
+                        <div><dt className="text-xs text-slate-500">Paid</dt><dd className="font-semibold break-words">{money(i.amount_paid,currency)}</dd></div>
+                        <div><dt className="text-xs text-slate-500">Balance</dt><dd className="font-semibold break-words">{money(Math.max(0,Number(i.total)-Number(i.amount_paid||0)),currency)}</dd></div>
+                      </dl>
                     </div>
-                    <div className="flex gap-1 flex-wrap">
+                    <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 border-t border-slate-200 pt-4">
                       <button className="btn-secondary" onClick={async () => { const { data } = await supabase.from("businesses").select("name").eq("id", i.business_id).maybeSingle(); if (!data) { push("Business details unavailable", "error"); return; } if (!printDocument({title:"Invoice", reference:i.invoice_number || "", customer:c?.name || "", business:data.name, currency, items:i.line_items, subtotal:i.subtotal, tax:i.tax, total:i.total, paid:i.amount_paid })) push("Allow popups to print this document", "error"); }}>Print / PDF</button>
                       {i.status !== "paid" && (
                         <>
                           <button className="btn-secondary text-xs" onClick={() => reminder(i)}><Bell className="h-3.5 w-3.5" /> Remind</button>
-                          <button className="btn-secondary text-xs text-emerald-700" onClick={() => markPaid(i)}><CheckCircle2 className="h-3.5 w-3.5" /> Paid</button>
+                          <button className="btn-secondary text-xs text-emerald-700" onClick={() => { if(window.confirm("Record this invoice as fully paid? Only confirm if payment has actually been received.")) void markPaid(i); }}><CheckCircle2 className="h-3.5 w-3.5" /> Paid</button>
                         </>
                       )}
-                      <button className="p-1.5 rounded hover:bg-slate-100" onClick={() => openEdit(i)}><Pencil className="h-3.5 w-3.5" /></button>
-                      <button className="p-1.5 rounded hover:bg-red-50 text-red-600" onClick={() => setDelTarget(i)}><Trash2 className="h-3.5 w-3.5" /></button>
+                      <button className="btn-secondary" onClick={() => openEdit(i)}><Pencil className="h-4 w-4" /> Edit</button>
+                      <button className="btn-secondary text-red-600" onClick={() => setDelTarget(i)}><Trash2 className="h-4 w-4" /> Delete</button>
                     </div>
                   </div>
                 </li>
@@ -223,7 +228,7 @@ export default function InvoicesPage() {
         footer={<><button className="btn-secondary" onClick={() => setModal(false)}>Cancel</button>
           <button className="btn-primary" onClick={save} disabled={saving || !form.customer_id}>{saving ? "Saving..." : "Save invoice"}</button></>}>
         <div className="space-y-3">
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div><label className="label">Invoice #</label><input className="input" value={form.invoice_number} onChange={(e) => setForm({ ...form, invoice_number: e.target.value })} /></div>
             <div><label className="label">Payment status</label>
               <div className="input capitalize bg-slate-50">{invoiceStatus(total(), Number(form.amount_paid) || 0, form.due_date)}</div></div>
