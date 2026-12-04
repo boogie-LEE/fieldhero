@@ -50,6 +50,7 @@ export async function updateSession(request: NextRequest) {
   const isPublicAuthRoute =
     isLoginOrSignup ||
     path === "/forgot-password" ||
+    path === "/accept-invite" ||
     path === "/auth/callback";
 
   if (!user && !isPublicAuthRoute && path !== "/") {
