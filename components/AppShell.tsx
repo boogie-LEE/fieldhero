@@ -15,6 +15,8 @@ const nav = [
   { href: "/notifications", label: "Notifications", icon: Bell },
   { href: "/schedule", label: "Scheduling", icon: Calendar },
   { href: "/analytics", label: "Business analytics", icon: BarChart3 },
+  { href: "/portal-management", label: "Customer portal", icon: Users },
+  { href: "/timesheets", label: "Employee timesheets", icon: Calendar },
   { href: "/inventory", label: "Inventory", icon: Package },
   { href: "/admin", label: "Platform administration", icon: ShieldCheck },
   { href: "/home", label: "Home", icon: Home },
@@ -50,6 +52,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   },[theme]);
   const [email, setEmail] = useState("");
   const [memberRole, setMemberRole] = useState("loading");
+  const [platformAdmin,setPlatformAdmin]=useState(false);
 
   useEffect(() => { setOpen(false); }, [path]);
   useEffect(() => {
@@ -63,6 +66,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       const { data } = await supabase.auth.getUser();
       setEmail(data.user?.email || "");
       if (!data.user) return;
+      const admin=await supabase.rpc("is_platform_admin");setPlatformAdmin(!admin.error&&admin.data===true);
       const { data: membership } = await supabase
         .from("business_members")
         .select("role")
@@ -103,7 +107,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             </button>
           </div>
           <nav className="flex-1 p-3 space-y-1 overflow-y-auto"><input className="input mb-3" aria-label="Filter navigation" placeholder="Find a page..." value={search} onChange={e=>setSearch(e.target.value)}/>
-            {nav.filter(n=>n.label.toLowerCase().includes(search.toLowerCase())).filter((n) => !["/payments","/subscriptions"].includes(n.href) || ["owner", "admin"].includes(memberRole)).filter((n) => ["owner", "admin", "manager"].includes(memberRole) || ["/security", "/notifications", "/schedule", "/home", "/dashboard", "/jobs", "/customers"].includes(n.href)).map((n) => {
+            {nav.filter(n=>n.label.toLowerCase().includes(search.toLowerCase())).filter(n=>n.href!=="/admin"||platformAdmin).filter((n) => !["/payments","/subscriptions"].includes(n.href) || ["owner", "admin"].includes(memberRole)).filter((n) => ["owner", "admin", "manager"].includes(memberRole) || ["/security", "/notifications", "/schedule", "/timesheets", "/home", "/dashboard", "/jobs", "/customers"].includes(n.href)|| (n.href==="/admin"&&platformAdmin)).map((n) => {
               const active = path === n.href || path.startsWith(n.href + "/");
               return (
                 <Link
