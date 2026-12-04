@@ -102,3 +102,10 @@ body {
 .fh-dark .fh-profile-trigger:hover,.fh-dark .fh-header-action:hover{background:#334155}
 .fh-dark .fh-profile-avatar{box-shadow:0 0 0 3px #334155}
 @media(max-width:767px){.fh-app-header{gap:12px;min-height:calc(74px + env(safe-area-inset-top))!important}.fh-theme-select{max-width:100px;font-size:14px}.fh-profile-avatar{width:44px;height:44px}.fh-header-action{width:44px;height:44px}}
+
+.fh-sidebar{top:0;height:100vh;height:100dvh;overflow:hidden;overscroll-behavior:contain;padding-top:env(safe-area-inset-top);padding-left:env(safe-area-inset-left);box-sizing:border-box}
+.fh-sidebar-scroll{overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-gutter:stable}
+.fh-sidebar-footer{padding-bottom:calc(12px + env(safe-area-inset-bottom))}
+.fh-sidebar .fieldhero-nav{min-height:44px;line-height:1.35;transform:none!important}
+.fh-sidebar .fieldhero-nav svg{flex-shrink:0}
+@media(prefers-reduced-motion:reduce){.fh-sidebar,.fieldhero-overlay{transition:none!important;animation:none!important}}
