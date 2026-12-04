@@ -4,14 +4,19 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Home, LayoutDashboard, Users, Calendar, FileText, Receipt, UserCog,
-  LogOut, Menu, X, Sparkles, Briefcase, Settings, BarChart3,
+  LogOut, Menu, X, Sparkles, Briefcase, Settings, BarChart3, Bell, Package, ShieldCheck,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { ToastProvider } from "@/components/ui/Toast";
 import { BusinessProvider } from "@/lib/business-context";
 
 const nav = [
-  { href: "/security", label: "Account security", icon: Settings },
+  { href: "/security", label: "Security centre", icon: Settings },
+  { href: "/notifications", label: "Notifications", icon: Bell },
+  { href: "/schedule", label: "Scheduling", icon: Calendar },
+  { href: "/analytics", label: "Business analytics", icon: BarChart3 },
+  { href: "/inventory", label: "Inventory", icon: Package },
+  { href: "/admin", label: "Platform administration", icon: ShieldCheck },
   { href: "/home", label: "Home", icon: Home },
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/customers", label: "Customers", icon: Users },
@@ -97,7 +102,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             </button>
           </div>
           <nav className="flex-1 p-3 space-y-1 overflow-y-auto"><input className="input mb-3" aria-label="Filter navigation" placeholder="Find a page..." value={search} onChange={e=>setSearch(e.target.value)}/>
-            {nav.filter(n=>n.label.toLowerCase().includes(search.toLowerCase())).filter((n) => !["/payments","/subscriptions"].includes(n.href) || ["owner", "admin"].includes(memberRole)).filter((n) => ["owner", "admin", "manager"].includes(memberRole) || ["/security", "/home", "/dashboard", "/jobs", "/customers"].includes(n.href)).map((n) => {
+            {nav.filter(n=>n.label.toLowerCase().includes(search.toLowerCase())).filter((n) => !["/payments","/subscriptions"].includes(n.href) || ["owner", "admin"].includes(memberRole)).filter((n) => ["owner", "admin", "manager"].includes(memberRole) || ["/security", "/notifications", "/schedule", "/home", "/dashboard", "/jobs", "/customers"].includes(n.href)).map((n) => {
               const active = path === n.href || path.startsWith(n.href + "/");
               return (
                 <Link
@@ -148,7 +153,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
               <Menu className="h-5 w-5" />
             </button>
             <span className="md:hidden font-semibold">FieldHero</span>
-            <div className="flex-1" /><select className="btn-secondary max-w-[110px]" aria-label="Appearance" value={theme} onChange={e=>{const value=e.target.value;if(value==="system"||value==="light"||value==="dark"){setTheme(value);try{localStorage.setItem("fh-theme",value);}catch{}}}}><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select>
+            <div className="flex-1" /><Link href="/notifications" className="p-2 rounded-lg" aria-label="Notification centre"><Bell size={20}/></Link><select className="btn-secondary max-w-[110px]" aria-label="Appearance" value={theme} onChange={e=>{const value=e.target.value;if(value==="system"||value==="light"||value==="dark"){setTheme(value);try{localStorage.setItem("fh-theme",value);}catch{}}}}><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select>
             <div className="w-8 h-8 rounded-full bg-brand-100 text-brand-700 grid place-items-center text-xs font-bold">
               {email?.[0]?.toUpperCase() || "U"}
             </div>
