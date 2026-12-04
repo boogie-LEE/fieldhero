@@ -63,3 +63,22 @@ body {
   main:has(> .fieldhero-page) { padding: 16px 16px calc(96px + env(safe-area-inset-bottom)); }
   header:has(+ main > .fieldhero-page) { gap: 8px; padding-top: env(safe-area-inset-top); height: auto; min-height: calc(56px + env(safe-area-inset-top)); }
 }
+
+/* Keep form dialogs inside the visible viewport, including when the keyboard opens. */
+.fh-modal-layer{position:fixed;top:0;left:0;right:0;height:100dvh;z-index:100;display:flex;align-items:center;justify-content:center;padding:12px;box-sizing:border-box;overflow:hidden}
+.fh-modal-panel{position:relative;display:flex;flex-direction:column;width:100%;max-width:640px;max-height:100%;min-height:0;border-radius:16px;overflow:hidden;outline:none;animation:fh-dialog-enter 340ms ease-out both}
+.fh-modal-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:20px;scroll-padding:16px;-webkit-overflow-scrolling:touch}
+.fh-modal-panel footer{padding-bottom:max(12px,env(safe-area-inset-bottom))}
+@media(max-width:767px){.fh-modal-layer{align-items:flex-start;padding: max(8px,env(safe-area-inset-top)) 8px 8px}.fh-modal-panel{max-height:100%;border-radius:14px}.fh-modal-body{padding:16px}.fh-modal-panel footer .btn{flex:1 1 auto;white-space:normal}.fh-modal-panel input,.fh-modal-panel select,.fh-modal-panel textarea{font-size:16px}}
+@keyframes fh-dialog-enter{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:no-preference){
+ html{scroll-behavior:smooth}
+ .fieldhero-page{animation:fieldhero-fade 420ms ease-out both}
+ .card,.btn,.fieldhero-nav{transition:background-color 280ms ease,border-color 280ms ease,box-shadow 320ms ease,transform 280ms ease}
+ @media(hover:hover){.fieldhero-page .card:hover{box-shadow:0 5px 20px rgb(15 23 42 / .07)}}
+ @supports(animation-timeline:view()){
+  .fieldhero-page .card{animation:fh-scroll-reveal 1s linear both;animation-timeline:view();animation-range:entry 0% entry 25%}
+ }
+}
+@keyframes fh-scroll-reveal{from{opacity:.85;translate:0 6px}to{opacity:1;translate:0 0}}
+@media(prefers-reduced-motion:reduce){.fh-modal-panel,.fieldhero-page .card{animation:none!important}}
