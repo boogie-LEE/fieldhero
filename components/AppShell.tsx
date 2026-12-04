@@ -11,6 +11,7 @@ import { ToastProvider } from "@/components/ui/Toast";
 import { BusinessProvider } from "@/lib/business-context";
 
 const nav = [
+  { href: "/security", label: "Account security", icon: Settings },
   { href: "/home", label: "Home", icon: Home },
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/customers", label: "Customers", icon: Users },
@@ -96,7 +97,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             </button>
           </div>
           <nav className="flex-1 p-3 space-y-1 overflow-y-auto"><input className="input mb-3" aria-label="Filter navigation" placeholder="Find a page..." value={search} onChange={e=>setSearch(e.target.value)}/>
-            {nav.filter(n=>n.label.toLowerCase().includes(search.toLowerCase())).filter((n) => !["/payments","/subscriptions"].includes(n.href) || ["owner", "admin"].includes(memberRole)).filter((n) => ["owner", "admin", "manager"].includes(memberRole) || ["/home", "/dashboard", "/jobs", "/customers"].includes(n.href)).map((n) => {
+            {nav.filter(n=>n.label.toLowerCase().includes(search.toLowerCase())).filter((n) => !["/payments","/subscriptions"].includes(n.href) || ["owner", "admin"].includes(memberRole)).filter((n) => ["owner", "admin", "manager"].includes(memberRole) || ["/security", "/home", "/dashboard", "/jobs", "/customers"].includes(n.href)).map((n) => {
               const active = path === n.href || path.startsWith(n.href + "/");
               return (
                 <Link
