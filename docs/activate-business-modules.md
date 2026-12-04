@@ -11,6 +11,7 @@ Dependencies:
 - 20261204040000_timesheets.sql
 - 20261204050000_inventory_admin.sql
 - 20261204060000_portal_timesheet_hardening.sql
+- 20261204070000_platform_usage.sql
 
 Before applying financial release, check for duplicate quote-converted invoice numbers:
 ```sql
@@ -40,3 +41,9 @@ Refresh the web app. The platform administration navigation item appears only af
 - Run CI and repeat on a physical Android and iPhone.
 
 No production data or credentials are supplied in this document. Real customer invoice payment collection, verified automatic subscription reconciliation and fully native mobile builds are separate outstanding work.
+
+## Single SQL activation option
+If **none** of the eight December 4 module migrations have been installed, use [the combined activation script](../supabase/activation/activate-new-modules.sql) in the SQL editor after backing up and reviewing. The script refuses to proceed if module objects already exist or duplicate converted invoice numbers are found, and wraps all eight migrations in one transaction. It does not automatically register CLI migration history; if you use the Supabase CLI, prefer the normal individual migrations to preserve migration history. Do not run both the combined script and the individual migrations. If any module migration is already installed, apply only verified missing individual migrations instead.
+
+## Platform activity metrics
+The signed-in application records an aggregate workspace visit for the first authorized membership (one daily row per business, UTC). There is no IP address, device fingerprint, customer identity or customer content in the activity table. Reports distinguish registered businesses from observed active businesses and show 7/30-day counts and trends. Tracking begins after migration deployment; pre-existing activity is not inferred. Restrict access to operators explicitly granted platform_admins membership. The numbers are adoption indicators, not concurrent users, verified subscription payments or audited financial results.
