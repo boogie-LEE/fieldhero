@@ -3,7 +3,7 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  LayoutDashboard, Users, Calendar, FileText, Receipt, UserCog,
+  Home, LayoutDashboard, Users, Calendar, FileText, Receipt, UserCog,
   LogOut, Menu, X, Sparkles, Briefcase, Settings, BarChart3,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
@@ -11,6 +11,7 @@ import { ToastProvider } from "@/components/ui/Toast";
 import { BusinessProvider } from "@/lib/business-context";
 
 const nav = [
+  { href: "/home", label: "Home", icon: Home },
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/customers", label: "Customers", icon: Users },
   { href: "/jobs", label: "Jobs", icon: Briefcase },
@@ -81,7 +82,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           }`}
         >
           <div className="h-16 flex items-center justify-between px-5 border-b border-slate-100">
-            <Link href="/dashboard" className="flex items-center gap-2">
+            <Link href="/home" className="flex items-center gap-2">
               <img src="/fieldhero-icon.svg" alt="" width={36} height={36} />
               <span className="font-bold">FieldHero</span>
             </Link>
@@ -94,7 +95,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             </button>
           </div>
           <nav className="flex-1 p-3 space-y-1 overflow-y-auto"><input className="input mb-3" aria-label="Filter navigation" placeholder="Find a page..." value={search} onChange={e=>setSearch(e.target.value)}/>
-            {nav.filter(n=>n.label.toLowerCase().includes(search.toLowerCase())).filter((n) => n.href !== "/payments" || ["owner", "admin"].includes(memberRole)).filter((n) => ["owner", "admin", "manager"].includes(memberRole) || ["/dashboard", "/jobs", "/customers"].includes(n.href)).map((n) => {
+            {nav.filter(n=>n.label.toLowerCase().includes(search.toLowerCase())).filter((n) => n.href !== "/payments" || ["owner", "admin"].includes(memberRole)).filter((n) => ["owner", "admin", "manager"].includes(memberRole) || ["/home", "/dashboard", "/jobs", "/customers"].includes(n.href)).map((n) => {
               const active = path === n.href || path.startsWith(n.href + "/");
               return (
                 <Link
@@ -151,7 +152,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             </div>
           </header>
           <main className="flex-1 min-w-0 p-3 sm:p-4 md:p-6 max-w-[1400px] w-full mx-auto pb-24 md:pb-6"><div key={path} className="fieldhero-page">{children}</div></main>
-          <nav aria-label="Mobile navigation" className="fh-bottom md:hidden">{nav.filter(n=>["/dashboard","/jobs","/customers",...(["owner","admin","manager"].includes(memberRole)?["/finance"]:[])].includes(n.href)).map(n=><Link key={n.href} href={n.href} aria-current={path===n.href?"page":undefined}><n.icon size={20}/><span>{n.href==="/finance"?"Finance":n.label}</span></Link>)}<button onClick={()=>setOpen(true)}><Menu size={20}/><span>More</span></button></nav>
+          <nav aria-label="Mobile navigation" className="fh-bottom md:hidden">{nav.filter(n=>["/home","/dashboard","/jobs","/customers"].includes(n.href)).map(n=><Link key={n.href} href={n.href} aria-current={path===n.href?"page":undefined}><n.icon size={20}/><span>{n.href==="/finance"?"Finance":n.label}</span></Link>)}<button onClick={()=>setOpen(true)}><Menu size={20}/><span>More</span></button></nav>
         </div>
       </div>
       </BusinessProvider>
