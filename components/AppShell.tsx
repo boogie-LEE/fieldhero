@@ -19,7 +19,7 @@ const nav = [
   { href: "/quotes", label: "Quotes", icon: FileText },
   { href: "/invoices", label: "Invoices", icon: Receipt },
   { href: "/employees", label: "Employees", icon: UserCog },
-  { href: "/payments", label: "Payments (test)", icon: Receipt },
+  { href: "/payments", label: "Payments", icon: Receipt },
   { href: "/subscriptions", label: "Subscriptions", icon: Receipt },
   { href: "/finance", label: "Finance workspace", icon: Receipt },
   { href: "/reports", label: "Financial reports", icon: BarChart3 },
