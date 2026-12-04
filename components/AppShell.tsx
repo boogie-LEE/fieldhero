@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -37,9 +37,13 @@ const nav = [
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const router = useRouter();
-  const supabase = createClient();
+  const supabase = useMemo(()=>createClient(),[]);
   const [open, setOpen] = useState(false);
   const [search,setSearch]=useState("");
+  const [desktop,setDesktop]=useState(false);
+  const sidebarRef=useRef<HTMLElement>(null);
+  const opener=useRef<HTMLElement|null>(null);
+  useEffect(()=>{const media=window.matchMedia("(min-width: 768px)");const update=()=>{setDesktop(media.matches);if(media.matches)setOpen(false)};update();media.addEventListener("change",update);return()=>media.removeEventListener("change",update)},[]);
   const [theme,setTheme]=useState<"system"|"light"|"dark">("system");
   useEffect(()=>{
     try { const saved=localStorage.getItem("fh-theme"); if(saved==="light"||saved==="dark") setTheme(saved); } catch {}
@@ -58,27 +62,42 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const [memberRole, setMemberRole] = useState("loading");
   const [platformAdmin,setPlatformAdmin]=useState(false);
 
-  useEffect(() => { setOpen(false); }, [path]);
+  useEffect(() => { setOpen(false);setSearch(""); }, [path]);
+  const mobileOpen=open&&!desktop;
+  function openNavigation(){opener.current=document.activeElement instanceof HTMLElement?document.activeElement:null;setProfileOpen(false);setOpen(true)}
   useEffect(() => {
-    if (!open) return;
-    const close = (event: KeyboardEvent) => { if (event.key === "Escape") setOpen(false); };
-    window.addEventListener("keydown", close);
-    return () => window.removeEventListener("keydown", close);
-  }, [open]);
+    if (!mobileOpen) return;
+    const before=document.body.style.overflow;
+    document.body.style.overflow="hidden";
+    const panel=sidebarRef.current;
+    const frame=requestAnimationFrame(()=>panel?.querySelector<HTMLElement>("button")?.focus());
+    const close=(event:KeyboardEvent)=>{
+      if(event.key==="Escape"){event.preventDefault();setOpen(false);return;}
+      if(event.key!=="Tab"||!panel)return;
+      const nodes=Array.from(panel.querySelectorAll<HTMLElement>("a[href],button:not([disabled]),input:not([disabled]),select:not([disabled])")).filter(x=>x.getClientRects().length>0);
+      const first=nodes[0],last=nodes[nodes.length-1];if(!first)return;
+      if(event.shiftKey&&(document.activeElement===first||!panel.contains(document.activeElement))){event.preventDefault();last.focus()}
+      else if(!event.shiftKey&&(document.activeElement===last||!panel.contains(document.activeElement))){event.preventDefault();first.focus()}
+    };
+    window.addEventListener("keydown",close);
+    return ()=>{cancelAnimationFrame(frame);document.body.style.overflow=before;window.removeEventListener("keydown",close);if(opener.current?.isConnected)opener.current.focus();opener.current=null};
+  }, [mobileOpen]);
   useEffect(() => {
     async function loadAccount() {
       const { data } = await supabase.auth.getUser();
       setEmail(data.user?.email || "");
       if (!data.user) return;
-      const admin=await supabase.rpc("is_platform_admin");setPlatformAdmin(!admin.error&&admin.data===true);
+      const adminRequest=supabase.rpc("is_platform_admin");
       void supabase.rpc("record_workspace_activity").then(()=>{});
       const { data: membership } = await supabase
         .from("business_members")
         .select("role")
         .eq("user_id", data.user.id)
+        .order("created_at").order("business_id")
         .limit(1)
         .maybeSingle();
       setMemberRole(membership?.role || "employee");
+      const admin=await adminRequest;setPlatformAdmin(!admin.error&&admin.data===true);
     }
     loadAccount();
   }, []);
@@ -94,11 +113,12 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       <BusinessProvider>
       <div className="min-h-screen flex bg-slate-50">
         <aside
-          className={`fixed z-40 inset-y-0 left-0 w-64 max-w-[85vw] bg-white border-r border-slate-200 flex flex-col transition-transform duration-300 ease-out md:translate-x-0 md:visible ${
+          id="fh-sidebar" ref={sidebarRef} aria-label="Main navigation" role={mobileOpen?"dialog":undefined} aria-modal={mobileOpen?true:undefined}
+          className={`fh-sidebar fixed z-50 left-0 w-64 max-w-[85vw] bg-white border-r border-slate-200 flex flex-col transition-transform duration-300 ease-out md:translate-x-0 md:visible ${
             open ? "translate-x-0 visible" : "-translate-x-full invisible"
           }`}
         >
-          <div className="h-16 flex items-center justify-between px-5 border-b border-slate-100">
+          <div className="fh-sidebar-heading h-16 shrink-0 flex items-center justify-between px-5 border-b border-slate-100">
             <Link href="/home" className="flex items-center gap-2">
               <img src="/fieldhero-icon.svg" alt="" width={36} height={36} />
               <span className="font-bold">FieldHero</span>
@@ -111,13 +131,13 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
               <X className="h-4 w-4" />
             </button>
           </div>
-          <nav className="flex-1 p-3 space-y-1 overflow-y-auto"><input className="input mb-3" aria-label="Filter navigation" placeholder="Find a page..." value={search} onChange={e=>setSearch(e.target.value)}/>
+          <nav aria-label="Workspace pages" className="fh-sidebar-scroll flex-1 min-h-0 p-3 space-y-1 overflow-y-auto"><input className="input mb-3" aria-label="Filter navigation" placeholder="Find a page..." value={search} onChange={e=>setSearch(e.target.value)}/>
             {nav.filter(n=>n.label.toLowerCase().includes(search.toLowerCase())).filter(n=>n.href!=="/admin"||platformAdmin).filter((n) => !["/payments","/subscriptions"].includes(n.href) || ["owner", "admin"].includes(memberRole)).filter((n) => ["owner", "admin", "manager"].includes(memberRole) || ["/security", "/notifications", "/schedule", "/timesheets", "/home", "/dashboard", "/jobs", "/customers"].includes(n.href)|| (n.href==="/admin"&&platformAdmin)).map((n) => {
               const active = path === n.href || path.startsWith(n.href + "/");
               return (
                 <Link
                   key={n.href}
-                  href={n.href}
+                  href={n.href} onClick={()=>setOpen(false)}
                   aria-current={active ? "page" : undefined}
                   className={`fieldhero-nav flex items-center gap-3 px-3 py-3 rounded-lg text-sm font-medium transition ${
                     active
@@ -131,7 +151,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
               );
             })}
           </nav>
-          <div className="p-3 border-t border-slate-100"><a href="/offline-workspace.html" className="btn-secondary w-full mb-2">Offline workspace</a>
+          <div className="fh-sidebar-footer shrink-0 p-3 border-t border-slate-100"><a href="/offline-workspace.html" className="btn-secondary w-full mb-2">Offline workspace</a>
             <div className="px-3 py-2 mb-1">
               <p className="text-xs text-slate-500">Signed in</p>
               <p className="text-sm font-medium truncate">{email}</p>
@@ -145,20 +165,20 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </aside>
 
-        {open && (
+        {mobileOpen && (
           <div
-            className="fieldhero-overlay fixed inset-0 z-30 bg-slate-900/40 md:hidden"
+            className="fieldhero-overlay fixed inset-0 z-40 bg-slate-900/50 md:hidden" aria-hidden="true"
             onClick={() => setOpen(false)}
           />
         )}
 
-        <div className="flex-1 md:ml-64 flex flex-col min-w-0">
+        <div className="flex-1 md:ml-64 flex flex-col min-w-0" inert={mobileOpen?true:undefined}>
           <header className="fh-app-header bg-white/95 backdrop-blur sticky top-0 z-30 border-b border-slate-200 flex items-center px-3 sm:px-5 md:px-6 gap-3 sm:gap-5">
             <button
               aria-label="Open navigation"
-              aria-expanded={open}
+              aria-expanded={mobileOpen} aria-controls="fh-sidebar"
               className="md:hidden p-3 -ml-2 rounded-lg hover:bg-slate-100"
-              onClick={() => setOpen(true)}
+              onClick={openNavigation}
             >
               <Menu className="h-5 w-5" />
             </button>
@@ -176,7 +196,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             </div>
           </header>
           <main className="flex-1 min-w-0 p-3 sm:p-4 md:p-6 max-w-[1400px] w-full mx-auto pb-24 md:pb-6"><div key={path} className="fieldhero-page">{children}</div></main>
-          <nav aria-label="Mobile navigation" className="fh-bottom md:hidden">{nav.filter(n=>["/home","/dashboard","/jobs","/customers"].includes(n.href)).map(n=><Link key={n.href} href={n.href} aria-current={path===n.href?"page":undefined}><n.icon size={20}/><span>{n.href==="/finance"?"Finance":n.label}</span></Link>)}<button onClick={()=>setOpen(true)}><Menu size={20}/><span>More</span></button></nav>
+          <nav aria-label="Mobile navigation" className="fh-bottom md:hidden">{nav.filter(n=>["/home","/dashboard","/jobs","/customers"].includes(n.href)).map(n=><Link key={n.href} href={n.href} aria-current={path===n.href?"page":undefined}><n.icon size={20}/><span>{n.href==="/finance"?"Finance":n.label}</span></Link>)}<button aria-expanded={mobileOpen} aria-controls="fh-sidebar" onClick={openNavigation}><Menu size={20}/><span>More</span></button></nav>
         </div>
       </div>
       </BusinessProvider>
