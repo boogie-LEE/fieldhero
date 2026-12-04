@@ -1,0 +1,17 @@
+{
+  "expo": {
+    "name": "FieldHero",
+    "slug": "fieldhero-mobile",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "bundleIdentifier": "com.fieldhero.mobile",
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "com.fieldhero.mobile"
+    },
+    "plugins": []
+  }
+}
