@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { getAuthErrorMessage } from "@/lib/supabase/config";
-import { Sparkles } from "lucide-react";
+import { Fingerprint, Sparkles } from "lucide-react";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -36,6 +36,18 @@ export default function LoginPage() {
       setError(getAuthErrorMessage(err));
       setLoading(false);
     }
+  }
+
+  async function passkeyLogin() {
+    if (loading) return;
+    setLoading(true); setError("");
+    try {
+      if (!window.isSecureContext || !window.PublicKeyCredential) throw new Error("Passkeys are not supported in this browser.");
+      const { data, error } = await createClient().auth.signInWithPasskey();
+      if (error) throw error;
+      if (!data.session) throw new Error("No verified session was returned.");
+      router.replace("/dashboard"); router.refresh();
+    } catch (err) { setError(getAuthErrorMessage(err)); setLoading(false); }
   }
 
   return (
@@ -84,6 +96,8 @@ export default function LoginPage() {
               {loading ? "Signing in..." : "Sign in"}
             </button>
           </form>
+          <button type="button" disabled={loading} onClick={passkeyLogin} className="btn-secondary w-full mt-4"><Fingerprint size={20}/> Sign in with passkey</button>
+          <p className="text-xs text-slate-500 mt-2">Use a registered passkey with Face ID, fingerprint or device verification.</p>
           <div className="flex justify-between items-center text-sm mt-4">
             <Link href="/forgot-password" className="text-brand-600 font-medium">
               Forgot password?
