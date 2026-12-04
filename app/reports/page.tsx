@@ -47,6 +47,7 @@ export default function ReportsPage() {
   const [invoices, setInvoices] = useState<InvoiceRow[]>([]);
   const [quotes, setQuotes] = useState<QuoteRow[]>([]);
   const [jobs, setJobs] = useState<JobRow[]>([]);
+  const [cash, setCash] = useState<{received:number;expenses:number}|null>(null);
   const [loading, setLoading] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState("");
@@ -57,19 +58,23 @@ export default function ReportsPage() {
       return;
     }
     setLoading(true);
+    setLoaded(false); setCash(null);
     setError("");
 
     const start = new Date(`${fromDate}T00:00:00`).toISOString();
     const end = new Date(`${toDate}T23:59:59.999`).toISOString();
 
-    const [invoiceResult, quoteResult, jobResult] = await Promise.all([
+    const [invoiceResult, quoteResult, jobResult, paymentResult, expenseResult] = await Promise.all([
       supabase.from("invoices").select("invoice_number,total,amount_paid,status,due_date,created_at")
         .gte("created_at", start).lte("created_at", end).order("created_at", { ascending: false }),
       supabase.from("quotes").select("quote_number,total,status,created_at")
         .gte("created_at", start).lte("created_at", end).order("created_at", { ascending: false }),
       supabase.from("jobs").select("title,status,estimated_hours,labor_rate,actual_hours,material_cost,created_at")
         .gte("created_at", start).lte("created_at", end).order("created_at", { ascending: false }),
+      supabase.from("invoice_payment_history").select("amount_change").gte("recorded_at",start).lte("recorded_at",end),
+      supabase.from("expenses").select("amount").gte("incurred_on",fromDate).lte("incurred_on",toDate),
     ]);
+    if(!paymentResult.error && !expenseResult.error) setCash({received:(paymentResult.data||[]).reduce((s,r)=>s+Number(r.amount_change),0),expenses:(expenseResult.data||[]).reduce((s,r)=>s+Number(r.amount),0)});
 
     const failure = invoiceResult.error || quoteResult.error || jobResult.error;
     if (failure) {
@@ -190,6 +195,7 @@ export default function ReportsPage() {
         ))}
       </div>
 
+      <section className="card p-5 space-y-4"><h2 className="font-semibold">Recorded cash movement</h2>{cash && loaded ? <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">{[{label:"Net payment adjustments",value:cash.received},{label:"Recorded expenses",value:cash.expenses},{label:"Difference",value:cash.received-cash.expenses}].map(x=><div key={x.label} className="rounded-lg bg-slate-50 p-3"><p className="text-sm">{x.label}</p><p className="font-bold break-words">{money(x.value,currency)}</p></div>)}</div>:<p className="text-sm text-slate-500">Payment history and expense data unavailable or loading.</p>}<p className="text-xs text-slate-500">Recorded adjustments and expenses, not bank reconciliation or net profit. Historical payments may be missing.</p></section>
       <div className="card p-5 space-y-3">
         <h2 className="font-semibold">Job cost overview</h2>
         <div className="grid sm:grid-cols-2 gap-3 text-sm">
