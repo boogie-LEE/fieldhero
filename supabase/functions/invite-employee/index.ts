@@ -44,7 +44,7 @@ Deno.serve(async (request) => {
 
   const email = String(payload.email ?? "").trim().toLowerCase();
   const role = String(payload.role ?? "employee").toLowerCase();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ error: "Enter a valid email address." }, 400);
+  if (email.length>254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ error: "Enter a valid email address." }, 400);
   if (!["employee", "manager"].includes(role)) return json({ error: "Choose a valid employee role." }, 400);
 
   const admin = createClient(url, serviceRoleKey, {
@@ -63,17 +63,17 @@ Deno.serve(async (request) => {
   if (allowed.length === 0) return json({ error: "You do not have permission to invite employees." }, 403);
   if (allowed.length > 1) return json({ error: "Your account belongs to more than one business. Select a workspace before inviting." }, 409);
 
+  if(role==="manager"&&!["owner","admin"].includes(allowed[0].role)) return json({error:"Only an owner or administrator can invite managers."},403);
   const businessId = allowed[0].business_id;
   const { data: employee, error: employeeError } = await admin
     .from("employees")
-    .select("id, active")
+    .select("id, active,email")
     .eq("business_id", businessId)
     .ilike("email", email)
-    .limit(1)
     .maybeSingle();
 
   if (employeeError) return json({ error: employeeError.message }, 500);
-  if (!employee || employee.active === false) {
+  if (!employee || employee.active !== true || String(employee.email||"").toLowerCase()!==email) {
     return json({ error: "Add an active employee profile with this email address before sending an invitation." }, 400);
   }
 
@@ -100,6 +100,7 @@ Deno.serve(async (request) => {
 
   const { error: sendError } = await admin.auth.admin.inviteUserByEmail(email, {
     data: { fieldhero_invite_id: existingInvite.id },
+    redirectTo: "https://fieldhero-drab.vercel.app/accept-invite",
   });
 
   if (sendError) {
