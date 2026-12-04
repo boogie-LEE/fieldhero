@@ -29,9 +29,16 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const supabase = createClient();
   const [open, setOpen] = useState(false);
   const [search,setSearch]=useState("");
-  const [dark,setDark]=useState(false);
-  useEffect(()=>{setDark(localStorage.getItem("fh-theme")==="dark");},[]);
-  useEffect(()=>{document.documentElement.classList.toggle("fh-dark",dark);},[dark]);
+  const [theme,setTheme]=useState<"system"|"light"|"dark">("system");
+  useEffect(()=>{
+    try { const saved=localStorage.getItem("fh-theme"); if(saved==="light"||saved==="dark") setTheme(saved); } catch {}
+  },[]);
+  useEffect(()=>{
+    const media=window.matchMedia("(prefers-color-scheme: dark)");
+    const apply=()=>document.documentElement.classList.toggle("fh-dark",theme==="dark"||(theme==="system"&&media.matches));
+    apply(); media.addEventListener("change",apply);
+    return ()=>media.removeEventListener("change",apply);
+  },[theme]);
   const [email, setEmail] = useState("");
   const [memberRole, setMemberRole] = useState("loading");
 
@@ -138,7 +145,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
               <Menu className="h-5 w-5" />
             </button>
             <span className="md:hidden font-semibold">FieldHero</span>
-            <div className="flex-1" /><button className="btn-secondary" onClick={()=>{localStorage.setItem("fh-theme",dark?"light":"dark");setDark(!dark);}} aria-label="Toggle appearance">{dark?"Light":"Dark"}</button>
+            <div className="flex-1" /><select className="btn-secondary max-w-[110px]" aria-label="Appearance" value={theme} onChange={e=>{const value=e.target.value;if(value==="system"||value==="light"||value==="dark"){setTheme(value);try{localStorage.setItem("fh-theme",value);}catch{}}}}><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select>
             <div className="w-8 h-8 rounded-full bg-brand-100 text-brand-700 grid place-items-center text-xs font-bold">
               {email?.[0]?.toUpperCase() || "U"}
             </div>
