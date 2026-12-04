@@ -19,6 +19,7 @@ const nav = [
   { href: "/invoices", label: "Invoices", icon: Receipt },
   { href: "/employees", label: "Employees", icon: UserCog },
   { href: "/payments", label: "Payments (test)", icon: Receipt },
+  { href: "/subscriptions", label: "Subscriptions", icon: Receipt },
   { href: "/finance", label: "Finance workspace", icon: Receipt },
   { href: "/reports", label: "Financial reports", icon: BarChart3 },
   { href: "/settings", label: "Business settings", icon: Settings },
@@ -95,7 +96,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             </button>
           </div>
           <nav className="flex-1 p-3 space-y-1 overflow-y-auto"><input className="input mb-3" aria-label="Filter navigation" placeholder="Find a page..." value={search} onChange={e=>setSearch(e.target.value)}/>
-            {nav.filter(n=>n.label.toLowerCase().includes(search.toLowerCase())).filter((n) => n.href !== "/payments" || ["owner", "admin"].includes(memberRole)).filter((n) => ["owner", "admin", "manager"].includes(memberRole) || ["/home", "/dashboard", "/jobs", "/customers"].includes(n.href)).map((n) => {
+            {nav.filter(n=>n.label.toLowerCase().includes(search.toLowerCase())).filter((n) => !["/payments","/subscriptions"].includes(n.href) || ["owner", "admin"].includes(memberRole)).filter((n) => ["owner", "admin", "manager"].includes(memberRole) || ["/home", "/dashboard", "/jobs", "/customers"].includes(n.href)).map((n) => {
               const active = path === n.href || path.startsWith(n.href + "/");
               return (
                 <Link
