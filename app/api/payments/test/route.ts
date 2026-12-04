@@ -8,6 +8,7 @@ function reply(message: string, status = 400) { return NextResponse.json({ error
 
 export async function POST(request: Request) {
   if (request.headers.get("origin") !== origin) return reply("Invalid origin", 403);
+  if (process.env.FIELDHERO_LIVE_BILLING === "true") return reply("Sandbox checkout is disabled in live billing mode", 403);
   const secret = process.env.PAYSTACK_SECRET_KEY;
   if (!secret?.startsWith("sk_test_")) return reply("Paystack test secret is not configured", 503);
   const supabase = await createClient();
