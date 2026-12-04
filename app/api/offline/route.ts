@@ -1,0 +1,61 @@
+import {NextRequest,NextResponse} from "next/server";
+import {createClient} from "@/lib/supabase/server";
+export const dynamic="force-dynamic";
+const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const managers=["owner","admin","manager"];
+const reply=(body:unknown,status=200)=>NextResponse.json(body,{status,headers:{"Cache-Control":"private, no-store"}});
+function str(v:unknown,max=200){return typeof v==="string"?v.trim().slice(0,max):"";}
+export async function GET(req:NextRequest){
+ const db=await createClient();const {data:{user}}=await db.auth.getUser();if(!user)return reply({error:"Sign in online first."},401);
+ const requested=req.nextUrl.searchParams.get("business");
+ let q=db.from("business_members").select("business_id,role").eq("user_id",user.id);
+ if(requested){if(!uuid.test(requested))return reply({error:"Invalid workspace"},400);q=q.eq("business_id",requested);}
+ const m=await q.order("created_at").limit(1).maybeSingle();
+ if(m.error||!m.data)return reply({error:"Workspace unavailable"},403);
+ const businessId=m.data.business_id,role=m.data.role,manage=managers.includes(role);
+ const [business,customers,jobs,quotes,invoices]=await Promise.all([
+ db.from("businesses").select("name,currency_code,tax_rate").eq("id",businessId).single(),
+ db.from("customers").select("id,name").eq("business_id",businessId).order("name").limit(1000),
+ db.from("jobs").select("id,title,status,customer_id,scheduled_date").eq("business_id",businessId).order("created_at",{ascending:false}).limit(1000),
+ manage?db.from("quotes").select("id,quote_number,status,total,customer_id").eq("business_id",businessId).limit(1000):Promise.resolve({data:[],error:null}),
+ manage?db.from("invoices").select("id,invoice_number,status,total,amount_paid,customer_id").eq("business_id",businessId).limit(1000):Promise.resolve({data:[],error:null})
+ ]);
+ if([business,customers,jobs,quotes,invoices].some(x=>x.error))return reply({error:"Unable to download workspace records"},503);
+ return reply({userId:user.id,businessId,role,business:business.data,customers:customers.data,jobs:jobs.data,quotes:quotes.data,invoices:invoices.data,expires:Date.now()+8*3600000});
+}
+export async function POST(req:NextRequest){
+ if(req.headers.get("origin")!==req.nextUrl.origin)return reply({error:"Invalid origin"},403);
+ const raw=await req.text();if(raw.length>20000)return reply({error:"Draft too large"},413);
+ let d;try{d=JSON.parse(raw)}catch{return reply({error:"Invalid draft"},400)}
+ if(!d||!uuid.test(d.id)||!uuid.test(d.businessId)||!uuid.test(d.userId))return reply({error:"Invalid draft identity"},400);
+ const db=await createClient();const {data:{user}}=await db.auth.getUser();if(!user||user.id!==d.userId)return reply({error:"Sign in with the original account"},401);
+ const m=await db.from("business_members").select("role").eq("business_id",d.businessId).eq("user_id",user.id).maybeSingle();
+ if(m.error||!m.data||!managers.includes(m.data.role))return reply({error:"Current workspace permissions do not allow this submission"},403);
+ const table=({customer:"customers",job:"jobs",quote:"quotes",invoice:"invoices"} as Record<string,string>)[d.kind];
+ if(!["customers","jobs","quotes","invoices"].includes(table))return reply({error:"Unsupported draft"},400);
+ const existing=await db.from(table).select("id,user_id").eq("id",d.id).eq("business_id",d.businessId).maybeSingle();
+ if(existing.error)return reply({error:"Unable to check prior submission"},503);
+ if(existing.data)return existing.data.user_id===user.id?reply({id:d.id,alreadySaved:true}):reply({error:"Draft identifier conflict"},409);
+ let payload:Record<string,unknown>={id:d.id,business_id:d.businessId,user_id:user.id};
+ const name=str(d.name);
+ if(!name)return reply({error:"A name or description is required"},400);
+ if(d.kind==="customer")payload={...payload,name};
+ else{
+ if(!uuid.test(d.customerId))return reply({error:"Select a customer"},400);
+ const c=await db.from("customers").select("id").eq("business_id",d.businessId).eq("id",d.customerId).maybeSingle();
+ if(c.error||!c.data)return reply({error:"Customer is unavailable in this workspace"},409);
+ if(d.kind==="job")payload={...payload,customer_id:d.customerId,title:name,description:str(d.notes,2000),status:"scheduled",approval_status:"pending",estimated_hours:0,actual_hours:0,labor_rate:0,material_cost:0};
+ else{
+ const amount=Number(d.amount);if(!Number.isFinite(amount)||amount<=0||amount>100000000)return reply({error:"Enter a valid amount"},400);
+ const subtotal=Math.round(amount*100)/100;
+ const business=await db.from("businesses").select("tax_rate").eq("id",d.businessId).single();if(business.error)return reply({error:"Tax settings unavailable"},503);
+ const tax=Math.round(subtotal*Number(business.data.tax_rate||0))/100;
+ const due=new Date(Date.now()+14*86400000).toISOString().slice(0,10);
+ const common={...payload,customer_id:d.customerId,line_items:[{description:name,qty:1,rate:subtotal}],subtotal,tax,total:Math.round((subtotal+tax)*100)/100};
+ payload=d.kind==="quote"?{...common,quote_number:"Q-OFF-"+d.id,notes:str(d.notes,2000),status:"draft",valid_until:due}:{...common,invoice_number:"INV-OFF-"+d.id,status:"unpaid",amount_paid:0,due_date:due};
+ }
+ }
+ const saved=await db.from(table).insert(payload).select("id").single();
+ if(saved.error)return reply({error:"Submission failed; draft retained. "+saved.error.message},409);
+ return reply({id:saved.data.id});
+}
