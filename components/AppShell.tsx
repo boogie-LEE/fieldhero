@@ -4,14 +4,17 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Home, LayoutDashboard, Users, Calendar, FileText, Receipt, UserCog,
-  LogOut, Menu, X, Sparkles, Briefcase, Settings, BarChart3, Bell, Package, ShieldCheck, UserRound, ChevronDown,
+  LogOut, Menu, X, Sparkles, Briefcase, Settings, BarChart3, Bell, Package, ShieldCheck, UserRound, ChevronDown, Megaphone,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { ToastProvider } from "@/components/ui/Toast";
+import { disableAnnouncementPush } from "@/lib/announcement-push";
+import { useAnnouncements } from "@/lib/use-announcements";
 import { BusinessProvider } from "@/lib/business-context";
 
 const nav = [
   { href: "/security", label: "Security centre", icon: Settings },
+  { href: "/announcements", label: "Company announcements", icon: Megaphone },
   { href: "/notifications", label: "Notifications", icon: Bell },
   { href: "/schedule", label: "Scheduling", icon: Calendar },
   { href: "/analytics", label: "Business analytics", icon: BarChart3 },
@@ -35,6 +38,7 @@ const nav = [
 ];
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
+  const {unread:announcementUnread}=useAnnouncements();
   const path = usePathname();
   const router = useRouter();
   const supabase = useMemo(()=>createClient(),[]);
@@ -103,6 +107,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   }, []);
 
   async function logout() {
+    await disableAnnouncementPush().catch(()=>{});
     await supabase.auth.signOut();
     router.push("/login");
     router.refresh();
@@ -132,7 +137,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             </button>
           </div>
           <nav aria-label="Workspace pages" className="fh-sidebar-scroll flex-1 min-h-0 p-3 space-y-1 overflow-y-auto"><input className="input mb-3" aria-label="Filter navigation" placeholder="Find a page..." value={search} onChange={e=>setSearch(e.target.value)}/>
-            {nav.filter(n=>n.label.toLowerCase().includes(search.toLowerCase())).filter(n=>n.href!=="/admin"||platformAdmin).filter((n) => !["/payments","/subscriptions"].includes(n.href) || ["owner", "admin"].includes(memberRole)).filter((n) => ["owner", "admin", "manager"].includes(memberRole) || ["/security", "/notifications", "/schedule", "/timesheets", "/home", "/dashboard", "/jobs", "/customers"].includes(n.href)|| (n.href==="/admin"&&platformAdmin)).map((n) => {
+            {nav.filter(n=>n.label.toLowerCase().includes(search.toLowerCase())).filter(n=>n.href!=="/admin"||platformAdmin).filter((n) => !["/payments","/subscriptions"].includes(n.href) || ["owner", "admin"].includes(memberRole)).filter((n) => ["owner", "admin", "manager"].includes(memberRole) || ["/security", "/announcements", "/notifications", "/schedule", "/timesheets", "/home", "/dashboard", "/jobs", "/customers"].includes(n.href)|| (n.href==="/admin"&&platformAdmin)).map((n) => {
               const active = path === n.href || path.startsWith(n.href + "/");
               return (
                 <Link
@@ -183,7 +188,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
               <Menu className="h-5 w-5" />
             </button>
             <span className="hidden sm:inline md:hidden font-semibold">FieldHero</span>
-            <div className="flex-1 min-w-0" /><Link href="/notifications" className="fh-header-action" aria-label="Notification centre"><Bell size={20}/></Link><select className="fh-theme-select btn-secondary" aria-label="Appearance" value={theme} onChange={e=>{const value=e.target.value;if(value==="system"||value==="light"||value==="dark"){setTheme(value);try{localStorage.setItem("fh-theme",value);}catch{}}}}><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select>
+            <div className="flex-1 min-w-0" /><Link href="/notifications" className="fh-header-action relative" aria-label={announcementUnread?`Notification centre, ${announcementUnread} unread announcements`:"Notification centre"}><Bell size={20}/>{announcementUnread>0&&<span className="absolute -top-1 -right-1 rounded-full bg-red-600 text-white text-[10px] min-w-5 h-5 px-1 grid place-items-center">{announcementUnread>99?"99+":announcementUnread}</span>}</Link><select className="fh-theme-select btn-secondary" aria-label="Appearance" value={theme} onChange={e=>{const value=e.target.value;if(value==="system"||value==="light"||value==="dark"){setTheme(value);try{localStorage.setItem("fh-theme",value);}catch{}}}}><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select>
             <div className="relative shrink-0" ref={profileRef}>
               <button type="button" className="fh-profile-trigger" aria-label="Account menu" aria-expanded={profileOpen} aria-controls="fh-profile-menu" onClick={()=>setProfileOpen(v=>!v)}><span className="fh-profile-avatar">{email?email[0].toUpperCase():<UserRound size={23}/>}</span><ChevronDown size={15} className="hidden sm:block"/></button>
               {profileOpen&&<div id="fh-profile-menu" className="absolute right-0 top-full mt-3 w-64 max-w-[calc(100vw-24px)] rounded-2xl bg-white border border-slate-200 shadow-xl p-3 space-y-2">
