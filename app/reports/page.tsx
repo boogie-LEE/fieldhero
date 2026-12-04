@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { money, formatDate } from "@/lib/utils";
 import { useBusinessCurrency, useBusinessRole } from "@/lib/business-context";
@@ -52,9 +52,11 @@ export default function ReportsPage() {
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState("");
 
+  const requestId=useRef(0);
   const load = useCallback(async () => {
+    const id=++requestId.current;
     if (!fromDate || !toDate || fromDate > toDate) {
-      setError("Choose a valid reporting date range.");
+      setError("Choose a valid reporting date range."); setLoaded(false); setLoading(false); setCash(null);
       return;
     }
     setLoading(true);
@@ -74,6 +76,7 @@ export default function ReportsPage() {
       supabase.from("invoice_payment_history").select("amount_change").gte("recorded_at",start).lte("recorded_at",end),
       supabase.from("expenses").select("amount").gte("incurred_on",fromDate).lte("incurred_on",toDate),
     ]);
+    if(id!==requestId.current)return;
     if(!paymentResult.error && !expenseResult.error) setCash({received:(paymentResult.data||[]).reduce((s,r)=>s+Number(r.amount_change),0),expenses:(expenseResult.data||[]).reduce((s,r)=>s+Number(r.amount),0)});
 
     const failure = invoiceResult.error || quoteResult.error || jobResult.error;
@@ -91,8 +94,9 @@ export default function ReportsPage() {
   }, [fromDate, toDate, supabase]);
 
   useEffect(() => {
-    load();
-  }, [load]);
+    if (["owner","admin","manager"].includes(role)) void load();
+    return ()=>{requestId.current++;};
+  }, [load,role]);
 
   const totals = useMemo(() => {
     const invoiced = invoices.reduce((sum, row) => sum + Number(row.total || 0), 0);
@@ -120,7 +124,7 @@ export default function ReportsPage() {
       ...jobs.map((row) => ["Job", row.title, row.status, row.created_at, "", "", ""]),
     ];
     const csv = rows.map((row) => row.map((value) =>
-      `"${String(value ?? "").replace(/"/g, '""')}"`
+      `"${String(value ?? "").replace(/^[\s]*[=+@-]/,m=>"'"+m).replace(/"/g, '""')}"`
     ).join(",")).join("\r\n");
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
     const link = document.createElement("a");
@@ -209,7 +213,7 @@ export default function ReportsPage() {
           </div>
         </div>
         <p className="text-xs text-slate-500">
-          Job revenue is an estimate based on estimated hours and the job's hourly rate. Material costs are recorded costs; this is not a complete net-profit calculation because employee wages and other operating expenses are not yet recorded in FieldHero.
+          Job revenue is an estimate based on estimated hours and the job's hourly rate. Material costs are recorded costs; this is not a complete net-profit calculation because this estimate does not include employee wages or all operating expenses.
         </p>
       </div>
 
