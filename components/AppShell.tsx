@@ -116,7 +116,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
               );
             })}
           </nav>
-          <div className="p-3 border-t border-slate-100"><a href="/offline.html" className="btn-secondary w-full mb-2">Offline notebook</a>
+          <div className="p-3 border-t border-slate-100"><a href="/offline-workspace.html" className="btn-secondary w-full mb-2">Offline workspace</a>
             <div className="px-3 py-2 mb-1">
               <p className="text-xs text-slate-500">Signed in</p>
               <p className="text-sm font-medium truncate">{email}</p>
