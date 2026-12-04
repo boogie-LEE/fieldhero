@@ -78,7 +78,7 @@ export type Invoice = {
   amount_paid: number;
   status: string;
   due_date?: string;
-  paid_at?: string;
+  paid_at?: string | null;
   created_at: string;
 };
 
