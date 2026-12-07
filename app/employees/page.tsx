@@ -1,5 +1,6 @@
 "use client";
 import InvitationStatus from "@/components/InvitationStatus";
+import EmployeePermissions from "@/components/EmployeePermissions";
 import TeamAccess from "@/components/TeamAccess";
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
@@ -137,7 +138,7 @@ export default function EmployeesPage() {
         </div>
       </form>
 
-      <InvitationStatus/><TeamAccess/>
+      <InvitationStatus/><TeamAccess/><EmployeePermissions/>
       {loading ? (
         <div className="space-y-2">{[...Array(4)].map((_, i) => <div key={i} className="card h-16 animate-pulse" />)}</div>
       ) : items.length === 0 ? (

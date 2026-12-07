@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Home, LayoutDashboard, Users, Calendar, FileText, Receipt, UserCog,
-  LogOut, Menu, X, Sparkles, Briefcase, Settings, BarChart3, Bell, Package, ShieldCheck, UserRound, ChevronDown, Megaphone,
+  LogOut, Menu, X, Sparkles, Briefcase, Settings, BarChart3, Bell, Package, ShieldCheck, UserRound, ChevronDown, Megaphone, MessageSquare, ClipboardCheck, QrCode, Headphones, Bot,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { ToastProvider } from "@/components/ui/Toast";
@@ -16,6 +16,13 @@ import { useAnnouncements } from "@/lib/use-announcements";
 import { BusinessProvider } from "@/lib/business-context";
 
 const nav = [
+  {href:"/messages",label:"Company messaging",icon:MessageSquare},
+  {href:"/checklists",label:"Job checklists",icon:ClipboardCheck},
+  {href:"/leave",label:"Leave & availability",icon:Calendar},
+  {href:"/scanner",label:"QR & barcode lookup",icon:QrCode},
+  {href:"/assistant",label:"AI assistant",icon:Bot},
+  {href:"/support",label:"Support centre",icon:Headphones},
+  {href:"/onboarding",label:"Getting started",icon:Sparkles},
   { href: "/security", label: "Security centre", icon: Settings },
   { href: "/announcements", label: "Company announcements", icon: Megaphone },
   { href: "/notifications", label: "Notifications", icon: Bell },
@@ -47,7 +54,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const router = useRouter();
   const feature=featureForPage(path);
-  const billingExempt=["/subscriptions","/security","/payments","/admin","/data-export"].includes(path);
+  const billingExempt=["/subscriptions","/security","/payments","/admin","/data-export","/support"].includes(path);
   const allowed=!!billing?.active&&(feature==="core"||(feature==="pro"&&billing.pro)||(feature==="enterprise"&&billing.enterprise));
   const supabase = useMemo(()=>createClient(),[]);
   const [open, setOpen] = useState(false);
@@ -146,7 +153,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             </button>
           </div>
           <nav aria-label="Workspace pages" className="fh-sidebar-scroll flex-1 min-h-0 p-3 space-y-1 overflow-y-auto"><input className="input mb-3" aria-label="Filter navigation" placeholder="Find a page..." value={search} onChange={e=>setSearch(e.target.value)}/>
-            {nav.filter(n=>n.label.toLowerCase().includes(search.toLowerCase())).filter(n=>n.href!=="/admin"||platformAdmin).filter((n) => !["/payments","/subscriptions","/data-export"].includes(n.href) || ["owner", "admin"].includes(memberRole)).filter((n) => ["owner", "admin", "manager"].includes(memberRole) || ["/security", "/announcements", "/notifications", "/schedule", "/timesheets", "/home", "/dashboard", "/jobs", "/customers"].includes(n.href)|| (n.href==="/admin"&&platformAdmin)).map((n) => {
+            {nav.filter(n=>n.label.toLowerCase().includes(search.toLowerCase())).filter(n=>n.href!=="/admin"||platformAdmin).filter((n) => !["/payments","/subscriptions","/data-export"].includes(n.href) || ["owner", "admin"].includes(memberRole)).filter((n) => ["owner", "admin", "manager"].includes(memberRole) || ["/messages","/checklists","/leave","/scanner","/support","/onboarding","/security", "/announcements", "/notifications", "/schedule", "/timesheets", "/home", "/dashboard", "/jobs", "/customers"].includes(n.href)|| (n.href==="/admin"&&platformAdmin)).map((n) => {
               const active = path === n.href || path.startsWith(n.href + "/");
               return (
                 <Link
@@ -160,7 +167,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                   }`}
                 >
                   <n.icon className="h-[18px] w-[18px]" />
-                  {n.label}{billing&&!["/subscriptions","/security","/payments","/admin","/data-export"].includes(n.href)&&(!billing.active||(featureForPage(n.href)==="pro"&&!billing.pro)||(featureForPage(n.href)==="enterprise"&&!billing.enterprise))&&<span className="ml-auto text-[10px] text-slate-500">Locked</span>}
+                  {n.label}{billing&&!["/subscriptions","/security","/payments","/admin","/data-export","/support"].includes(n.href)&&(!billing.active||(featureForPage(n.href)==="pro"&&!billing.pro)||(featureForPage(n.href)==="enterprise"&&!billing.enterprise))&&<span className="ml-auto text-[10px] text-slate-500">Locked</span>}
                 </Link>
               );
             })}

@@ -1,6 +1,7 @@
+import {safeCompanyLogo} from "@/lib/company-logo";
 import type { LineItem } from "@/lib/types";
 import { money } from "@/lib/utils";
-export function printDocument(input: { title: string; reference: string; customer: string; business: string; currency: string; items: LineItem[]; subtotal: number; tax: number; total: number; paid?: number; notes?: string; contact?: string; address?: string; bankDetails?: string; dueDate?: string }, existingWindow?: Window | null) {
+export function printDocument(input: { title: string; reference: string; customer: string; business: string; currency: string; items: LineItem[]; subtotal: number; tax: number; total: number; paid?: number; notes?: string; contact?: string; address?: string; bankDetails?: string; dueDate?: string; logo?: string }, existingWindow?: Window | null) {
   const popup = existingWindow ?? window.open("", "_blank", "width=850,height=900");
   if (!popup) return false;
   const d = popup.document;
@@ -11,6 +12,7 @@ export function printDocument(input: { title: string; reference: string; custome
   style.textContent = "body{font:15px Arial,sans-serif;color:#172033;padding:32px;max-width:800px;margin:auto}h1{color:#235cc4}table{width:100%;border-collapse:collapse;margin:24px 0}td,th{padding:12px 8px;border-bottom:1px solid #ddd;text-align:left}p{white-space:pre-wrap}@media print{button{display:none}body{padding:0}}";
   d.head.append(style);
   const add = (tag:string,value:string) => { const e=d.createElement(tag); e.textContent=value; d.body.append(e); };
+  const logo=safeCompanyLogo(input.logo);if(logo){const img=d.createElement("img");img.src=logo;img.alt="Company logo";img.style.maxWidth="160px";img.style.maxHeight="85px";d.body.append(img);}
   add("h1",input.business); if(input.contact)add("p",input.contact); if(input.address)add("p",input.address); add("h2",input.title+" "+input.reference); add("p","Bill to: "+input.customer); if(input.dueDate)add("p","Due / valid until: "+input.dueDate);
   const table=d.createElement("table");
   const row=(values:string[],header=false)=>{const tr=table.insertRow(); for(const v of values){const cell=d.createElement(header?"th":"td");cell.textContent=v;tr.append(cell);}};

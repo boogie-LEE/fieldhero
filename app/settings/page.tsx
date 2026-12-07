@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useBusinessCurrency, useSetBusinessCurrency, useSetBusinessTax } from "@/lib/business-context";
 import { useToast } from "@/components/ui/Toast";
+import CompanyBranding from "@/components/CompanyBranding";
 import { Save, Settings } from "lucide-react";
 
 type BusinessForm = {
@@ -147,6 +148,7 @@ export default function SettingsPage() {
         <p className="text-sm text-slate-500 mt-1">Manage the details and financial defaults for this workspace.</p>
       </div>
 
+      <CompanyBranding/>
       {loading ? (
         <div className="card h-64 animate-pulse" />
       ) : (

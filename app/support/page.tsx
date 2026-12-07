@@ -1,0 +1,1 @@
+"use client";import AppShell from "@/components/AppShell";import SupportCentre from "@/components/SupportCentre";export default function Page(){return <AppShell><SupportCentre/></AppShell>}

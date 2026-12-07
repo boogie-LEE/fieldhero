@@ -2,15 +2,24 @@
   "expo": {
     "name": "FieldHero",
     "slug": "fieldhero-mobile",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "ios": {
       "bundleIdentifier": "com.fieldhero.mobile",
-      "supportsTablet": true
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "Share location only when you choose GPS attendance.",
+        "NSCameraUsageDescription": "Scan codes and capture job evidence when you request it."
+      }
     },
     "android": {
-      "package": "com.fieldhero.mobile"
+      "package": "com.fieldhero.mobile",
+      "permissions": [
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_COARSE_LOCATION",
+        "CAMERA"
+      ]
     },
     "plugins": []
   }
