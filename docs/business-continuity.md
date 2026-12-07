@@ -1,0 +1,9 @@
+# Data protection and backup runbook
+
+Owner/admin JSON exports remain available after billing expiry. Export sections are independently fetched and limited to 5,000 rows and 12 MB each, with a 30 MB client limit. No authentication credentials, portal tokens, payment secrets, or photo binaries are exported. Store exports encrypted on trusted devices; restrict recipients. This is not a transactional backup or restoration facility.
+
+Before enabling paid launch, confirm project backup availability and retention in the Supabase dashboard. Configure provider-managed backups appropriate for the project's plan; if required enable PITR. Back up Storage objects separately, because database backups contain metadata rather than file content. Record recovery objectives and access roles. Test restoration to an isolated project, including tenant RLS, auth configuration, storage, migrations and billing webhooks. Never restore over production without an approved recovery plan. Do not copy secrets into source or export files.
+
+Legal launch checklist: confirm operator legal name, address, verified support/privacy contact, Information Officer arrangements, data retention and deletion policy, lawful bases, operator agreements, cross-border safeguards, incident response and applicable consumer terms. Draft privacy and terms pages are not a legal compliance certification. Review and approve before commercial launch.
+
+Offline scope: encrypted download, manager-created drafts, assigned job status edits and manager customer-name edits. Compare-and-set on current field value detects changed values, not ABA changes; no full revision history. A conflict pauses queue, retain or discard explicitly. Sign-out locks open offline tabs; existing encrypted copies remain unless removed. No offline payment, payroll, signature/photo upload or complete module CRUD. Physical device testing required.

@@ -71,7 +71,12 @@ async function webhook(raw:string,signature:string){
  if(["non-renewing","cancelled","complete"].includes(s.status)){const result=await client.rpc("mark_subscription_cancelled",{p_business:r.data.business_id,p_subscription:r.data.subscription_code});if(result.error)throw result.error}
  }
  }else if(event.event==="invoice.payment_failed"){
- // Never extend access on a failed debit. The previously verified paid period expires naturally.
+ if(subCode(d.subscription?.subscription_code)&&typeof d.invoice_code==="string"){
+ const when=d.updatedAt||d.updated_at||d.period_start||d.created_at||d.createdAt;
+ if(!Number.isFinite(Date.parse(when)))return reply({error:"Missing failure timestamp"},503);
+ const r=await client.rpc("record_subscription_failure",{p_subscription:d.subscription.subscription_code,p_invoice:d.invoice_code,p_failed_at:when});
+ if(r.error)throw r.error;
+ }
  }else if(["refund.processed","charge.dispute.create"].includes(event.event)){
  // Do not silently acknowledge money movement requiring operator review.
  return reply({error:"Manual payment review required"},503);
@@ -118,6 +123,33 @@ Deno.serve(async req=>{
  const r=await client.from("subscription_checkout_attempts").select("*").eq("reference",d.reference).eq("business_id",d.business).eq("user_id",user.id).maybeSingle();
  if(r.error||!r.data)return reply({error:"Checkout not found"},404);
  await verifyInitial(client,r.data);return reply({verified:true});
+ }
+ if(d.action==="change"||d.action==="refresh_link"){
+ const r=await client.from("provider_subscription_links").select("*").eq("business_id",d.business).maybeSingle();
+ if(r.error||!r.data)return reply({error:"No linked subscription"},404);
+ const l=r.data;
+ if(d.action==="change"){
+ if(d.confirm!==true||!isPlan(d.plan))return reply({error:"Explicit consent required"},400);
+ const q=await client.from("subscription_change_requests").select("target_plan,status").eq("business_id",d.business).maybeSingle();
+ if(q.error||q.data?.target_plan!==d.plan||q.data?.status!=="requested")return reply({error:"Request the change first"},409);
+ await validatePlan(d.plan);
+ }
+ let s=await gateway("/subscription/"+encodeURIComponent(l.subscription_code));checkSubscription(s,l.subscription_code,l.customer_code,l.provider_plan,l.amount);
+ if(d.action==="change"&&!["non-renewing","cancelled","complete"].includes(s.status)){
+ if(typeof s.email_token!=="string"||!s.email_token)throw Error("Provider cancellation token unavailable");
+ await gateway("/subscription/disable",{code:l.subscription_code,token:s.email_token});
+ s=await gateway("/subscription/"+encodeURIComponent(l.subscription_code));checkSubscription(s,l.subscription_code,l.customer_code,l.provider_plan,l.amount);
+ }
+ if(!["non-renewing","cancelled","complete"].includes(s.status))return reply({error:"Paystack has not confirmed cancellation. Do not start another checkout."},409);
+ const mark=await client.rpc("mark_subscription_cancelled",{p_business:d.business,p_subscription:l.subscription_code});if(mark.error)throw Error("Cancellation reconciliation pending");
+ if(["cancelled","complete"].includes(s.status)){
+ const sub=await client.from("business_subscriptions").select("period_end").eq("business_id",d.business).single();
+ if(sub.error)throw sub.error;
+ if(sub.data.period_end&&Date.parse(sub.data.period_end)<=Date.now()&&(!s.next_payment_date||Date.parse(s.next_payment_date)<=Date.now())){
+ const result=await client.rpc("retire_subscription_link",{p_business:d.business,p_subscription:l.subscription_code});if(result.error)throw Error("Previous billing link needs reconciliation");return reply({ready:true});
+ }
+ }
+ return reply({ready:false,message:"Renewal stopped. Existing paid access continues until the end of the paid period. Check again after expiry."});
  }
  if(d.action==="manage"){
  const r=await client.from("provider_subscription_links").select("subscription_code").eq("business_id",d.business).maybeSingle();if(r.error||!r.data)return reply({error:"No linked subscription"},404);

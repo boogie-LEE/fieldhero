@@ -49,6 +49,7 @@ export async function updateSession(request: NextRequest) {
   const isLoginOrSignup = path === "/login" || path === "/signup";
   const isPublicAuthRoute =
     isLoginOrSignup ||
+    path === "/privacy" || path === "/terms" ||
     path === "/forgot-password" ||
     path === "/accept-invite" ||
     path === "/auth/callback";

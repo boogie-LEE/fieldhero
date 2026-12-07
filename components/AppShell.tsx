@@ -9,6 +9,7 @@ import {
 import { createClient } from "@/lib/supabase/client";
 import { ToastProvider } from "@/components/ui/Toast";
 import { disableAnnouncementPush } from "@/lib/announcement-push";
+import BillingNotices from "@/components/BillingNotices";
 import { useBilling } from "@/lib/use-billing";
 import { featureForPage } from "@/lib/billing-plans";
 import { useAnnouncements } from "@/lib/use-announcements";
@@ -36,6 +37,7 @@ const nav = [
   { href: "/subscriptions", label: "Subscriptions", icon: Receipt },
   { href: "/finance", label: "Finance workspace", icon: Receipt },
   { href: "/reports", label: "Financial reports", icon: BarChart3 },
+  { href: "/data-export", label: "Data export", icon: FileText },
   { href: "/settings", label: "Business settings", icon: Settings },
 ];
 
@@ -45,7 +47,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const router = useRouter();
   const feature=featureForPage(path);
-  const billingExempt=["/subscriptions","/security","/payments","/admin"].includes(path);
+  const billingExempt=["/subscriptions","/security","/payments","/admin","/data-export"].includes(path);
   const allowed=!!billing?.active&&(feature==="core"||(feature==="pro"&&billing.pro)||(feature==="enterprise"&&billing.enterprise));
   const supabase = useMemo(()=>createClient(),[]);
   const [open, setOpen] = useState(false);
@@ -113,6 +115,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   }, []);
 
   async function logout() {
+    try{localStorage.setItem("fh-offline-lock",String(Date.now()));}catch{}
     await disableAnnouncementPush().catch(()=>{});
     await supabase.auth.signOut();
     router.push("/login");
@@ -143,7 +146,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             </button>
           </div>
           <nav aria-label="Workspace pages" className="fh-sidebar-scroll flex-1 min-h-0 p-3 space-y-1 overflow-y-auto"><input className="input mb-3" aria-label="Filter navigation" placeholder="Find a page..." value={search} onChange={e=>setSearch(e.target.value)}/>
-            {nav.filter(n=>n.label.toLowerCase().includes(search.toLowerCase())).filter(n=>n.href!=="/admin"||platformAdmin).filter((n) => !["/payments","/subscriptions"].includes(n.href) || ["owner", "admin"].includes(memberRole)).filter((n) => ["owner", "admin", "manager"].includes(memberRole) || ["/security", "/announcements", "/notifications", "/schedule", "/timesheets", "/home", "/dashboard", "/jobs", "/customers"].includes(n.href)|| (n.href==="/admin"&&platformAdmin)).map((n) => {
+            {nav.filter(n=>n.label.toLowerCase().includes(search.toLowerCase())).filter(n=>n.href!=="/admin"||platformAdmin).filter((n) => !["/payments","/subscriptions","/data-export"].includes(n.href) || ["owner", "admin"].includes(memberRole)).filter((n) => ["owner", "admin", "manager"].includes(memberRole) || ["/security", "/announcements", "/notifications", "/schedule", "/timesheets", "/home", "/dashboard", "/jobs", "/customers"].includes(n.href)|| (n.href==="/admin"&&platformAdmin)).map((n) => {
               const active = path === n.href || path.startsWith(n.href + "/");
               return (
                 <Link
@@ -157,7 +160,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                   }`}
                 >
                   <n.icon className="h-[18px] w-[18px]" />
-                  {n.label}{billing&&!["/subscriptions","/security","/payments","/admin"].includes(n.href)&&(!billing.active||(featureForPage(n.href)==="pro"&&!billing.pro)||(featureForPage(n.href)==="enterprise"&&!billing.enterprise))&&<span className="ml-auto text-[10px] text-slate-500">Locked</span>}
+                  {n.label}{billing&&!["/subscriptions","/security","/payments","/admin","/data-export"].includes(n.href)&&(!billing.active||(featureForPage(n.href)==="pro"&&!billing.pro)||(featureForPage(n.href)==="enterprise"&&!billing.enterprise))&&<span className="ml-auto text-[10px] text-slate-500">Locked</span>}
                 </Link>
               );
             })}
@@ -206,7 +209,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
               </div>}
             </div>
           </header>
-          <main className="flex-1 min-w-0 p-3 sm:p-4 md:p-6 max-w-[1400px] w-full mx-auto pb-24 md:pb-6"><div key={path} className="fieldhero-page space-y-4">{billing?.plan==="trial"&&billing.trial_ends_at&&<div className="card p-4 flex flex-wrap items-center justify-between gap-3"><div><p className="font-semibold text-blue-600">7-day free trial · {Math.max(0,Math.ceil((Date.parse(billing.trial_ends_at)-Date.now())/86400000))} days remaining</p><p className="text-xs text-slate-500">Ends {new Date(billing.trial_ends_at).toLocaleString()}. No automatic charge.</p></div>{["owner","admin"].includes(memberRole)&&<Link href="/subscriptions" className="btn-secondary">View plans</Link>}</div>}{billingExempt||allowed?children:!billing&&!billingError?<p className="card p-5">Checking your workspace access...</p>:<section className="card p-6 space-y-4"><h1 className="text-xl font-bold">{billingError?"Unable to verify access":!billing?.active?"Subscription required":"Upgrade required"}</h1><p className="text-sm text-slate-500">{billingError?"Refresh to check your subscription.":!billing?.active?"Your workspace records are preserved. Renew your business subscription to resume work.":feature==="enterprise"?"This feature is available on Enterprise.":"This feature is available on Pro and Enterprise."}</p>{["owner","admin"].includes(memberRole)?<Link href="/subscriptions" className="btn-primary">View subscription plans</Link>:<p>Contact your employer to manage the business subscription.</p>}</section>}</div></main>
+          <main className="flex-1 min-w-0 p-3 sm:p-4 md:p-6 max-w-[1400px] w-full mx-auto pb-24 md:pb-6"><div key={path} className="fieldhero-page space-y-4"><BillingNotices/>{billing?.plan==="trial"&&billing.trial_ends_at&&<div className="card p-4 flex flex-wrap items-center justify-between gap-3"><div><p className="font-semibold text-blue-600">7-day free trial · {Math.max(0,Math.ceil((Date.parse(billing.trial_ends_at)-Date.now())/86400000))} days remaining</p><p className="text-xs text-slate-500">Ends {new Date(billing.trial_ends_at).toLocaleString()}. No automatic charge.</p></div>{["owner","admin"].includes(memberRole)&&<Link href="/subscriptions" className="btn-secondary">View plans</Link>}</div>}{billingExempt||allowed?children:!billing&&!billingError?<p className="card p-5">Checking your workspace access...</p>:<section className="card p-6 space-y-4"><h1 className="text-xl font-bold">{billingError?"Unable to verify access":!billing?.active?"Subscription required":"Upgrade required"}</h1><p className="text-sm text-slate-500">{billingError?"Refresh to check your subscription.":!billing?.active?"Your workspace records are preserved. Renew your business subscription to resume work.":feature==="enterprise"?"This feature is available on Enterprise.":"This feature is available on Pro and Enterprise."}</p>{["owner","admin"].includes(memberRole)?<Link href="/subscriptions" className="btn-primary">View subscription plans</Link>:<p>Contact your employer to manage the business subscription.</p>}</section>}</div></main>
           <nav aria-label="Mobile navigation" className="fh-bottom md:hidden">{nav.filter(n=>["/home","/dashboard","/jobs","/customers"].includes(n.href)).map(n=><Link key={n.href} href={n.href} aria-current={path===n.href?"page":undefined}><n.icon size={20}/><span>{n.href==="/finance"?"Finance":n.label}</span></Link>)}<button aria-expanded={mobileOpen} aria-controls="fh-sidebar" onClick={openNavigation}><Menu size={20}/><span>More</span></button></nav>
         </div>
       </div>

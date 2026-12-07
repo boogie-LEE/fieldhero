@@ -32,8 +32,15 @@ export async function POST(req:NextRequest){
  if(!d||!uuid.test(d.id)||!uuid.test(d.businessId)||!uuid.test(d.userId))return reply({error:"Invalid draft identity"},400);
  const db=await createClient();const {data:{user}}=await db.auth.getUser();if(!user||user.id!==d.userId)return reply({error:"Sign in with the original account"},401);
  const m=await db.from("business_members").select("role").eq("business_id",d.businessId).eq("user_id",user.id).maybeSingle();
- if(m.error||!m.data||!managers.includes(m.data.role))return reply({error:"Current workspace permissions do not allow this submission"},403);
+ if(m.error||!m.data)return reply({error:"Current workspace permissions do not allow this submission"},403);
  const access=await db.rpc("billing_feature_allowed",{p_business:d.businessId,p_feature:"enterprise"});if(access.error||access.data!==true)return reply({error:"Enterprise or an active trial is required to synchronize. Your draft is retained."},403);
+ if(d.kind==="job_status"||d.kind==="customer_name"){
+ if(!uuid.test(d.target)||!d.base||!d.patch)return reply({error:"Invalid offline edit"},400);
+ const result=await db.rpc("sync_offline_edit",{p_business:d.businessId,p_operation:d.id,p_kind:d.kind,p_target:d.target,p_base:d.base,p_patch:d.patch});
+ if(result.error)return reply({error:result.error.message},409);
+ return reply(result.data);
+ }
+ if(!managers.includes(m.data.role))return reply({error:"Only managers can create these drafts"},403);
  const table=({customer:"customers",job:"jobs",quote:"quotes",invoice:"invoices"} as Record<string,string>)[d.kind];
  if(!["customers","jobs","quotes","invoices"].includes(table))return reply({error:"Unsupported draft"},400);
  const existing=await db.from(table).select("id,user_id").eq("id",d.id).eq("business_id",d.businessId).maybeSingle();
