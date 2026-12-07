@@ -83,19 +83,19 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     apply(); media.addEventListener("change",apply);
     return ()=>media.removeEventListener("change",apply);
   },[theme]);
-  const [email, setEmail] = useState("");
+  const email=workspace?.email||"";
   const [profileOpen,setProfileOpen]=useState(false);
   const profileRef=useRef<HTMLDivElement>(null);
   useEffect(()=>{setProfileOpen(false)},[path]);
   useEffect(()=>{if(!profileOpen)return;const click=(e:PointerEvent)=>{if(e.target instanceof Node&&!profileRef.current?.contains(e.target))setProfileOpen(false)};const key=(e:KeyboardEvent)=>{if(e.key==="Escape")setProfileOpen(false)};document.addEventListener("pointerdown",click);document.addEventListener("keydown",key);return()=>{document.removeEventListener("pointerdown",click);document.removeEventListener("keydown",key)}},[profileOpen]);
-  const [memberRole, setMemberRole] = useState("loading");
+  const memberRole=workspace?.role||"loading";
   const [platformAdmin,setPlatformAdmin]=useState(false);
 
   useEffect(() => { setOpen(false);setSearch(""); }, [path]);
   const mobileOpen=open&&!desktop;
   const visibleNav=nav.filter(n=>n.label.toLowerCase().includes(search.trim().toLowerCase())).filter(n=>n.href!=="/admin"||platformAdmin).filter(n=>!["/payments","/subscriptions","/data-export"].includes(n.href)||["owner","admin"].includes(memberRole)).filter(n=>["owner","admin","manager"].includes(memberRole)||["/messages","/checklists","/leave","/scanner","/support","/onboarding","/security","/announcements","/notifications","/schedule","/timesheets","/home","/dashboard","/jobs","/customers"].includes(n.href)||(n.href==="/admin"&&platformAdmin));
   const isActive=(href:string)=>path===href||path.startsWith(href+"/");
-  function navLinks(pages:string[]){return pages.map(href=>visibleNav.find(n=>n.href===href)).filter((n):n is (typeof nav)[number]=>!!n).map(n=><Link key={n.href} href={n.href} onClick={()=>setOpen(false)} aria-current={isActive(n.href)?"page":undefined} className={"fieldhero-nav flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium "+(isActive(n.href)?"bg-brand-50 text-brand-700":"text-slate-600 hover:bg-slate-100")}><n.icon className="h-[18px] w-[18px]"/><span className="min-w-0 flex-1">{n.label}</span>{billing&&!["/subscriptions","/security","/payments","/admin","/data-export","/support"].includes(n.href)&&(!billing.active||(featureForPage(n.href)==="pro"&&!billing.pro)||(featureForPage(n.href)==="enterprise"&&!billing.enterprise))&&<span className="text-[10px] text-slate-500">Locked</span>}</Link>)}
+  function navLinks(pages:string[]){return pages.map(href=>visibleNav.find(n=>n.href===href)).filter((n):n is (typeof nav)[number]=>!!n).map(n=><Link key={n.href} href={n.href} prefetch={primaryPages.includes(n.href)?undefined:false} onClick={()=>setOpen(false)} aria-current={isActive(n.href)?"page":undefined} className={"fieldhero-nav flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium "+(isActive(n.href)?"bg-brand-50 text-brand-700":"text-slate-600 hover:bg-slate-100")}><n.icon className="h-[18px] w-[18px]"/><span className="min-w-0 flex-1">{n.label}</span>{billing&&!["/subscriptions","/security","/payments","/admin","/data-export","/support"].includes(n.href)&&(!billing.active||(featureForPage(n.href)==="pro"&&!billing.pro)||(featureForPage(n.href)==="enterprise"&&!billing.enterprise))&&<span className="text-[10px] text-slate-500">Locked</span>}</Link>)}
 
   function openNavigation(){opener.current=document.activeElement instanceof HTMLElement?document.activeElement:null;setProfileOpen(false);setOpen(true)}
   useEffect(() => {
@@ -116,24 +116,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     return ()=>{cancelAnimationFrame(frame);document.body.style.overflow=before;window.removeEventListener("keydown",close);if(opener.current?.isConnected)opener.current.focus();opener.current=null};
   }, [mobileOpen]);
   useEffect(() => {
-    async function loadAccount() {
-      const { data } = await supabase.auth.getUser();
-      setEmail(data.user?.email || "");
-      if (!data.user) return;
-      const adminRequest=supabase.rpc("is_platform_admin");
-      void supabase.rpc("record_workspace_activity").then(()=>{});
-      const { data: membership } = await supabase
-        .from("business_members")
-        .select("role")
-        .eq("user_id", data.user.id)
-        .order("created_at").order("business_id")
-        .limit(1)
-        .maybeSingle();
-      setMemberRole(membership?.role || "employee");
-      const admin=await adminRequest;setPlatformAdmin(!admin.error&&admin.data===true);
-    }
-    loadAccount();
-  }, []);
+    if(!workspace)return;let active=true;void supabase.rpc("is_platform_admin").then(admin=>{if(active)setPlatformAdmin(!admin.error&&admin.data===true)});void supabase.rpc("record_workspace_activity").then(()=>{});return()=>{active=false};
+  }, [supabase,workspace?.id]);
 
   async function logout() {
     try{localStorage.setItem("fh-offline-lock",String(Date.now()));}catch{}
