@@ -65,6 +65,8 @@ Deno.serve(async (request) => {
 
   if(role==="manager"&&!["owner","admin"].includes(allowed[0].role)) return json({error:"Only an owner or administrator can invite managers."},403);
   const businessId = allowed[0].business_id;
+  const entitlement=await callerClient.rpc("billing_feature_allowed",{p_business:businessId,p_feature:"core"});
+  if(entitlement.error||entitlement.data!==true)return json({error:"Your business needs an active trial or subscription before inviting staff."},403);
   const { data: employee, error: employeeError } = await admin
     .from("employees")
     .select("id, active,email")
