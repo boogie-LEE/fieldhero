@@ -7,7 +7,7 @@ export function useWorkspace(){
  const [error,setError]=useState("");
  useEffect(()=>{let active=true;(async()=>{
  const {data:{user},error:authError}=await db.auth.getUser();if(authError||!user)throw Error("Sign in again.");
- const m=await db.from("business_members").select("business_id,role").eq("user_id",user.id).order("created_at").limit(1).maybeSingle();
+ const m=await db.from("business_members").select("business_id,role").eq("user_id",user.id).order("created_at").order("business_id").limit(1).maybeSingle();
  if(m.error||!m.data)throw Error("Workspace unavailable.");
  const r=await db.from("businesses").select("currency_code").eq("id",m.data.business_id).single();
  if(r.error)throw Error(r.error.message);
