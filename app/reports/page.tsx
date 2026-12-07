@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { money, formatDate } from "@/lib/utils";
+import {useWorkspace} from "@/lib/use-workspace";
 import { useBusinessCurrency, useBusinessRole } from "@/lib/business-context";
 import { BarChart3, Download, RefreshCw, Receipt, TrendingUp, Briefcase, FileText } from "lucide-react";
 
@@ -40,6 +41,7 @@ export default function ReportsPage() {
   const supabase = useMemo(() => createClient(), []);
   const currency = useBusinessCurrency();
   const role = useBusinessRole();
+  const {workspace}=useWorkspace();
   const today = localDateKey(new Date());
   const monthStart = localDateKey(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
   const [fromDate, setFromDate] = useState(monthStart);
@@ -54,6 +56,7 @@ export default function ReportsPage() {
 
   const requestId=useRef(0);
   const load = useCallback(async () => {
+    if(!workspace)return;
     const id=++requestId.current;
     if (!fromDate || !toDate || fromDate > toDate) {
       setError("Choose a valid reporting date range."); setLoaded(false); setLoading(false); setCash(null);
@@ -68,13 +71,13 @@ export default function ReportsPage() {
 
     const [invoiceResult, quoteResult, jobResult, paymentResult, expenseResult] = await Promise.all([
       supabase.from("invoices").select("invoice_number,total,amount_paid,status,due_date,created_at")
-        .gte("created_at", start).lte("created_at", end).order("created_at", { ascending: false }),
+        .eq("business_id",workspace.id).gte("created_at", start).lte("created_at", end).order("created_at", { ascending: false }),
       supabase.from("quotes").select("quote_number,total,status,created_at")
         .gte("created_at", start).lte("created_at", end).order("created_at", { ascending: false }),
       supabase.from("jobs").select("title,status,estimated_hours,labor_rate,actual_hours,material_cost,created_at")
         .gte("created_at", start).lte("created_at", end).order("created_at", { ascending: false }),
-      supabase.from("invoice_payment_history").select("amount_change").gte("recorded_at",start).lte("recorded_at",end),
-      supabase.from("expenses").select("amount").gte("incurred_on",fromDate).lte("incurred_on",toDate),
+      supabase.from("invoice_payment_history").select("amount_change").eq("business_id",workspace.id).gte("recorded_at",start).lte("recorded_at",end),
+      supabase.from("expenses").select("amount").eq("business_id",workspace.id).gte("incurred_on",fromDate).lte("incurred_on",toDate),
     ]);
     if(id!==requestId.current)return;
     if(!paymentResult.error && !expenseResult.error) setCash({received:(paymentResult.data||[]).reduce((s,r)=>s+Number(r.amount_change),0),expenses:(expenseResult.data||[]).reduce((s,r)=>s+Number(r.amount),0)});
@@ -86,12 +89,12 @@ export default function ReportsPage() {
       return;
     }
 
-    setInvoices(invoiceResult.data || []);
+    setInvoices((invoiceResult.data || []).filter(i=>!["draft","void","cancelled"].includes(i.status)));
     setQuotes(quoteResult.data || []);
     setJobs(jobResult.data || []);
     setLoaded(true);
     setLoading(false);
-  }, [fromDate, toDate, supabase]);
+  }, [fromDate, toDate, supabase,workspace]);
 
   useEffect(() => {
     if (["owner","admin","manager"].includes(role)) void load();
