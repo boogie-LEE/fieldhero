@@ -7,7 +7,7 @@ const nextConfig = {
       {key:"X-Frame-Options",value:"DENY"},
       {key:"Referrer-Policy",value:"strict-origin-when-cross-origin"},
       {key:"Permissions-Policy",value:"camera=(self), microphone=(), geolocation=(self), publickey-credentials-get=(self)"}
-    ]},{source:"/:path(dashboard|home|jobs|customers|invoices|quotes|finance|reports|settings|security|payments|subscriptions|employees|employee-performance|analytics|schedule|notifications|inventory|admin|signatures|customer-portal|portal-management|timesheets|announcements|messages|checklists|leave|scanner|assistant|support|onboarding|data-export|login|signup|auth)/:rest*",headers:[{key:"X-Robots-Tag",value:"noindex, nofollow"}]}];
+    ]},{source:"/:path(dashboard|home|jobs|customers|invoices|quotes|finance|reports|settings|security|payments|subscriptions|employees|employee-performance|analytics|schedule|notifications|inventory|admin|signatures|customer-portal|portal-management|timesheets|live-gps|announcements|messages|checklists|leave|scanner|assistant|support|onboarding|data-export|login|signup|auth)/:rest*",headers:[{key:"X-Robots-Tag",value:"noindex, nofollow"}]}];
   },
   images: {
     remotePatterns: [
