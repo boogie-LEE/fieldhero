@@ -29,6 +29,7 @@ const nav = [
   { href: "/schedule", label: "Scheduling", icon: Calendar },
   { href: "/analytics", label: "Business analytics", icon: BarChart3 },
   { href: "/portal-management", label: "Customer portal", icon: Users },
+  {href:"/whatsapp-notifications",label:"WhatsApp automation",icon:MessageSquare},
   {href:"/live-gps",label:"Live shift GPS",icon:Calendar},
   { href: "/timesheets", label: "Employee timesheets", icon: Calendar },
   { href: "/inventory", label: "Inventory", icon: Package },
@@ -53,7 +54,7 @@ const nav = [
 const primaryPages=["/onboarding","/dashboard","/customers","/jobs","/schedule","/employees","/invoices","/quotes"];
 const navGroups=[
  {label:"Work & scheduling",pages:["/home","/checklists","/inventory","/scanner","/signatures","/portal-management"]},
- {label:"Team & communication",pages:["/employee-performance","/live-gps","/timesheets","/leave","/messages","/announcements","/notifications"]},
+ {label:"Team & communication",pages:["/employee-performance","/live-gps","/whatsapp-notifications","/timesheets","/leave","/messages","/announcements","/notifications"]},
  {label:"Finance & insights",pages:["/finance","/reports","/analytics","/payments","/subscriptions"]},
  {label:"Tools & settings",pages:["/assistant","/settings","/security","/data-export","/support","/admin"]},
 ];
