@@ -69,7 +69,7 @@ export default function SignupPage() {
         <section className="card p-6 sm:p-9">
           <h1 className="text-2xl font-bold tracking-tight">Create your business workspace</h1>
           <p className="text-sm text-slate-500 mt-1">
-            Your private workspace is created automatically when you register.
+            Start your private business workspace with a 7-day free trial, all available modules and up to 15 staff. No credit card required.
           </p>
           <form onSubmit={onSubmit} className="mt-7 space-y-5">
             <div>
