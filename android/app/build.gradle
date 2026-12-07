@@ -1,8 +1,15 @@
 plugins { id 'com.android.application' }
+def signingValues = ['FH_ANDROID_KEYSTORE','FH_ANDROID_STORE_PASSWORD','FH_ANDROID_KEY_ALIAS','FH_ANDROID_KEY_PASSWORD'].collect { System.getenv(it) }
+def hasReleaseSigning = signingValues.every { it != null && !it.isEmpty() }
+if (signingValues.any { it != null && !it.isEmpty() } && !hasReleaseSigning) throw new GradleException("Provide all four FieldHero Android signing environment variables or none.")
 android {
  namespace 'za.co.fieldhero.app'
  compileSdk 36
- defaultConfig { applicationId 'za.co.fieldhero.app'; minSdk 24; targetSdk 36; versionCode 1; versionName '1.0.0' }
+ defaultConfig { applicationId 'za.co.fieldhero.app'; minSdk 24; targetSdk 36; versionCode 2; versionName '1.0.1' }
+ signingConfigs {
+   if (hasReleaseSigning) { release { storeFile file(signingValues[0]); storePassword signingValues[1]; keyAlias signingValues[2]; keyPassword signingValues[3] } }
+ }
+ buildTypes { release { if (hasReleaseSigning) signingConfig signingConfigs.release } }
  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
 dependencies { implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.8.0' }

@@ -2,7 +2,7 @@
 
 ## GPS pilot
 - Pro / Enterprise (or eligible trial). Employee must be linked to their own profile, clocked in, explicitly start sharing, and keep the page visible.
-- Manager view reports latest point only; do not use it for automatic disciplinary decisions. No location history, no off-duty or native background tracking. Point visibility expires after two minutes, and stop/clock-out deletes the record. If disconnected, latest point is hidden on expiry; run retention cleanup before commercial deployment.
+- Manager view reports latest point only; do not use it for automatic disciplinary decisions. No location history, no off-duty or native background tracking. Point visibility expires after two minutes, and stop/clock-out deletes the record. If disconnected, latest point is hidden on expiry; a database cron job purges expired points every five minutes. Verify cron run history.
 - Test on a real Android phone and iPhone: permission denied, start, stationary/moving, stop, clock-out, hidden tab, disconnected network, session expiry, cross-tenant and employee permissions. Finalise employee disclosure, retention and lawful basis.
 
 ## WhatsApp pilot (disabled by default)
@@ -15,8 +15,8 @@
 
 ## Android release
 - Proposed package ID: za.co.fieldhero.app. Confirm ownership/brand before publishing; package ID cannot be changed for an existing Play listing.
-- Existing web app is packaged using Android Browser Helper / Trusted Web Activity; no native background GPS permission is requested. Android SDK 36, target 36, Gradle 8.13, Java 17.
-- Android GitHub workflow builds debug APK and unsigned AAB. Test debug APK before sign-off. Create and securely back up a private upload key; configure release signing locally or using a restricted CI secret. Never commit keystore/password.
+- Existing web app is packaged using Android Browser Helper / Trusted Web Activity; no native background GPS permission is requested. Android SDK 36, minimum 24, target 36, Gradle 8.13, Java 17.
+- Android GitHub workflow builds debug APK and unsigned AAB. Test debug APK before sign-off. Create and securely back up a private upload key; configure release signing locally or using a restricted CI secret. Never commit keystore/password. To produce a signed AAB locally, set FH_ANDROID_KEYSTORE (absolute path), FH_ANDROID_STORE_PASSWORD, FH_ANDROID_KEY_ALIAS, FH_ANDROID_KEY_PASSWORD and run gradle -p android :app:bundleRelease. Without all four, the CI artifact remains unsigned. Verify signing with jarsigner -verify.
 - Add app in Play Console, enable Play App Signing, obtain the SHA-256 of the Play signing certificate. Set FIELDHERO_ANDROID_SHA256 in Vercel (comma-separated fingerprints if necessary); deploy and verify /.well-known/assetlinks.json. Debug certificate can be temporarily included only if appropriate. Never invent a fingerprint.
 - Run internal and, if required, closed testing. Complete Data safety, app access/reviewer instructions, privacy policy and account deletion process. Review Play Billing rules for the existing Paystack SaaS subscription flow BEFORE uploading a distribution build. A signed AAB, verified asset links, device tests and Play approval are required. No official listing has been published.
 
@@ -29,4 +29,4 @@
 - Example starting budget R1,500 (R900 ads, R300 demo content, R300 local flyers/referrals), no spend without approval. Stop/adjust ads based on qualified demos and trial activation, not vanity clicks.
 - Message only with permission and in accordance with POPIA/direct-marketing requirements. No scraping private contact lists, bulk unsolicited messaging, purchased lists or misleading testimonials.
 - Weekly pipeline fields: business name, industry, permission/contact source, stage, next agreed action, owner, trial date, activation date, subscription and feedback.
-- Call to action: https://fieldhero-drab.vercel.app/demo and https://fieldhero-drab.vercel.app/pricing. Track Google Search Console. Do not claim Play Store availability until published.
+- Call to action: https://fieldhero-drab.vercel.app/demo and https://fieldhero-drab.vercel.app/pricing. Track Google Search Console. Do not claim Play Store availability until published. See docs/launch-campaign.md and docs/pilot-pipeline.csv for outreach materials and a tracking template.

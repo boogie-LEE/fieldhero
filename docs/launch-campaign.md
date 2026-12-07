@@ -1,0 +1,20 @@
+# FieldHero 30-day pilot campaign
+
+Audience: owner-operated plumbing, electrical, cleaning and property maintenance teams in Magaliesburg and the West Rand. No paid advertising or unsolicited bulk messaging until operator approves the campaign and production gates are complete.
+
+## Positioning
+Run your service business from one workspace. Manage customer records, assign jobs, schedule teams, create quotes and invoices, and monitor recorded payments. Try a seven-day trial without a card. Plans from R199 per business/month; see current plan limits.
+
+## Copy for organic social media
+Still juggling job schedules, invoices and customer messages? FieldHero brings your field service work into one workspace. Built for South African service businesses. Explore the fictional demo: https://fieldhero-drab.vercel.app/demo?utm_source=facebook&utm_medium=organic&utm_campaign=local_pilot
+
+## Permission-based demo invitation
+Hi, I'm the developer behind FieldHero. We're testing software that helps local service businesses organise customers, jobs, employees and invoices. Would you be interested in a short demonstration? No obligation. If not, no further messages.
+
+## Demo sequence (10 minutes)
+Show the public industry page; open the fictional demo; create and complete a sample job; explain customer, scheduling and invoice workflow; show pricing and trial; invite owner to start their own account if they choose. Never expose real employee or customer records.
+
+## 30-day targets
+Week 1: 10 permission-based introductions, 5 demos. Week 2: 3 pilot trials and interviews. Week 3: refine onboarding and record a consented demo/testimonial. Week 4: consider R1,500 advertising test only after live billing and product checks. Track trial activation, paid conversion, acquisition cost, support issues and retention. Use the pilot pipeline CSV; keep consent/contact details private. No fabricated reviews or guarantees.
+
+Landing URLs: /industries/plumbing, /industries/electrical, /industries/cleaning, /industries/maintenance. Use UTM links for separate campaigns; analytics attribution requires a verified analytics setup and is not implemented by UTM parameters alone.

@@ -33,6 +33,19 @@ jobs:
           NEXT_PUBLIC_SUPABASE_URL: https://fieldhero-build-check.supabase.co
           NEXT_PUBLIC_SUPABASE_ANON_KEY: build-check-placeholder
 
+      - name: Install browser smoke test runner
+        run: npm install --no-save --package-lock=false playwright@1.58.2 && npx playwright install --with-deps chromium
+      - name: Run browser smoke tests against local production build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://fieldhero-build-check.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: build-check-placeholder
+        run: |
+          npm run start -- --hostname 127.0.0.1 --port 3000 > /tmp/fieldhero-start.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for attempt in {1..40}; do curl -fsS http://127.0.0.1:3000/ >/dev/null && break; sleep 1; done
+          node tests/browser-smoke.cjs
+
   edge-function:
     runs-on: ubuntu-latest
     steps:
@@ -43,4 +56,4 @@ jobs:
         with:
           deno-version: v2.x
       - name: Type-check employee invitation function
-        run: deno check supabase/functions/invite-employee/index.ts
+        run: deno check supabase/functions/invite-employee/index.ts supabase/functions/whatsapp-worker/index.ts

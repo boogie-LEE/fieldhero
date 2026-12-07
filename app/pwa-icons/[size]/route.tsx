@@ -1,0 +1,4 @@
+import {ImageResponse} from "next/og";
+export const dynamic="force-static";
+export function generateStaticParams(){return [{size:"192"},{size:"512"},{size:"maskable"}]}
+export async function GET(_:Request,{params}:{params:Promise<{size:string}>}){const {size}=await params;if(!["192","512","maskable"].includes(size))return new Response("Not found",{status:404});const n=size==="192"?192:512;const inset=size==="maskable"?Math.round(n*.15):0;return new ImageResponse(<div style={{width:n,height:n,display:"flex",alignItems:"center",justifyContent:"center",background:"#2563eb"}}><svg width={n-inset*2} height={n-inset*2} viewBox="0 0 512 512"><path d="M128 122H397L346 198H218V256H326L275 333H218V410H128Z" fill="#fff"/><path d="M352 243H435L314 416H230Z" fill="#93c5fd"/></svg></div>,{width:n,height:n,headers:{"Cache-Control":"public, max-age=86400"}})}
