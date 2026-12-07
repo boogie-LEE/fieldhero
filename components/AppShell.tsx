@@ -9,6 +9,8 @@ import {
 import { createClient } from "@/lib/supabase/client";
 import { ToastProvider } from "@/components/ui/Toast";
 import { disableAnnouncementPush } from "@/lib/announcement-push";
+import { useBilling } from "@/lib/use-billing";
+import { featureForPage } from "@/lib/billing-plans";
 import { useAnnouncements } from "@/lib/use-announcements";
 import { BusinessProvider } from "@/lib/business-context";
 
@@ -39,8 +41,12 @@ const nav = [
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const {unread:announcementUnread}=useAnnouncements();
+  const {billing,error:billingError}=useBilling();
   const path = usePathname();
   const router = useRouter();
+  const feature=featureForPage(path);
+  const billingExempt=["/subscriptions","/security","/payments","/admin"].includes(path);
+  const allowed=!!billing?.active&&(feature==="core"||(feature==="pro"&&billing.pro)||(feature==="enterprise"&&billing.enterprise));
   const supabase = useMemo(()=>createClient(),[]);
   const [open, setOpen] = useState(false);
   const [search,setSearch]=useState("");
@@ -151,12 +157,12 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                   }`}
                 >
                   <n.icon className="h-[18px] w-[18px]" />
-                  {n.label}
+                  {n.label}{billing&&!["/subscriptions","/security","/payments","/admin"].includes(n.href)&&(!billing.active||(featureForPage(n.href)==="pro"&&!billing.pro)||(featureForPage(n.href)==="enterprise"&&!billing.enterprise))&&<span className="ml-auto text-[10px] text-slate-500">Locked</span>}
                 </Link>
               );
             })}
           </nav>
-          <div className="fh-sidebar-footer shrink-0 p-3 border-t border-slate-100"><a href="/offline-workspace.html" className="btn-secondary w-full mb-2">Offline workspace</a>
+          <div className="fh-sidebar-footer shrink-0 p-3 border-t border-slate-100">{billing?.enterprise?<a href="/offline-workspace.html" className="btn-secondary w-full mb-2">Offline workspace</a>:<span className="block text-xs text-slate-500 px-3 py-2">Offline workspace · Enterprise</span>}
             <div className="px-3 py-2 mb-1">
               <p className="text-xs text-slate-500">Signed in</p>
               <p className="text-sm font-medium truncate">{email}</p>
@@ -200,7 +206,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
               </div>}
             </div>
           </header>
-          <main className="flex-1 min-w-0 p-3 sm:p-4 md:p-6 max-w-[1400px] w-full mx-auto pb-24 md:pb-6"><div key={path} className="fieldhero-page">{children}</div></main>
+          <main className="flex-1 min-w-0 p-3 sm:p-4 md:p-6 max-w-[1400px] w-full mx-auto pb-24 md:pb-6"><div key={path} className="fieldhero-page space-y-4">{billing?.plan==="trial"&&billing.trial_ends_at&&<div className="card p-4 flex flex-wrap items-center justify-between gap-3"><div><p className="font-semibold text-blue-600">7-day free trial · {Math.max(0,Math.ceil((Date.parse(billing.trial_ends_at)-Date.now())/86400000))} days remaining</p><p className="text-xs text-slate-500">Ends {new Date(billing.trial_ends_at).toLocaleString()}. No automatic charge.</p></div>{["owner","admin"].includes(memberRole)&&<Link href="/subscriptions" className="btn-secondary">View plans</Link>}</div>}{billingExempt||allowed?children:!billing&&!billingError?<p className="card p-5">Checking your workspace access...</p>:<section className="card p-6 space-y-4"><h1 className="text-xl font-bold">{billingError?"Unable to verify access":!billing?.active?"Subscription required":"Upgrade required"}</h1><p className="text-sm text-slate-500">{billingError?"Refresh to check your subscription.":!billing?.active?"Your workspace records are preserved. Renew your business subscription to resume work.":feature==="enterprise"?"This feature is available on Enterprise.":"This feature is available on Pro and Enterprise."}</p>{["owner","admin"].includes(memberRole)?<Link href="/subscriptions" className="btn-primary">View subscription plans</Link>:<p>Contact your employer to manage the business subscription.</p>}</section>}</div></main>
           <nav aria-label="Mobile navigation" className="fh-bottom md:hidden">{nav.filter(n=>["/home","/dashboard","/jobs","/customers"].includes(n.href)).map(n=><Link key={n.href} href={n.href} aria-current={path===n.href?"page":undefined}><n.icon size={20}/><span>{n.href==="/finance"?"Finance":n.label}</span></Link>)}<button aria-expanded={mobileOpen} aria-controls="fh-sidebar" onClick={openNavigation}><Menu size={20}/><span>More</span></button></nav>
         </div>
       </div>
