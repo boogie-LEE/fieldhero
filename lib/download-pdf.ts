@@ -1,7 +1,8 @@
-import {PDFDocument,StandardFonts,rgb,type PDFPage,type PDFFont} from "pdf-lib";
+import type {PDFPage,PDFFont} from "pdf-lib";
 import {safeCompanyLogo} from "@/lib/company-logo";
 type Input={title:string;reference:string;business:string;customer:string;contact?:string;address?:string;logo?:string;dueDate?:string;currency:string;items:{description:string;qty:number;rate:number}[];subtotal:number;tax:number;total:number;paid?:number;notes?:string;bankDetails?:string};
 export async function buildDocumentPDF(input:Input){
+ const {PDFDocument,StandardFonts,rgb}=await import("pdf-lib");
  const pdf=await PDFDocument.create();const normal=await pdf.embedFont(StandardFonts.Helvetica),bold=await pdf.embedFont(StandardFonts.HelveticaBold),blue=rgb(.08,.25,.55),ink=rgb(.1,.15,.23),muted=rgb(.36,.43,.52);
  const clean=(x:unknown)=>String(x??"").replace(/[\u2018\u2019]/g,"'").replace(/[\u201c\u201d]/g,'"').replace(/[\u2013\u2014]/g,"-").replace(/[^\x20-\x7e\xa0-\xff\n]/g,"?");const money=(v:number)=>input.currency+" "+Number(v||0).toFixed(2);
  let page:PDFPage,y=0;const text=(v:string,x:number,yy:number,size=10,font:PDFFont=normal,color=ink)=>page.drawText(clean(v).replace(/\n/g," "),{x,y:yy,size,font,color});
