@@ -1,6 +1,9 @@
 export const billingPlans = [
- {id:"starter",name:"Starter",monthlyCents:19900,employeeLimit:3},
- {id:"pro",name:"Pro",monthlyCents:49900,employeeLimit:15},
- {id:"enterprise",name:"Enterprise",monthlyCents:99900,employeeLimit:null},
+ {id:"starter",name:"Starter",monthlyCents:19900,employeeLimit:5,features:["Up to 5 employees","Customers, jobs and basic scheduling","Quotations, invoices and printable PDFs","Company announcements and in-app reminders","Account security and team access"]},
+ {id:"pro",name:"Pro",monthlyCents:49900,employeeLimit:15,features:["Everything in Starter","Up to 15 employees","Inventory and stock movements","Employee timesheets and approvals","Advanced weekly scheduling","Financial reports and business analytics","Customer portal and quote signatures"]},
+ {id:"enterprise",name:"Enterprise",monthlyCents:99900,employeeLimit:null,features:["Everything in Pro","No plan-imposed employee limit","Encrypted offline workspace and draft synchronization","Company device push notifications"]},
 ] as const;
 export type BillingPlanId = typeof billingPlans[number]["id"];
+export type BillingStatus={status:string;plan:BillingPlanId|"trial"|null;paid_plan:string|null;trial_ends_at:string|null;period_end:string|null;active:boolean;employee_limit:number|null;staff_count:number;pro:boolean;enterprise:boolean};
+export const proPages=["/schedule","/analytics","/inventory","/timesheets","/portal-management","/signatures","/finance","/reports"];
+export const featureForPage=(path:string)=>proPages.some(p=>path===p||path.startsWith(p+"/"))?"pro":path==="/offline-workspace.html"?"enterprise":"core";
