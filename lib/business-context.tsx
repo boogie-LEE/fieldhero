@@ -30,6 +30,7 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
         .from("business_members")
         .select("business_id, role")
         .eq("user_id", auth.user.id)
+        .order("created_at").order("business_id")
         .limit(1)
         .maybeSingle();
 
