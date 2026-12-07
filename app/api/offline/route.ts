@@ -13,6 +13,8 @@ export async function GET(req:NextRequest){
  const m=await q.order("created_at").limit(1).maybeSingle();
  if(m.error||!m.data)return reply({error:"Workspace unavailable"},403);
  const businessId=m.data.business_id,role=m.data.role,manage=managers.includes(role);
+ const billing=await db.rpc("workspace_billing_status",{p_business:businessId});if(billing.error||!billing.data?.enterprise)return reply({error:"Enterprise or an active trial is required for offline access"},403);
+ const expires=Math.min(Date.now()+8*3600000,Date.parse(billing.data.period_end||billing.data.trial_ends_at));if(!Number.isFinite(expires)||expires<=Date.now())return reply({error:"Offline access period has ended"},403);
  const [business,customers,jobs,quotes,invoices]=await Promise.all([
  db.from("businesses").select("name,currency_code,tax_rate").eq("id",businessId).single(),
  db.from("customers").select("id,name").eq("business_id",businessId).order("name").limit(1000),
@@ -21,7 +23,7 @@ export async function GET(req:NextRequest){
  manage?db.from("invoices").select("id,invoice_number,status,total,amount_paid,customer_id").eq("business_id",businessId).limit(1000):Promise.resolve({data:[],error:null})
  ]);
  if([business,customers,jobs,quotes,invoices].some(x=>x.error))return reply({error:"Unable to download workspace records"},503);
- return reply({userId:user.id,businessId,role,business:business.data,customers:customers.data,jobs:jobs.data,quotes:quotes.data,invoices:invoices.data,expires:Date.now()+8*3600000});
+ return reply({userId:user.id,businessId,role,business:business.data,customers:customers.data,jobs:jobs.data,quotes:quotes.data,invoices:invoices.data,expires});
 }
 export async function POST(req:NextRequest){
  if(req.headers.get("origin")!==req.nextUrl.origin)return reply({error:"Invalid origin"},403);
@@ -31,6 +33,7 @@ export async function POST(req:NextRequest){
  const db=await createClient();const {data:{user}}=await db.auth.getUser();if(!user||user.id!==d.userId)return reply({error:"Sign in with the original account"},401);
  const m=await db.from("business_members").select("role").eq("business_id",d.businessId).eq("user_id",user.id).maybeSingle();
  if(m.error||!m.data||!managers.includes(m.data.role))return reply({error:"Current workspace permissions do not allow this submission"},403);
+ const access=await db.rpc("billing_feature_allowed",{p_business:d.businessId,p_feature:"enterprise"});if(access.error||access.data!==true)return reply({error:"Enterprise or an active trial is required to synchronize. Your draft is retained."},403);
  const table=({customer:"customers",job:"jobs",quote:"quotes",invoice:"invoices"} as Record<string,string>)[d.kind];
  if(!["customers","jobs","quotes","invoices"].includes(table))return reply({error:"Unsupported draft"},400);
  const existing=await db.from(table).select("id,user_id").eq("id",d.id).eq("business_id",d.businessId).maybeSingle();
