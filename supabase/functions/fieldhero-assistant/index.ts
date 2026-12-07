@@ -18,10 +18,17 @@ Deno.serve(async req=>{
  try{
  const db=createClient(Deno.env.get("SUPABASE_URL")!,Deno.env.get("SUPABASE_ANON_KEY")!,{global:{headers:{Authorization:token}},auth:{persistSession:false,autoRefreshToken:false}});
  const u=await db.auth.getUser(token.slice(7));if(u.error||!u.data.user)return reply({error:"Sign in required"},401);
- const admin=await db.rpc("is_platform_admin");if(admin.error||admin.data!==true)return reply({error:"Gemini testing is restricted to the FieldHero platform administrator. Customer AI access is not enabled yet."},403);
+ const admin=await db.rpc("is_platform_admin");if(admin.error)return reply({error:"Unable to verify assistant access."},403);
  const raw=await req.text();if(raw.length>65000)return reply({error:"Prompt too large"},400);
  let d;try{d=JSON.parse(raw)}catch{return reply({error:"Invalid request"},400)}
  if(typeof d.business!=="string"||!["quotation","business summary","announcement","job plan"].includes(d.task)||typeof d.prompt!=="string"||!d.prompt.trim()||d.prompt.length>6000||d.fictionalOnly!==true)return reply({error:"Enter a fictional sample prompt and confirm Gemini testing consent."},400);
+ const fixedSamples:Record<string,string>={quotation:"Prepare a fictional quotation for generic cleaning work with three sample line items, quantities and rates in ZAR. Clearly label sample amounts.",announcement:"Draft a fictional team safety meeting notice with placeholders for date and time.", "business summary":"Using fictional figures of 45000 revenue, 18000 expenses and 25 jobs, calculate profit, margin and revenue per job.", "job plan":"Create a fictional one-day service job plan with generic employees, time slots and safety checks."};
+ if(admin.data!==true){
+   if(d.sampleOnly!==true)return reply({error:"Customer AI pilot accepts fixed fictional examples only."},403);
+   const pilot=await db.rpc("assistant_pilot_allowed",{p_business:d.business});if(pilot.error||pilot.data!==true)return reply({error:"Customer AI pilot is not enabled for this workspace."},403);
+   if(d.history!==undefined&&(!Array.isArray(d.history)||d.history.length!==0))return reply({error:"Customer AI pilot does not send conversation history."},400);
+   d.prompt=fixedSamples[d.task];d.history=[];
+ }
  const languages={en:"English",af:"Afrikaans",zu:"isiZulu"} as const;
  const lang=d.language??"en";if(typeof lang!=="string"||!Object.hasOwn(languages,lang))return reply({error:"Unsupported language"},400);
  const history=d.history??[];if(!Array.isArray(history)||history.length>6||history.some((m:any)=>!m||!["user","assistant"].includes(m.role)||typeof m.text!=="string"||m.text.length>1800||!m.text.trim()))return reply({error:"Invalid chat context"},400);
