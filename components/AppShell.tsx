@@ -29,6 +29,7 @@ const nav = [
   { href: "/schedule", label: "Scheduling", icon: Calendar },
   { href: "/analytics", label: "Business analytics", icon: BarChart3 },
   { href: "/portal-management", label: "Customer portal", icon: Users },
+  {href:"/live-gps",label:"Live shift GPS",icon:Calendar},
   { href: "/timesheets", label: "Employee timesheets", icon: Calendar },
   { href: "/inventory", label: "Inventory", icon: Package },
   { href: "/admin", label: "Platform administration", icon: ShieldCheck },
@@ -52,7 +53,7 @@ const nav = [
 const primaryPages=["/onboarding","/dashboard","/customers","/jobs","/schedule","/employees","/invoices","/quotes"];
 const navGroups=[
  {label:"Work & scheduling",pages:["/home","/checklists","/inventory","/scanner","/signatures","/portal-management"]},
- {label:"Team & communication",pages:["/employee-performance","/timesheets","/leave","/messages","/announcements","/notifications"]},
+ {label:"Team & communication",pages:["/employee-performance","/live-gps","/timesheets","/leave","/messages","/announcements","/notifications"]},
  {label:"Finance & insights",pages:["/finance","/reports","/analytics","/payments","/subscriptions"]},
  {label:"Tools & settings",pages:["/assistant","/settings","/security","/data-export","/support","/admin"]},
 ];
@@ -93,7 +94,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
   useEffect(() => { setOpen(false);setSearch(""); }, [path]);
   const mobileOpen=open&&!desktop;
-  const visibleNav=nav.filter(n=>n.label.toLowerCase().includes(search.trim().toLowerCase())).filter(n=>n.href!=="/admin"||platformAdmin).filter(n=>!["/payments","/subscriptions","/data-export"].includes(n.href)||["owner","admin"].includes(memberRole)).filter(n=>["owner","admin","manager"].includes(memberRole)||["/messages","/checklists","/leave","/scanner","/support","/onboarding","/security","/announcements","/notifications","/schedule","/timesheets","/home","/dashboard","/jobs","/customers"].includes(n.href)||(n.href==="/admin"&&platformAdmin));
+  const visibleNav=nav.filter(n=>n.label.toLowerCase().includes(search.trim().toLowerCase())).filter(n=>n.href!=="/admin"||platformAdmin).filter(n=>!["/payments","/subscriptions","/data-export"].includes(n.href)||["owner","admin"].includes(memberRole)).filter(n=>["owner","admin","manager"].includes(memberRole)||["/messages","/checklists","/leave","/scanner","/support","/onboarding","/security","/announcements","/notifications","/schedule","/timesheets","/live-gps","/home","/dashboard","/jobs","/customers"].includes(n.href)||(n.href==="/admin"&&platformAdmin));
   const isActive=(href:string)=>path===href||path.startsWith(href+"/");
   function navLinks(pages:string[]){return pages.map(href=>visibleNav.find(n=>n.href===href)).filter((n):n is (typeof nav)[number]=>!!n).map(n=><Link key={n.href} href={n.href} prefetch={primaryPages.includes(n.href)?undefined:false} onClick={()=>setOpen(false)} aria-current={isActive(n.href)?"page":undefined} className={"fieldhero-nav flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium "+(isActive(n.href)?"bg-brand-50 text-brand-700":"text-slate-600 hover:bg-slate-100")}><n.icon className="h-[18px] w-[18px]"/><span className="min-w-0 flex-1">{n.label}</span>{billing&&!["/subscriptions","/security","/payments","/admin","/data-export","/support"].includes(n.href)&&(!billing.active||(featureForPage(n.href)==="pro"&&!billing.pro)||(featureForPage(n.href)==="enterprise"&&!billing.enterprise))&&<span className="text-[10px] text-slate-500">Locked</span>}</Link>)}
 
