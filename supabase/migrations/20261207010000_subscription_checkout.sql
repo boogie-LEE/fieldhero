@@ -59,7 +59,7 @@ create function public.settle_subscription_payment(p_reference text,p_business u
 returns boolean language plpgsql security definer set search_path='' as $$
 declare a public.subscription_checkout_attempts%rowtype; l public.provider_subscription_links%rowtype;
 begin
- if p_amount is distinct from case p_plan when 'starter' then 19900 when 'pro' then 49900 when 'enterprise' then 99900 else null end or p_amount is null or p_paid_at is null or p_period_end is null or p_period_end<=p_paid_at or p_period_end>p_paid_at+interval '35 days' or p_paid_at>now()+interval '10 minutes' or p_subscription !~ '^SUB_[A-Za-z0-9]+$' or p_customer !~ '^CUS_[A-Za-z0-9]+$' then raise exception 'Invalid verified payment';end if;
+ if p_amount is distinct from (case p_plan when 'starter' then 19900 when 'pro' then 49900 when 'enterprise' then 99900 else null end) or p_amount is null or p_paid_at is null or p_period_end is null or p_period_end<=p_paid_at or p_period_end>p_paid_at+interval '35 days' or p_paid_at>now()+interval '10 minutes' or p_subscription !~ '^SUB_[A-Za-z0-9]+$' or p_customer !~ '^CUS_[A-Za-z0-9]+$' then raise exception 'Invalid verified payment';end if;
  perform 1 from public.businesses where id=p_business for update;
  if exists(select 1 from public.subscription_payment_ledger where reference=p_reference and business_id=p_business) then return false;end if;
  select * into l from public.provider_subscription_links where business_id=p_business;
