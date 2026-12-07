@@ -36,23 +36,23 @@ export default function JobsPage() {
   const [saving, setSaving] = useState(false);
   const [delTarget, setDelTarget] = useState<Job | null>(null);
   const [deleting, setDeleting] = useState(false);
-  const [filter, setFilter] = useState("all"),[customerFilter,setCustomerFilter]=useState(""),[jobFilter,setJobFilter]=useState(""),[search,setSearch]=useState("");
-  useEffect(()=>{const q=new URLSearchParams(window.location.search);setCustomerFilter(q.get("customer")||"");setJobFilter(q.get("job")||"");if(q.get("view")==="active")setFilter("active")},[]);
+  const [staffFilter,setStaffFilter]=useState(""),[filter, setFilter] = useState("all"),[customerFilter,setCustomerFilter]=useState(""),[jobFilter,setJobFilter]=useState(""),[search,setSearch]=useState("");
+  useEffect(()=>{const q=new URLSearchParams(window.location.search);setCustomerFilter(q.get("customer")||"");setJobFilter(q.get("job")||"");setStaffFilter(q.get("employee")||"");if(q.get("view")==="active")setFilter("active")},[]);
   const [businessId, setBusinessId] = useState<string | null>(null);
   const [photoUrls, setPhotoUrls] = useState<Record<string, { before?: string; after?: string }>>({});
 
   async function load() {
-    const { data: auth } = await supabase.auth.getUser();
-    const [j, c, e, membership] = await Promise.all([
-      supabase.from("jobs").select("*").order("created_at", { ascending: false }),
-      supabase.from("customers").select("*").order("name"),
-      supabase.from("employees").select("*").order("name"),
-      auth.user
-        ? supabase.from("business_members").select("business_id").eq("user_id", auth.user.id).order("created_at").order("business_id").limit(1).maybeSingle()
-        : Promise.resolve({ data: null, error: null }),
-    ]);
-    const workspaceId = membership.data?.business_id ?? null;
+    const {data:auth}=await supabase.auth.getUser();
+    if(!auth.user){setLoading(false);return;}
+    const membership=await supabase.from("business_members").select("business_id").eq("user_id",auth.user.id).order("created_at").order("business_id").limit(1).maybeSingle();
+    const workspaceId=membership.data?.business_id;
+    if(!workspaceId||membership.error){push(membership.error?.message||"Workspace unavailable","error");setLoading(false);return;}
     setBusinessId(workspaceId);
+    const [j,c,e]=await Promise.all([
+      supabase.from("jobs").select("*").eq("business_id",workspaceId).order("created_at",{ascending:false}),
+      supabase.from("customers").select("*").eq("business_id",workspaceId).order("name"),
+      supabase.from("employees").select("*").eq("business_id",workspaceId).order("name")
+    ]);
     const jobs = j.data || [];
     const resolved: Record<string, { before?: string; after?: string }> = {};
 
@@ -74,7 +74,7 @@ export default function JobsPage() {
     setCustomers(c.data || []);
     setEmployees(e.data || []);
     if (j.error) push(j.error.message, "error");
-    if (membership.error) push(membership.error.message, "error");
+    if(c.error||e.error)push(c.error?.message||e.error?.message||"Related records unavailable","error");
     setLoading(false);
   }
   useEffect(() => { load(); }, []);
@@ -194,7 +194,7 @@ export default function JobsPage() {
     push(`${which === "before" ? "Before" : "After"} photo uploaded`);
   }
 
-  const filtered = items.filter(j=>(!customerFilter||j.customer_id===customerFilter)&&(!jobFilter||j.id===jobFilter)&&(filter==="all"||(filter==="active"?["scheduled","in-progress"].includes(j.status):j.status===filter))&&(!search.trim()||[j.title,j.description,customers.find(c=>c.id===j.customer_id)?.name,employees.find(e=>e.id===j.assigned_employee_id)?.name].some(x=>x?.toLowerCase().includes(search.toLowerCase()))));
+  const filtered = items.filter(j=>(!customerFilter||j.customer_id===customerFilter)&&(!jobFilter||j.id===jobFilter)&&(!staffFilter||j.assigned_employee_id===staffFilter)&&(filter==="all"||(filter==="active"?["scheduled","in-progress"].includes(j.status):j.status===filter))&&(!search.trim()||[j.title,j.description,customers.find(c=>c.id===j.customer_id)?.name,employees.find(e=>e.id===j.assigned_employee_id)?.name].some(x=>x?.toLowerCase().includes(search.toLowerCase()))));
 
   const profit = (j: Job) => {
     const revenue = Number(j.estimated_hours) * Number(j.labor_rate);
@@ -221,7 +221,7 @@ export default function JobsPage() {
         </div>
       )}
 
-      <input className="input" placeholder="Search jobs, customers or staff" aria-label="Search jobs" value={search} onChange={e=>setSearch(e.target.value)}/>{(customerFilter||jobFilter)&&<button className="btn-secondary" onClick={()=>{setCustomerFilter("");setJobFilter("")}}>Clear linked record filter</button>}
+      <input className="input" placeholder="Search jobs, customers or staff" aria-label="Search jobs" value={search} onChange={e=>setSearch(e.target.value)}/>{canManage&&<select className="input" aria-label="Filter by employee" value={staffFilter} onChange={e=>setStaffFilter(e.target.value)}><option value="">All employees</option>{employees.map(e=><option key={e.id} value={e.id}>{e.name}</option>)}</select>}{(customerFilter||jobFilter||staffFilter)&&<button className="btn-secondary" onClick={()=>{setCustomerFilter("");setJobFilter("");setStaffFilter("")}}>Clear linked record filter</button>}
       <div className="flex gap-1.5 overflow-x-auto pb-1 -mx-1 px-1">
         {["all", "active", "scheduled", "in-progress", "completed", "cancelled"].map((s) => (
           <button key={s} onClick={() => setFilter(s)}
