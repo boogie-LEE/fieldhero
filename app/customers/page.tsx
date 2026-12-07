@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { Modal } from "@/components/ui/Modal";
 import { Confirm } from "@/components/ui/Confirm";
@@ -15,7 +16,7 @@ export default function CustomersPage() {
   const supabase = createClient();
   const { push } = useToast();
   const role = useBusinessRole();
-  const canManage = role !== "employee";
+  const canManage = ["owner","admin","manager"].includes(role);
   const [loading, setLoading] = useState(true);
   const [items, setItems] = useState<Customer[]>([]);
   const [query, setQuery] = useState("");
@@ -27,13 +28,15 @@ export default function CustomersPage() {
   const [deleting, setDeleting] = useState(false);
 
   async function load() {
-    const { data } = await supabase.from("customers").select("*").order("created_at", { ascending: false });
+    const { data,error } = await supabase.from("customers").select("*").order("created_at", { ascending: false });
+    if(error)push(error.message,"error");
     setItems(data || []);
     setLoading(false);
   }
   useEffect(() => { load(); }, []);
 
   function openNew() { setEditing(null); setForm(empty); setModal(true); }
+  useEffect(()=>{if(canManage&&new URLSearchParams(window.location.search).get("new")==="1")openNew()},[canManage]);
   function openEdit(c: Customer) {
     setEditing(c);
     setForm({ name: c.name, email: c.email || "", phone: c.phone || "", address: c.address || "", notes: c.notes || "" });
@@ -70,7 +73,7 @@ export default function CustomersPage() {
     setDelTarget(null);
   }
 
-  const filtered = items.filter((c) => !query || c.name.toLowerCase().includes(query.toLowerCase()) || c.email?.toLowerCase().includes(query.toLowerCase()));
+  const filtered = items.filter((c) => !query || c.name.toLowerCase().includes(query.toLowerCase()) || c.email?.toLowerCase().includes(query.toLowerCase()) || c.phone?.includes(query) || c.address?.toLowerCase().includes(query.toLowerCase()));
 
   return (
     <div className="space-y-5">
@@ -79,9 +82,9 @@ export default function CustomersPage() {
           <h1 className="text-2xl font-bold tracking-tight">Customers</h1>
           <p className="text-sm text-slate-500 mt-1">{items.length} total</p>
         </div>
-        <button className="btn-primary self-start sm:self-auto" onClick={openNew}>
+        {canManage&&<button className="btn-primary self-start sm:self-auto" onClick={openNew}>
           <Plus className="h-4 w-4" /> Add customer
-        </button>
+        </button>}
       </div>
 
       <div className="relative">
@@ -106,17 +109,17 @@ export default function CustomersPage() {
                 <div className="w-10 h-10 rounded-full bg-brand-50 text-brand-700 grid place-items-center font-bold text-sm shrink-0">
                   {c.name[0]?.toUpperCase()}
                 </div>
-                <div className="flex gap-1 opacity-60 sm:opacity-0 group-hover:opacity-100 transition">
+                {canManage&&<div className="flex gap-1">
                   <button className="p-1.5 rounded hover:bg-slate-100" onClick={() => openEdit(c)}><Pencil className="h-3.5 w-3.5" /></button>
                   <button className="p-1.5 rounded hover:bg-red-50 text-red-600" onClick={() => setDelTarget(c)}><Trash2 className="h-3.5 w-3.5" /></button>
-                </div>
+                </div>}
               </div>
               <p className="font-semibold mt-3 truncate">{c.name}</p>
               <div className="mt-2 space-y-1 text-xs text-slate-500">
                 {c.email && <p className="flex items-center gap-1.5 truncate"><Mail className="h-3 w-3 shrink-0" />{c.email}</p>}
                 {c.phone && <p className="flex items-center gap-1.5"><Phone className="h-3 w-3 shrink-0" />{c.phone}</p>}
                 {c.address && <p className="flex items-center gap-1.5 truncate"><MapPin className="h-3 w-3 shrink-0" />{c.address}</p>}
-              </div>
+              </div><div className="flex flex-wrap gap-2 mt-3"><Link href={"/jobs?customer="+encodeURIComponent(c.id)} className="btn-secondary">Jobs</Link>{canManage&&<><Link href={"/jobs?customer="+encodeURIComponent(c.id)+"&new=1"} className="btn-primary">New job</Link><Link href={"/invoices?customer="+encodeURIComponent(c.id)} className="btn-secondary">Invoices</Link></>}</div>
             </div>
           ))}
         </div>
