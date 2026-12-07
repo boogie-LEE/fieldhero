@@ -1,0 +1,2 @@
+export function whatsappNumber(phone:string|undefined|null){let v=(phone||"").trim().replace(/[\s().-]/g,"");if(v.startsWith("00"))v="+"+v.slice(2);if(/^0[1-9]\d{8}$/.test(v))v="+27"+v.slice(1);return /^\+[1-9]\d{7,14}$/.test(v)?v.slice(1):null}
+export function whatsappLink(phone:string|undefined|null,optedIn:boolean,message:string){const n=whatsappNumber(phone);return optedIn&&n?"https://wa.me/"+n+"?text="+encodeURIComponent(message):null}
