@@ -1,52 +1,21 @@
 "use client";
-
-import { useState } from "react";
+import {useMemo,useState} from "react";
 import Link from "next/link";
-import { createClient } from "@/lib/supabase/client";
-import { getAuthErrorMessage } from "@/lib/supabase/config";
-
-export default function ForgotPasswordPage() {
-  const [email, setEmail] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
-
-  async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (loading) return;
-    setLoading(true);
-    setError("");
-    setMessage("");
-
-    try {
-      const supabase = createClient();
-      const { error: resetError } = await supabase.auth.resetPasswordForEmail(
-        email.trim().toLowerCase(),
-        { redirectTo: `${window.location.origin}/auth/callback?next=/update-password` }
-      );
-      if (resetError) throw resetError;
-      setMessage("If an account exists for that email address, a password reset link has been sent. Check your inbox and spam folder.");
-    } catch (err) {
-      setError(getAuthErrorMessage(err));
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  return (
-    <main className="min-h-screen grid place-items-center px-5 py-10 bg-gradient-to-b from-brand-50 to-white">
-      <section className="card p-6 w-full max-w-sm">
-        <h1 className="text-xl font-semibold">Reset your password</h1>
-        <p className="text-sm text-slate-500 mt-1">Enter the email address linked to your FieldHero account.</p>
-        <form onSubmit={onSubmit} className="mt-5 space-y-3">
-          <label className="label" htmlFor="email">Email</label>
-          <input id="email" className="input" type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} />
-          {error && <p role="alert" className="text-sm text-red-700 bg-red-50 rounded-lg px-3 py-2">{error}</p>}
-          {message && <p role="status" className="text-sm text-emerald-700 bg-emerald-50 rounded-lg px-3 py-2">{message}</p>}
-          <button type="submit" className="btn-primary w-full" disabled={loading}>{loading ? "Sending..." : "Send reset link"}</button>
-        </form>
-        <p className="text-sm mt-4"><Link href="/login" className="text-brand-600 font-medium">Back to sign in</Link></p>
-      </section>
-    </main>
-  );
+import {useRouter} from "next/navigation";
+import {createClient} from "@/lib/supabase/client";
+export default function ForgotPassword(){
+ const db=useMemo(()=>createClient(),[]),router=useRouter();
+ const [channel,setChannel]=useState<"email"|"sms">("email"),[address,setAddress]=useState(""),[sentTo,setSentTo]=useState(""),[pin,setPin]=useState(""),[ownerCode,setOwnerCode]=useState(""),[assisted,setAssisted]=useState(false),[busy,setBusy]=useState(false),[message,setMessage]=useState(""),[step,setStep]=useState<"request"|"verify"|"owner">("request");
+ async function send(e:React.FormEvent){e.preventDefault();if(busy)return;setBusy(true);setMessage("");try{const value=channel==="email"?address.trim().toLowerCase():address.replace(/[\s()-]/g,"");if(channel==="sms"&&!/^\+[1-9]\d{7,14}$/.test(value))throw Error("Enter your verified number in international format, e.g. +27...");
+ const r=channel==="email"?await db.auth.resetPasswordForEmail(value,{redirectTo:window.location.origin+"/auth/callback?next=/update-password"}):await db.auth.signInWithOtp({phone:value,options:{shouldCreateUser:false}});
+ // Avoid revealing whether an account exists. Report delivery errors generically.
+ setSentTo(value);setStep("verify");setMessage(r.error?"If recovery is available, check your registered contact. If no code arrives, use the other method or contact support.":"If the account exists, check your registered contact for a code"+(channel==="email"?" or reset link.":"."));}catch(e){setMessage(e instanceof Error?e.message:"Recovery unavailable.")}finally{setBusy(false)}}
+ async function verify(e:React.FormEvent){e.preventDefault();if(busy)return;setBusy(true);setMessage("");try{const r=channel==="email"?await db.auth.verifyOtp({email:sentTo,token:pin.trim(),type:"recovery"}):await db.auth.verifyOtp({phone:sentTo,token:pin.trim(),type:"sms"});if(r.error||!r.data.session)throw Error("Invalid or expired verification code. Request a new one.");setPin("");if(assisted){setStep("owner");setMessage("Your contact is verified. Enter the separate code from your business owner.");}else{router.replace("/update-password");router.refresh()}}catch(e){setMessage(e instanceof Error?e.message:"Verification failed.")}finally{setBusy(false)}}
+ async function redeem(e:React.FormEvent){e.preventDefault();if(busy)return;setBusy(true);try{const r=await db.rpc("redeem_employee_recovery_code",{p_code:ownerCode.replace(/\s/g,"")});if(r.error||r.data!==true)throw Error("Code invalid, expired, already used or not issued to your account.");setOwnerCode("");router.replace("/update-password");router.refresh()}catch(e){setMessage(e instanceof Error?e.message:"Code verification failed.")}finally{setBusy(false)}}
+ function reset(){setStep("request");setSentTo("");setPin("");setMessage("");setAddress("")}
+ return <main className="fh-auth min-h-screen grid place-items-center px-5 py-10"><section className="card p-6 sm:p-9 w-full max-w-lg space-y-5"><Link href="/" className="flex items-center gap-3"><img src="/fieldhero-icon.svg" alt="" width={48} height={48}/><strong>FieldHero</strong></Link><h1 className="text-2xl font-bold">Recover your account</h1><p className="text-sm text-slate-500">Verify a contact already linked to your account. Never share a verification code or password with another person.</p>
+ {step==="request"&&<form className="space-y-4" onSubmit={send}><div className="grid grid-cols-2 gap-2"><button type="button" aria-pressed={channel==="email"} className={channel==="email"?"btn-primary":"btn-secondary"} onClick={()=>{setChannel("email");setAddress("")}}>Email</button><button type="button" aria-pressed={channel==="sms"} className={channel==="sms"?"btn-primary":"btn-secondary"} onClick={()=>{setChannel("sms");setAddress("")}}>SMS</button></div><label className="label">{channel==="email"?"Registered email":"Verified mobile number"}<input className="input" type={channel==="email"?"email":"tel"} autoComplete={channel==="email"?"email":"tel"} required value={address} onChange={e=>setAddress(e.target.value)} placeholder={channel==="email"?"you@example.com":"+27..."}/></label><label className="flex gap-3 items-start text-sm"><input type="checkbox" checked={assisted} onChange={e=>setAssisted(e.target.checked)}/>I have an employee recovery PIN from my business owner.</label><button className="btn-primary w-full" disabled={busy}>{busy?"Requesting...":"Send verification code"}</button></form>}
+ {step==="verify"&&<form className="space-y-4" onSubmit={verify}><label className="label">Verification code<input className="input text-lg tracking-widest" inputMode="numeric" autoComplete="one-time-code" maxLength={10} pattern="[0-9]{6,10}" required value={pin} onChange={e=>setPin(e.target.value.replace(/\D/g,""))}/></label>{channel==="email"&&<p className="text-xs text-slate-500">If the email contains a reset link instead, open it to continue ordinary self-service recovery.</p>}<button className="btn-primary w-full" disabled={busy}>Verify and continue</button><button type="button" className="btn-secondary w-full" disabled={busy} onClick={reset}>Change method / request again</button></form>}
+ {step==="owner"&&<form className="space-y-4" onSubmit={redeem}><label className="label">16-digit employer recovery PIN<input className="input" inputMode="numeric" autoComplete="off" maxLength={16} pattern="[0-9]{16}" required value={ownerCode} onChange={e=>setOwnerCode(e.target.value.replace(/\D/g,""))}/></label><button className="btn-primary w-full" disabled={busy}>Confirm employer PIN</button><p className="text-xs text-slate-500">This code expires after 15 minutes. Your employer cannot choose or view your password. Ordinary verified-contact recovery remains available without an employer PIN.</p></form>}
+ {message&&<p role="status" className="rounded-xl bg-slate-100 p-3 text-sm">{message}</p>}<Link href="/login" className="text-blue-600 text-sm">Return to sign in</Link></section></main>
 }
