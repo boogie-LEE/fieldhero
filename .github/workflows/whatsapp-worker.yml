@@ -1,0 +1,23 @@
+name: FieldHero WhatsApp delivery
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '7,17,27,37,47,57 * * * *'
+permissions:
+  contents: read
+concurrency:
+  group: fieldhero-whatsapp-worker
+  cancel-in-progress: false
+jobs:
+  process:
+    if: vars.FH_WHATSAPP_DELIVERY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Process eligible queued notifications
+        env:
+          WORKER_SECRET: ${{ secrets.FH_WHATSAPP_WORKER_SECRET }}
+          SUPABASE_JWT: ${{ secrets.FH_WHATSAPP_WORKER_JWT }}
+        run: |
+          test -n "$WORKER_SECRET" && test -n "$SUPABASE_JWT"
+          curl --fail --silent --show-error --max-time 180 -X POST "https://wohuhobdkzvbfmmkdbfl.supabase.co/functions/v1/whatsapp-worker" -H "Authorization: Bearer $SUPABASE_JWT" -H "x-worker-secret: $WORKER_SECRET" -H "Content-Type: application/json" -d '{}'
