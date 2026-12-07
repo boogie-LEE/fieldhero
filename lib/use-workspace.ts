@@ -1,17 +1,20 @@
 "use client";
 import {useEffect,useMemo,useState} from "react";
 import {createClient} from "@/lib/supabase/client";
-export function useWorkspace(){
- const db=useMemo(()=>createClient(),[]);
- const [workspace,setWorkspace]=useState<{id:string;role:string;currency:string;name:string}|null>(null);
- const [error,setError]=useState("");
- useEffect(()=>{let active=true;const load=async()=>{
- const {data:{user},error:authError}=await db.auth.getUser();if(authError||!user)throw Error("Sign in again.");
+type Workspace={id:string;role:string;currency:string;name:string;taxRate:number;taxLabel:string;email:string};
+type Client=ReturnType<typeof createClient>;
+// Share only concurrent requests, never persist authenticated results across sessions.
+const pending=new WeakMap<Client,Promise<Workspace>>();
+function loadWorkspace(db:Client):Promise<Workspace>{
+ const existing=pending.get(db);if(existing)return existing;
+ const request=(async()=>{const {data:{user},error:authError}=await db.auth.getUser();if(authError||!user)throw Error("Sign in again.");
  const m=await db.from("business_members").select("business_id,role").eq("user_id",user.id).order("created_at").order("business_id").limit(1).maybeSingle();
  if(m.error||!m.data)throw Error("Workspace unavailable.");
- const r=await db.from("businesses").select("currency_code,name").eq("id",m.data.business_id).single();
- if(r.error)throw Error(r.error.message);
- if(active){setError("");setWorkspace({id:m.data.business_id,role:m.data.role,currency:r.data.currency_code||"ZAR",name:r.data.name||"FieldHero"});}
- };const refresh=()=>{void load().catch(e=>{if(active)setError(e.message)})};refresh();window.addEventListener("fh-business-updated",refresh);return()=>{active=false;window.removeEventListener("fh-business-updated",refresh)}},[db]);
+ const r=await db.from("businesses").select("currency_code,name,tax_rate,tax_label").eq("id",m.data.business_id).single();if(r.error)throw Error(r.error.message);
+ return {id:m.data.business_id,role:m.data.role,currency:r.data.currency_code||"ZAR",name:r.data.name||"FieldHero",taxRate:Math.min(100,Math.max(0,Number(r.data.tax_rate||0))),taxLabel:r.data.tax_label||"VAT",email:user.email||""};
+ })();pending.set(db,request);void request.then(()=>{if(pending.get(db)===request)pending.delete(db)},()=>{if(pending.get(db)===request)pending.delete(db)});return request;
+}
+export function useWorkspace(){const db=useMemo(()=>createClient(),[]);const [workspace,setWorkspace]=useState<Workspace|null>(null),[error,setError]=useState("");
+ useEffect(()=>{let active=true,seq=0;const refresh=()=>{const id=++seq;void loadWorkspace(db).then(w=>{if(active&&id===seq){setError("");setWorkspace(w)}},e=>{if(active&&id===seq){setWorkspace(null);setError(e.message)}})};const changed=()=>{pending.delete(db);refresh()};refresh();window.addEventListener("fh-business-updated",changed);return()=>{active=false;window.removeEventListener("fh-business-updated",changed)}},[db]);
  return {db,workspace,error,manage:!!workspace&&["owner","admin","manager"].includes(workspace.role)};
 }
