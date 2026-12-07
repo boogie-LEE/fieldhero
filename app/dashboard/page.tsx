@@ -5,6 +5,7 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { money } from "@/lib/utils";
 import { useBusinessRole } from "@/lib/business-context";
+import {useWorkspace} from "@/lib/use-workspace";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { Briefcase, Users, Receipt, TrendingUp, ArrowRight } from "lucide-react";
 
@@ -18,6 +19,8 @@ type DashboardStats = {
 export default function DashboardPage() {
   const supabase = useMemo(() => createClient(), []);
   const role = useBusinessRole();
+  const {workspace,error:workspaceError}=useWorkspace();
+  const manager=["owner","admin","manager"].includes(role);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [currency, setCurrency] = useState("ZAR");
@@ -33,6 +36,7 @@ export default function DashboardPage() {
     let mounted = true;
 
     async function loadDashboard() {
+      if(!workspace||role==="loading")return;
       setLoading(true);
       setError("");
 
@@ -40,11 +44,11 @@ export default function DashboardPage() {
         await Promise.all([
           supabase
             .from("jobs")
-            .select("*")
+            .select("*").eq("business_id",workspace.id)
             .order("created_at", { ascending: false }),
-          supabase.from("customers").select("id", { count: "exact", head: true }),
-          supabase.from("invoices").select("total, amount_paid, status"),
-          supabase.from("businesses").select("currency_code").limit(1).maybeSingle(),
+          supabase.from("customers").select("id", { count: "exact", head: true }).eq("business_id",workspace.id),
+          manager?supabase.from("invoices").select("total, amount_paid, status").eq("business_id",workspace.id):Promise.resolve({data:[],error:null}),
+          supabase.from("businesses").select("currency_code").eq("id",workspace.id).maybeSingle(),
         ]);
 
       if (!mounted) return;
@@ -62,7 +66,7 @@ export default function DashboardPage() {
       }
 
       const jobs = jobsResult.data || [];
-      const invoices = invoicesResult.data || [];
+      const invoices = (invoicesResult.data || []).filter(invoice=>!["draft","cancelled","void"].includes(String(invoice.status).toLowerCase()));
       const activeJobs = jobs.filter((job) =>
         ["scheduled", "in-progress"].includes(String(job.status).toLowerCase())
       );
@@ -92,47 +96,35 @@ export default function DashboardPage() {
     return () => {
       mounted = false;
     };
-  }, [supabase]);
+  }, [supabase,workspace,role,manager]);
 
   const cards = [
-    { label: "Active Jobs", value: stats.jobs, icon: Briefcase, color: "text-blue-600 bg-blue-50" },
-    { label: "Customers", value: stats.customers, icon: Users, color: "text-violet-600 bg-violet-50" },
-    { label: "Payments received", value: money(stats.revenue, currency), icon: TrendingUp, color: "text-emerald-600 bg-emerald-50" },
-    { label: "Outstanding balance", value: money(stats.outstanding, currency), icon: Receipt, color: "text-amber-600 bg-amber-50" },
+    { href:"/jobs?view=active", label: "Active jobs", value: stats.jobs, icon: Briefcase, color: "text-blue-600 bg-blue-50" },
+    { href:"/customers", label: "Customers", value: stats.customers, icon: Users, color: "text-violet-600 bg-violet-50" },
+    { href:"/invoices?view=received", label: "Payments received", value: money(stats.revenue, currency), icon: TrendingUp, color: "text-emerald-600 bg-emerald-50" },
+    { href:"/invoices?view=outstanding", label: "Outstanding balance", value: money(stats.outstanding, currency), icon: Receipt, color: "text-amber-600 bg-amber-50" },
   ];
-  const visibleCards = role === "employee" ? cards.slice(0, 2) : cards;
+  const visibleCards = manager ? cards : cards.slice(0, 2);
 
   return (
-    <div className="space-y-6">
+    <div className="fh-dashboard space-y-4 sm:space-y-6">
       <div>
         <h1 className="text-2xl font-bold tracking-tight">Dashboard</h1>
         <p className="text-sm text-slate-500 mt-1">Here's what's happening with your business.</p>
       </div>
 
-      {error && (
+      {(error||workspaceError) && (
         <p role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
-          Dashboard data could not be loaded: {error}
+          Dashboard data could not be loaded: {error||workspaceError}
         </p>
       )}
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
-        {visibleCards.map((card) => (
-          <div key={card.label} className="card p-4 md:p-5">
-            <div className={`w-9 h-9 rounded-lg grid place-items-center ${card.color}`}>
-              <card.icon className="h-4 w-4" />
-            </div>
-            <p className="text-xs text-slate-500 mt-3">{card.label}</p>
-            <p className="text-lg md:text-2xl font-bold mt-1 truncate">
-              {loading ? (
-                <span className="inline-block h-6 w-16 bg-slate-100 animate-pulse rounded" />
-              ) : card.value}
-            </p>
-          </div>
-        ))}
+      <div className="fh-metric-grid">
+        {visibleCards.map(card=><Link href={card.href} key={card.label} className="card fh-metric"><span className={`fh-metric-icon ${card.color}`}><card.icon size={19}/></span><div className="min-w-0 flex-1"><p className="text-xs text-slate-500">{card.label}</p><p className="fh-metric-value">{loading?"—":card.value}</p></div><ArrowRight size={16} className="shrink-0 text-slate-400"/></Link>)}
       </div>
-
+      {manager&&<section className="card p-3 sm:p-4"><h2 className="font-semibold mb-3">Quick actions</h2><div className="flex flex-wrap gap-2"><Link href="/customers?new=1" className="btn-secondary">Add customer</Link><Link href="/jobs?new=1" className="btn-primary">New job</Link><Link href="/schedule" className="btn-secondary">Schedule team</Link><Link href="/employees" className="btn-secondary">Manage employees</Link></div></section>}
       <div className="card">
-        <div className="flex items-center justify-between p-5 border-b border-slate-100">
+        <div className="flex items-center justify-between p-3 sm:p-5 border-b border-slate-100">
           <h2 className="font-semibold">Recent jobs</h2>
           <Link href="/jobs" className="text-sm text-brand-600 font-medium flex items-center gap-1">
             View all <ArrowRight className="h-3.5 w-3.5" />
@@ -145,19 +137,19 @@ export default function DashboardPage() {
             ))}
           </div>
         ) : recentJobs.length === 0 ? (
-          <div className="p-10 text-center">
+          <div className="p-5 sm:p-10 text-center">
             <p className="text-sm text-slate-500">No jobs yet.</p>
             <Link href="/jobs" className="btn-primary mt-3 inline-flex">Create your first job</Link>
           </div>
         ) : (
           <ul className="divide-y divide-slate-100">
             {recentJobs.map((job) => (
-              <li key={job.id} className="p-4 hover:bg-slate-50/50">
+              <li key={job.id} className="p-3 sm:p-4 hover:bg-slate-50/50">
                 <div className="flex items-center gap-3 min-w-0">
                   <div className="flex-1 min-w-0">
-                    <p className="font-medium truncate">{job.title}</p>
+                    <Link href={"/jobs?job="+encodeURIComponent(job.id)} className="font-medium break-words hover:underline">{job.title}</Link>
                     <p className="text-xs text-slate-500 truncate">
-                      {job.scheduled_date || "Unscheduled"}{role !== "employee" ? ` · ${money(Number(job.estimated_hours) * Number(job.labor_rate), currency)}` : ""}
+                      {job.scheduled_date || "Unscheduled"}{manager ? ` · ${money(Number(job.estimated_hours) * Number(job.labor_rate), currency)}` : ""}
                     </p>
                   </div>
                   <StatusBadge status={job.status} />
