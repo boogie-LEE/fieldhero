@@ -41,6 +41,8 @@ export default function JobsPage() {
   const [businessId, setBusinessId] = useState<string | null>(null);
   const [photoUrls, setPhotoUrls] = useState<Record<string, { before?: string; after?: string }>>({});
 
+  const [photoOpen,setPhotoOpen]=useState<Record<string,boolean>>({});
+  async function openPhotos(j:Job){setPhotoOpen(old=>({...old,[j.id]:true}));const resolved:{before?:string;after?:string}={};await Promise.all((["before","after"] as const).map(async which=>{const stored=which==="before"?j.before_photo_url:j.after_photo_url;if(!stored)return;if(stored.startsWith("https://")){resolved[which]=stored;return}const r=await supabase.storage.from("job-photos").createSignedUrl(stored,3600);if(r.data?.signedUrl)resolved[which]=r.data.signedUrl}));setPhotoUrls(old=>({...old,[j.id]:{...old[j.id],...resolved}}))}
   async function load() {
     const {data:auth}=await supabase.auth.getUser();
     if(!auth.user){setLoading(false);return;}
@@ -54,22 +56,7 @@ export default function JobsPage() {
       supabase.from("employees").select("*").eq("business_id",workspaceId).order("name")
     ]);
     const jobs = j.data || [];
-    const resolved: Record<string, { before?: string; after?: string }> = {};
-
-    await Promise.all(jobs.map(async (job) => {
-      for (const which of ["before", "after"] as const) {
-        const storedPath = which === "before" ? job.before_photo_url : job.after_photo_url;
-        if (!storedPath) continue;
-        if (storedPath.startsWith("http")) {
-          resolved[job.id] = { ...resolved[job.id], [which]: storedPath };
-          continue;
-        }
-        const { data } = await supabase.storage.from("job-photos").createSignedUrl(storedPath, 3600);
-        if (data?.signedUrl) resolved[job.id] = { ...resolved[job.id], [which]: data.signedUrl };
-      }
-    }));
-
-    setPhotoUrls(resolved);
+    setPhotoUrls({});setPhotoOpen({});
     setItems(jobs);
     setCustomers(c.data || []);
     setEmployees(e.data || []);
@@ -268,10 +255,10 @@ export default function JobsPage() {
                   </div>}
                 </div>
 
-                <div className="fh-job-photos grid grid-cols-2 gap-2 mt-3">
+                <button type="button" className="btn-secondary mt-3" aria-expanded={!!photoOpen[j.id]} onClick={()=>photoOpen[j.id]?setPhotoOpen(old=>({...old,[j.id]:false})):void openPhotos(j)}>{photoOpen[j.id]?"Hide job photos":"View / upload job photos"}</button>{photoOpen[j.id]&&<div className="fh-job-photos grid grid-cols-2 gap-2 mt-3">
                   <PhotoBox label="Before" url={photoUrls[j.id]?.before} onUpload={(f) => uploadPhoto(j, "before", f)} />
                   <PhotoBox label="After" url={photoUrls[j.id]?.after} onUpload={(f) => uploadPhoto(j, "after", f)} />
-                </div>
+                </div>}
 
                 <div className="flex flex-wrap gap-1.5 mt-3">
                   {j.status !== "in-progress" && j.status !== "completed" &&
@@ -338,7 +325,7 @@ function PhotoBox({ label, url, onUpload }: { label: string; url?: string | null
       <p className="text-xs font-medium text-slate-500 mb-1">{label}</p>
       <button onClick={() => ref.current?.click()} type="button"
         className="w-full aspect-video rounded-lg border border-dashed border-slate-300 bg-slate-50 hover:bg-slate-100 overflow-hidden relative group">
-        {url ? <img src={url} alt={label} className="w-full h-full object-cover" /> : (
+        {url ? <img loading="lazy" decoding="async" src={url} alt={label} className="w-full h-full object-cover" /> : (
           <div className="w-full h-full flex flex-col items-center justify-center text-slate-400 text-xs gap-1"><Camera className="h-4 w-4" /> Upload</div>
         )}
         <div className="absolute inset-0 bg-black/40 text-white opacity-0 group-hover:opacity-100 transition flex items-center justify-center">
