@@ -10,7 +10,7 @@ export const metadata: Metadata = {
   icons:{icon:"/fieldhero-icon.svg"},
   openGraph:{type:"website",siteName:"FieldHero",locale:"en_ZA",title:"FieldHero | Field Service Management Software",description:"Customers, jobs, scheduling and invoices in one business workspace."},
   twitter:{card:"summary",title:"FieldHero | Field Service Management",description:"Run your service business from one workspace."},
-  verification:process.env.GOOGLE_SITE_VERIFICATION?{google:process.env.GOOGLE_SITE_VERIFICATION}:undefined,
+  verification:{google:process.env.GOOGLE_SITE_VERIFICATION||"ALEHwikItMGKXbZcTHW6zA3upCH7SEDXr-mv6ULa6GA"},
 };
 
 export const viewport: Viewport = {
