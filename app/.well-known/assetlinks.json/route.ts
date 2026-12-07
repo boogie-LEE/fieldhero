@@ -1,0 +1,2 @@
+export const dynamic="force-dynamic";
+export function GET(){const fingerprints=(process.env.FIELDHERO_ANDROID_SHA256||"").split(",").map(s=>s.trim().toUpperCase()).filter(s=>/^([0-9A-F]{2}:){31}[0-9A-F]{2}$/.test(s));const links=fingerprints.length?[{relation:["delegate_permission/common.handle_all_urls"],target:{namespace:"android_app",package_name:"za.co.fieldhero.app",sha256_cert_fingerprints:[...new Set(fingerprints)]}}]:[];return Response.json(links,{headers:{"Cache-Control":"public, max-age=300"}})}
