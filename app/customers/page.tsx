@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import {useWorkspace} from "@/lib/use-workspace";
 import {whatsappLink} from "@/lib/whatsapp";
 import { createClient } from "@/lib/supabase/client";
 import { Modal } from "@/components/ui/Modal";
@@ -17,6 +18,7 @@ export default function CustomersPage() {
   const supabase = createClient();
   const { push } = useToast();
   const role = useBusinessRole();
+  const {workspace}=useWorkspace();
   const canManage = ["owner","admin","manager"].includes(role);
   const [loading, setLoading] = useState(true);
   const [items, setItems] = useState<Customer[]>([]);
@@ -29,12 +31,13 @@ export default function CustomersPage() {
   const [deleting, setDeleting] = useState(false);
 
   async function load() {
-    const { data,error } = await supabase.from("customers").select("*").order("created_at", { ascending: false });
+    if(!workspace)return;
+    const { data,error } = await supabase.from("customers").select("*").eq("business_id",workspace.id).order("created_at", { ascending: false });
     if(error)push(error.message,"error");
     setItems(data || []);
     setLoading(false);
   }
-  useEffect(() => { load(); }, []);
+  useEffect(() => { if(workspace)void load(); }, [workspace]);
 
   function openNew() { setEditing(null); setForm(empty); setModal(true); }
   useEffect(()=>{if(canManage&&new URLSearchParams(window.location.search).get("new")==="1")openNew()},[canManage]);
@@ -45,6 +48,7 @@ export default function CustomersPage() {
   }
 
   async function save() {
+    if(!workspace||!canManage)return;
     setSaving(true);
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) { setSaving(false); return; }
@@ -57,7 +61,7 @@ export default function CustomersPage() {
         setModal(false);
       }
     } else {
-      const { data, error } = await supabase.from("customers").insert({ ...form, user_id: user.id }).select().single();
+      const { data, error } = await supabase.from("customers").insert({ ...form, user_id: user.id,business_id:workspace.id }).select().single();
       if (error) push(error.message, "error");
       else { setItems((prev) => [data, ...prev]); push("Customer added"); setModal(false); }
     }
