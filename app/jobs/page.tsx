@@ -1,5 +1,7 @@
 "use client";
 import { useEffect, useState, useRef } from "react";
+import Link from "next/link";
+import {whatsappLink} from "@/lib/whatsapp";
 import { createClient } from "@/lib/supabase/client";
 import { Modal } from "@/components/ui/Modal";
 import { Confirm } from "@/components/ui/Confirm";
@@ -15,7 +17,7 @@ import { useBusinessCurrency } from "@/lib/business-context";
 const empty = {
   title: "", description: "", status: "scheduled", scheduled_date: "", scheduled_time: "",
   address: "", estimated_hours: 0, actual_hours: 0, labor_rate: 0, material_cost: 0,
-  customer_id: "", assigned_employee_id: "", approval_status: "pending", approval_notes: "",
+  customer_id: "", assigned_employee_id: "", approval_status: "pending", approval_notes: "", auto_invoice:false,
 };
 
 export default function JobsPage() {
@@ -46,7 +48,7 @@ export default function JobsPage() {
       supabase.from("customers").select("*").order("name"),
       supabase.from("employees").select("*").order("name"),
       auth.user
-        ? supabase.from("business_members").select("business_id").eq("user_id", auth.user.id).limit(1).maybeSingle()
+        ? supabase.from("business_members").select("business_id").eq("user_id", auth.user.id).order("created_at").order("business_id").limit(1).maybeSingle()
         : Promise.resolve({ data: null, error: null }),
     ]);
     const workspaceId = membership.data?.business_id ?? null;
@@ -86,12 +88,13 @@ export default function JobsPage() {
   }
 
   async function save() {
+    if(!businessId){push("Workspace unavailable","error");return;}
     if (!form.customer_id) { push("Select a customer", "error"); return; }
     setSaving(true);
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) { setSaving(false); return; }
     const payload = {
-      ...form,
+      title:form.title,description:form.description||null,status:form.status,customer_id:form.customer_id,address:form.address||null,scheduled_time:form.scheduled_time||null,auto_invoice:!!form.auto_invoice,
       estimated_hours: Number(form.estimated_hours) || 0,
       actual_hours: Number(form.actual_hours) || 0,
       labor_rate: Number(form.labor_rate) || 0,
@@ -102,9 +105,9 @@ export default function JobsPage() {
     if (editing) {
       const { error } = await supabase.from("jobs").update(payload).eq("id", editing.id);
       if (error) push(error.message, "error");
-      else { setItems((p) => p.map((x) => (x.id === editing.id ? { ...x, ...payload } : x))); push("Job updated"); setModal(false); }
+      else { await load(); push("Job updated"); setModal(false); }
     } else {
-      const { data, error } = await supabase.from("jobs").insert({ ...payload, user_id: user.id }).select().single();
+      const { data, error } = await supabase.from("jobs").insert({ ...payload, user_id: user.id,business_id:businessId }).select().single();
       if (error) push(error.message, "error");
       else { setItems((p) => [data, ...p]); push("Job created"); setModal(false); }
     }
@@ -130,11 +133,14 @@ export default function JobsPage() {
   }
 
   async function setApproval(j: Job, status: "approved" | "rejected") {
+    if(status==="approved"&&(j.status!=="completed"||!confirm("Approve the completed work? If automatic invoicing is enabled, a review-only invoice draft may be generated.")))return;
     setItems((p) => p.map((x) => (x.id === j.id ? { ...x, approval_status: status } : x)));
     const { error } = await supabase.from("jobs").update({ approval_status: status }).eq("id", j.id);
-    if (error) { push(error.message, "error"); load(); } else push(`Approval: ${status}`);
+    if (error) { push(error.message, "error"); load(); } else {push(`Approval: ${status}`);await load();}
   }
 
+  const [invoiceBusy,setInvoiceBusy]=useState<string|null>(null);
+  async function generateInvoice(j:Job){if(!businessId||invoiceBusy||!confirm("Generate a review-only invoice draft from recorded actual hours × agreed hourly rate, plus configured tax? Materials are not automatically charged."))return;setInvoiceBusy(j.id);try{const r=await supabase.rpc("generate_job_invoice",{p_business:businessId,p_job:j.id});if(r.error)throw r.error;window.location.assign("/invoices?invoice="+encodeURIComponent(r.data))}catch(e){push((e as {message?:string}).message||"Unable to generate invoice","error")}finally{setInvoiceBusy(null)}}
   async function uploadPhoto(j: Job, which: "before" | "after", file: File) {
     if (!businessId) {
       push("Your business workspace is not ready. Apply the FieldHero database migration first.", "error");
@@ -272,8 +278,10 @@ export default function JobsPage() {
                     <button className="btn-secondary text-xs" onClick={() => updateStatus(j, "in-progress")}>▶ Start</button>}
                   {j.status !== "completed" &&
                     <button className="btn-secondary text-xs" onClick={() => updateStatus(j, "completed")}><CheckCircle2 className="h-3.5 w-3.5" /> Complete</button>}
-                  {canManage && j.approval_status !== "approved" &&
+                  {canManage && j.status==="completed" && j.approval_status !== "approved" &&
                     <button className="btn-secondary text-xs text-emerald-700" onClick={() => setApproval(j, "approved")}><CheckCircle2 className="h-3.5 w-3.5" /> Approve</button>}
+                  {canManage&&j.status==="completed"&&j.approval_status==="approved"&&<button className="btn-primary" disabled={!!invoiceBusy} onClick={()=>generateInvoice(j)}>{invoiceBusy===j.id?"Preparing…":"Generate / open invoice"}</button>}
+                  {canManage&&cust&&whatsappLink(cust.phone,!!cust.whatsapp_opt_in,"Hello "+cust.name+", update for "+j.title+": "+j.status+(j.scheduled_date?" · "+j.scheduled_date:"")+(j.scheduled_time?" at "+j.scheduled_time:"")+".")&&<a className="btn-secondary" target="_blank" rel="noopener noreferrer" href={whatsappLink(cust.phone,!!cust.whatsapp_opt_in,"Hello "+cust.name+", update for "+j.title+": "+j.status+(j.scheduled_date?" · "+j.scheduled_date:"")+(j.scheduled_time?" at "+j.scheduled_time:"")+".")!}>WhatsApp update</a>}
                   {canManage && j.approval_status !== "rejected" &&
                     <button className="btn-secondary text-xs text-red-600" onClick={() => setApproval(j, "rejected")}><XCircle className="h-3.5 w-3.5" /> Reject</button>}
                 </div>
@@ -310,7 +318,7 @@ export default function JobsPage() {
             <div><label className="label">Labor rate ({currency}/hr)</label><input className="input" type="number" step="0.01" value={form.labor_rate} onChange={(e) => setForm({ ...form, labor_rate: e.target.value })} /></div>
             <div><label className="label">Material cost ({currency})</label><input className="input" type="number" step="0.01" value={form.material_cost} onChange={(e) => setForm({ ...form, material_cost: e.target.value })} /></div>
           </div>
-          <div><label className="label">Status</label>
+          <label className="flex gap-2 text-sm items-start"><input type="checkbox" checked={!!form.auto_invoice} onChange={e=>setForm({...form,auto_invoice:e.target.checked})}/>Automatically generate an invoice draft after manager approval of completed work, using actual hours × agreed hourly rate plus business tax. Materials must be reviewed separately.</label><div><label className="label">Status</label>
             <select className="input" value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}>
               {["scheduled", "in-progress", "completed", "cancelled"].map((s) => <option key={s} value={s}>{s}</option>)}
             </select></div>
