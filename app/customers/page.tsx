@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import {whatsappLink} from "@/lib/whatsapp";
 import { createClient } from "@/lib/supabase/client";
 import { Modal } from "@/components/ui/Modal";
 import { Confirm } from "@/components/ui/Confirm";
@@ -10,7 +11,7 @@ import { Users, Plus, Pencil, Trash2, Mail, Phone, MapPin, Search } from "lucide
 import type { Customer } from "@/lib/types";
 import { useBusinessRole } from "@/lib/business-context";
 
-const empty = { name: "", email: "", phone: "", address: "", notes: "" };
+const empty = { name: "", email: "", phone: "", address: "", notes: "", whatsapp_opt_in:false };
 
 export default function CustomersPage() {
   const supabase = createClient();
@@ -39,7 +40,7 @@ export default function CustomersPage() {
   useEffect(()=>{if(canManage&&new URLSearchParams(window.location.search).get("new")==="1")openNew()},[canManage]);
   function openEdit(c: Customer) {
     setEditing(c);
-    setForm({ name: c.name, email: c.email || "", phone: c.phone || "", address: c.address || "", notes: c.notes || "" });
+    setForm({ name: c.name, email: c.email || "", phone: c.phone || "", address: c.address || "", notes: c.notes || "",whatsapp_opt_in:!!c.whatsapp_opt_in });
     setModal(true);
   }
 
@@ -119,7 +120,7 @@ export default function CustomersPage() {
                 {c.email && <p className="flex items-center gap-1.5 truncate"><Mail className="h-3 w-3 shrink-0" />{c.email}</p>}
                 {c.phone && <p className="flex items-center gap-1.5"><Phone className="h-3 w-3 shrink-0" />{c.phone}</p>}
                 {c.address && <p className="flex items-center gap-1.5 truncate"><MapPin className="h-3 w-3 shrink-0" />{c.address}</p>}
-              </div><div className="flex flex-wrap gap-2 mt-3"><Link href={"/jobs?customer="+encodeURIComponent(c.id)} className="btn-secondary">Jobs</Link>{canManage&&<><Link href={"/jobs?customer="+encodeURIComponent(c.id)+"&new=1"} className="btn-primary">New job</Link><Link href={"/invoices?customer="+encodeURIComponent(c.id)} className="btn-secondary">Invoices</Link></>}</div>
+              </div><div className="flex flex-wrap gap-2 mt-3">{canManage&&whatsappLink(c.phone,!!c.whatsapp_opt_in,"Hello "+c.name+", we are contacting you about your service request.")&&<a className="btn-secondary" target="_blank" rel="noopener noreferrer" href={whatsappLink(c.phone,!!c.whatsapp_opt_in,"Hello "+c.name+", we are contacting you about your service request.")!}>WhatsApp</a>}<Link href={"/jobs?customer="+encodeURIComponent(c.id)} className="btn-secondary">Jobs</Link>{canManage&&<><Link href={"/jobs?customer="+encodeURIComponent(c.id)+"&new=1"} className="btn-primary">New job</Link><Link href={"/invoices?customer="+encodeURIComponent(c.id)} className="btn-secondary">Invoices</Link></>}</div>
             </div>
           ))}
         </div>
@@ -129,7 +130,7 @@ export default function CustomersPage() {
         footer={<><button className="btn-secondary" onClick={() => setModal(false)}>Cancel</button>
           <button className="btn-primary" onClick={save} disabled={saving || !form.name}>{saving ? "Saving..." : editing ? "Save changes" : "Add customer"}</button></>}>
         <div className="space-y-3">
-          <div><label className="label">Name *</label><input className="input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
+          <label className="flex gap-2 items-start text-sm"><input type="checkbox" checked={!!form.whatsapp_opt_in} onChange={e=>setForm({...form,whatsapp_opt_in:e.target.checked})}/> Customer has agreed to receive service updates and reminders on WhatsApp. Uncheck if they opt out.</label><div><label className="label">Name *</label><input className="input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
           <div><label className="label">Email</label><input className="input" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></div>
           <div><label className="label">Phone</label><input className="input" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></div>
           <div><label className="label">Address</label><input className="input" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} /></div>
