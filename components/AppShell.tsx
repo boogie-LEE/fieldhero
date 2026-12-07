@@ -40,6 +40,7 @@ const nav = [
   { href: "/quotes", label: "Quotes", icon: FileText },
   { href: "/invoices", label: "Invoices", icon: Receipt },
   { href: "/employees", label: "Employees", icon: UserCog },
+  { href: "/employee-performance", label: "Employee performance", icon: BarChart3 },
   { href: "/payments", label: "Payments", icon: Receipt },
   { href: "/subscriptions", label: "Subscriptions", icon: Receipt },
   { href: "/finance", label: "Finance workspace", icon: Receipt },
@@ -48,10 +49,10 @@ const nav = [
   { href: "/settings", label: "Business settings", icon: Settings },
 ];
 
-const primaryPages=["/onboarding","/home","/dashboard","/jobs","/customers","/quotes","/invoices"];
+const primaryPages=["/onboarding","/dashboard","/customers","/jobs","/schedule","/employees","/invoices","/quotes"];
 const navGroups=[
- {label:"Work & scheduling",pages:["/schedule","/checklists","/inventory","/scanner","/signatures","/portal-management"]},
- {label:"Team & communication",pages:["/employees","/timesheets","/leave","/messages","/announcements","/notifications"]},
+ {label:"Work & scheduling",pages:["/home","/checklists","/inventory","/scanner","/signatures","/portal-management"]},
+ {label:"Team & communication",pages:["/employee-performance","/timesheets","/leave","/messages","/announcements","/notifications"]},
  {label:"Finance & insights",pages:["/finance","/reports","/analytics","/payments","/subscriptions"]},
  {label:"Tools & settings",pages:["/assistant","/settings","/security","/data-export","/support","/admin"]},
 ];
