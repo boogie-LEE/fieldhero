@@ -3,6 +3,7 @@ import InvitationStatus from "@/components/InvitationStatus";
 import EmployeePermissions from "@/components/EmployeePermissions";
 import TeamAccess from "@/components/TeamAccess";
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { Modal } from "@/components/ui/Modal";
 import { Confirm } from "@/components/ui/Confirm";
@@ -13,7 +14,7 @@ import { UserCog, Plus, Pencil, Trash2, Mail, Phone } from "lucide-react";
 import type { Employee } from "@/lib/types";
 import { useBusinessCurrency, useBusinessRole } from "@/lib/business-context";
 
-const empty = { name: "", email: "", phone: "", role: "Technician", hourly_rate: 0, active: true };
+const empty = { name: "", email: "", phone: "", role: "Technician", hourly_rate: 0, active: true, working_start:"08:00", working_end:"17:00" };
 
 export default function EmployeesPage() {
   const supabase = createClient();
@@ -58,11 +59,12 @@ export default function EmployeesPage() {
   function openNew() { setEditing(null); setForm(empty); setModal(true); }
   function openEdit(e: Employee) {
     setEditing(e);
-    setForm({ name: e.name, email: e.email || "", phone: e.phone || "", role: e.role, hourly_rate: e.hourly_rate, active: e.active });
+    setForm({ name: e.name, email: e.email || "", phone: e.phone || "", role: e.role, hourly_rate: e.hourly_rate, active: e.active,working_start:e.working_start?.slice(0,5)||"08:00",working_end:e.working_end?.slice(0,5)||"17:00" });
     setModal(true);
   }
 
   async function save() {
+    if(!form.working_start||!form.working_end||form.working_start>=form.working_end){push("Working start must precede working end","error");return;}
     setSaving(true);
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) { setSaving(false); return; }
@@ -138,7 +140,7 @@ export default function EmployeesPage() {
         </div>
       </form>
 
-      <InvitationStatus/><TeamAccess/><EmployeePermissions/>
+      <div className="flex flex-wrap gap-2"><Link href="/schedule" className="btn-secondary">Team schedule</Link><Link href="/employee-performance" className="btn-secondary">Performance dashboard</Link></div><details className="card p-4"><summary className="font-semibold cursor-pointer">Team accounts & permissions</summary><div className="mt-4 space-y-3"><InvitationStatus/><TeamAccess/><EmployeePermissions/></div></details>
       {loading ? (
         <div className="space-y-2">{[...Array(4)].map((_, i) => <div key={i} className="card h-16 animate-pulse" />)}</div>
       ) : items.length === 0 ? (
@@ -156,7 +158,7 @@ export default function EmployeesPage() {
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="font-medium truncate">{e.name} {!e.active && <span className="badge bg-slate-100 text-slate-500 ml-1">Inactive</span>}</p>
-                  <p className="text-xs text-slate-500">{e.role} · {money(e.hourly_rate, currency)}/hr</p>
+                  <p className="text-xs text-slate-500">{e.role} · {money(e.hourly_rate, currency)}/hr · {e.working_start?.slice(0,5)||"08:00"}–{e.working_end?.slice(0,5)||"17:00"}</p>
                 </div>
                 <div className="hidden sm:flex items-center gap-3 text-xs text-slate-500">
                   {e.email && <span className="flex items-center gap-1"><Mail className="h-3 w-3" />{e.email}</span>}
@@ -176,7 +178,7 @@ export default function EmployeesPage() {
         footer={<><button className="btn-secondary" onClick={() => setModal(false)}>Cancel</button>
           <button className="btn-primary" onClick={save} disabled={saving || !form.name}>{saving ? "Saving..." : "Save"}</button></>}>
         <div className="space-y-3">
-          <div><label className="label">Name *</label><input className="input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
+          <div className="grid sm:grid-cols-2 gap-3"><label className="label">Working start<input className="input" type="time" value={form.working_start} onChange={e=>setForm({...form,working_start:e.target.value})}/></label><label className="label">Working end<input className="input" type="time" value={form.working_end} onChange={e=>setForm({...form,working_end:e.target.value})}/></label></div><div><label className="label">Name *</label><input className="input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
           <div><label className="label">Email</label><input className="input" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></div>
           <div><label className="label">Phone</label><input className="input" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></div>
           <div className="grid grid-cols-2 gap-3">
