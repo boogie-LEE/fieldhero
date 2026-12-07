@@ -131,6 +131,7 @@ export default function SettingsPage() {
     if (error) {
       push(error.message, "error");
     } else {
+      window.dispatchEvent(new Event("fh-business-updated"));
       setBusinessCurrency(form.currency_code);
       setBusinessTax({ rate: Number(form.tax_rate), label: form.tax_label.trim() || "Tax" });
       push("Business settings saved.");
