@@ -4,6 +4,7 @@ import EmployeePermissions from "@/components/EmployeePermissions";
 import TeamAccess from "@/components/TeamAccess";
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import {useWorkspace} from "@/lib/use-workspace";
 import { createClient } from "@/lib/supabase/client";
 import { Modal } from "@/components/ui/Modal";
 import { Confirm } from "@/components/ui/Confirm";
@@ -21,6 +22,7 @@ export default function EmployeesPage() {
   const { push } = useToast();
   const currency = useBusinessCurrency();
   const role = useBusinessRole();
+  const {workspace}=useWorkspace();
   const [loading, setLoading] = useState(true);
   const [items, setItems] = useState<Employee[]>([]);
   const [modal, setModal] = useState(false);
@@ -34,11 +36,12 @@ export default function EmployeesPage() {
   const [inviting, setInviting] = useState(false);
 
   useEffect(() => {
-    supabase.from("employees").select("*").order("created_at", { ascending: false }).then(({ data }) => {
+    if(!workspace)return;
+    supabase.from("employees").select("*").eq("business_id",workspace.id).order("created_at", { ascending: false }).then(({ data }) => {
       setItems(data || []);
       setLoading(false);
     });
-  }, []);
+  }, [workspace]);
 
   async function sendInvite(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -64,6 +67,7 @@ export default function EmployeesPage() {
   }
 
   async function save() {
+    if(!workspace)return;
     if(!form.working_start||!form.working_end||form.working_start>=form.working_end){push("Working start must precede working end","error");return;}
     setSaving(true);
     const { data: { user } } = await supabase.auth.getUser();
@@ -74,7 +78,7 @@ export default function EmployeesPage() {
       if (error) push(error.message, "error");
       else { setItems((p) => p.map((x) => (x.id === editing.id ? { ...x, ...payload } : x))); push("Employee updated"); setModal(false); }
     } else {
-      const { data, error } = await supabase.from("employees").insert({ ...payload, user_id: user.id }).select().single();
+      const { data, error } = await supabase.from("employees").insert({ ...payload, user_id: user.id,business_id:workspace.id }).select().single();
       if (error) push(error.message, "error");
       else { setItems((p) => [data, ...p]); push("Employee added"); setModal(false); }
     }
@@ -164,7 +168,7 @@ export default function EmployeesPage() {
                   {e.email && <span className="flex items-center gap-1"><Mail className="h-3 w-3" />{e.email}</span>}
                   {e.phone && <span className="flex items-center gap-1"><Phone className="h-3 w-3" />{e.phone}</span>}
                 </div>
-                <div className="flex gap-1">
+                <div className="flex gap-1"><Link className="btn-secondary" href={"/jobs?employee="+encodeURIComponent(e.id)}>Jobs</Link>
                   <button className="p-1.5 rounded hover:bg-slate-100" onClick={() => openEdit(e)}><Pencil className="h-3.5 w-3.5" /></button>
                   <button className="p-1.5 rounded hover:bg-red-50 text-red-600" onClick={() => setDelTarget(e)}><Trash2 className="h-3.5 w-3.5" /></button>
                 </div>
