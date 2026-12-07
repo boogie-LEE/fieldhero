@@ -52,15 +52,15 @@ export default function LoginPage() {
 
   return (
     <main className="fh-auth min-h-screen grid place-items-center px-5 py-12">
-      <div className="w-full max-w-md">
+      <div className="w-full max-w-lg">
         <Link href="/" className="flex items-center gap-2 justify-center mb-8">
           <img src="/fieldhero-icon.svg" width={48} height={48} alt=""/>
           <span className="font-bold text-lg">FieldHero</span>
         </Link>
         <section className="card p-6 sm:p-9">
           <h1 className="text-2xl font-bold tracking-tight">Welcome back</h1>
-          <p className="text-sm text-slate-500 mt-1">Log in to your workspace.</p>
-          <form onSubmit={onSubmit} className="mt-7 space-y-5">
+          <p className="text-sm text-slate-500 mt-3">Log in to your workspace.</p>
+          <form onSubmit={onSubmit} className="mt-8 space-y-6">
             <div>
               <label className="label" htmlFor="email">Email</label>
               <input
@@ -105,6 +105,7 @@ export default function LoginPage() {
             </Link>
           </div>
         </section>
+        <nav aria-label="Public pages" className="mt-7 flex flex-wrap justify-center gap-x-8 gap-y-4 text-sm text-slate-600"><Link href="/">Home</Link><Link href="/pricing">Pricing</Link><Link href="/privacy">Privacy</Link></nav>
       </div>
     </main>
   );
