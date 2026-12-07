@@ -7,6 +7,7 @@ export type Customer = {
   phone?: string;
   address?: string;
   notes?: string;
+  whatsapp_opt_in?: boolean;
   created_at: string;
 };
 
@@ -21,6 +22,8 @@ export type Employee = {
   role: string;
   hourly_rate: number;
   active: boolean;
+  working_start?: string;
+  working_end?: string;
   created_at: string;
 };
 
@@ -43,6 +46,7 @@ export type Job = {
   before_photo_url?: string | null;
   after_photo_url?: string | null;
   approval_status: string;
+  auto_invoice?: boolean;
   approval_notes?: string | null;
   created_at: string;
 };
