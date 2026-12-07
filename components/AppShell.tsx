@@ -48,9 +48,17 @@ const nav = [
   { href: "/settings", label: "Business settings", icon: Settings },
 ];
 
+const primaryPages=["/onboarding","/home","/dashboard","/jobs","/customers","/quotes","/invoices"];
+const navGroups=[
+ {label:"Work & scheduling",pages:["/schedule","/checklists","/inventory","/scanner","/signatures","/portal-management"]},
+ {label:"Team & communication",pages:["/employees","/timesheets","/leave","/messages","/announcements","/notifications"]},
+ {label:"Finance & insights",pages:["/finance","/reports","/analytics","/payments","/subscriptions"]},
+ {label:"Tools & settings",pages:["/assistant","/settings","/security","/data-export","/support","/admin"]},
+];
+
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const {unread:announcementUnread}=useAnnouncements();
-  const {billing,error:billingError}=useBilling();
+  const {billing,workspace,error:billingError}=useBilling();
   const path = usePathname();
   const router = useRouter();
   const feature=featureForPage(path);
@@ -59,6 +67,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const supabase = useMemo(()=>createClient(),[]);
   const [open, setOpen] = useState(false);
   const [search,setSearch]=useState("");
+  const [expanded,setExpanded]=useState<Record<string,boolean>>({});
   const [desktop,setDesktop]=useState(false);
   const sidebarRef=useRef<HTMLElement>(null);
   const opener=useRef<HTMLElement|null>(null);
@@ -83,6 +92,10 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
   useEffect(() => { setOpen(false);setSearch(""); }, [path]);
   const mobileOpen=open&&!desktop;
+  const visibleNav=nav.filter(n=>n.label.toLowerCase().includes(search.trim().toLowerCase())).filter(n=>n.href!=="/admin"||platformAdmin).filter(n=>!["/payments","/subscriptions","/data-export"].includes(n.href)||["owner","admin"].includes(memberRole)).filter(n=>["owner","admin","manager"].includes(memberRole)||["/messages","/checklists","/leave","/scanner","/support","/onboarding","/security","/announcements","/notifications","/schedule","/timesheets","/home","/dashboard","/jobs","/customers"].includes(n.href)||(n.href==="/admin"&&platformAdmin));
+  const isActive=(href:string)=>path===href||path.startsWith(href+"/");
+  function navLinks(pages:string[]){return pages.map(href=>visibleNav.find(n=>n.href===href)).filter((n):n is (typeof nav)[number]=>!!n).map(n=><Link key={n.href} href={n.href} onClick={()=>setOpen(false)} aria-current={isActive(n.href)?"page":undefined} className={"fieldhero-nav flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium "+(isActive(n.href)?"bg-brand-50 text-brand-700":"text-slate-600 hover:bg-slate-100")}><n.icon className="h-[18px] w-[18px]"/><span className="min-w-0 flex-1">{n.label}</span>{billing&&!["/subscriptions","/security","/payments","/admin","/data-export","/support"].includes(n.href)&&(!billing.active||(featureForPage(n.href)==="pro"&&!billing.pro)||(featureForPage(n.href)==="enterprise"&&!billing.enterprise))&&<span className="text-[10px] text-slate-500">Locked</span>}</Link>)}
+
   function openNavigation(){opener.current=document.activeElement instanceof HTMLElement?document.activeElement:null;setProfileOpen(false);setOpen(true)}
   useEffect(() => {
     if (!mobileOpen) return;
@@ -152,25 +165,11 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
               <X className="h-4 w-4" />
             </button>
           </div>
-          <nav aria-label="Workspace pages" className="fh-sidebar-scroll flex-1 min-h-0 p-3 space-y-1.5 overflow-y-auto"><input className="input mb-3" aria-label="Filter navigation" placeholder="Find a page..." value={search} onChange={e=>setSearch(e.target.value)}/>
-            {nav.filter(n=>n.label.toLowerCase().includes(search.toLowerCase())).filter(n=>n.href!=="/admin"||platformAdmin).filter((n) => !["/payments","/subscriptions","/data-export"].includes(n.href) || ["owner", "admin"].includes(memberRole)).filter((n) => ["owner", "admin", "manager"].includes(memberRole) || ["/messages","/checklists","/leave","/scanner","/support","/onboarding","/security", "/announcements", "/notifications", "/schedule", "/timesheets", "/home", "/dashboard", "/jobs", "/customers"].includes(n.href)|| (n.href==="/admin"&&platformAdmin)).map((n) => {
-              const active = path === n.href || path.startsWith(n.href + "/");
-              return (
-                <Link
-                  key={n.href}
-                  href={n.href} onClick={()=>setOpen(false)}
-                  aria-current={active ? "page" : undefined}
-                  className={`fieldhero-nav flex items-center gap-3 px-3 py-3 rounded-lg text-sm font-medium transition ${
-                    active
-                      ? "bg-brand-50 text-brand-700"
-                      : "text-slate-600 hover:bg-slate-100"
-                  }`}
-                >
-                  <n.icon className="h-[18px] w-[18px]" />
-                  {n.label}{billing&&!["/subscriptions","/security","/payments","/admin","/data-export","/support"].includes(n.href)&&(!billing.active||(featureForPage(n.href)==="pro"&&!billing.pro)||(featureForPage(n.href)==="enterprise"&&!billing.enterprise))&&<span className="ml-auto text-[10px] text-slate-500">Locked</span>}
-                </Link>
-              );
-            })}
+          <nav aria-label="Workspace pages" className="fh-sidebar-scroll flex-1 min-h-0 p-3 overflow-y-auto"><input className="input mb-3" aria-label="Filter navigation" placeholder="Find a page..." value={search} onChange={e=>setSearch(e.target.value)}/>
+            <p className="px-3 py-2 text-xs font-semibold text-slate-500">Start here</p>
+            {navLinks(primaryPages)}
+            {navGroups.map(group=>{const links=navLinks(group.pages);if(!links.length)return null;const show=!!search.trim()||(expanded[group.label]??group.pages.some(isActive));return <section key={group.label} className="fh-nav-group"><button type="button" className="fh-nav-group-trigger" aria-expanded={show} onClick={()=>{if(search.trim())setSearch("");setExpanded(old=>({...old,[group.label]:!show}))}}>{group.label}<ChevronDown size={16} className={show?"rotate-180":""}/></button>{show&&<div className="space-y-0.5">{links}</div>}</section>})}
+            {!visibleNav.length&&<p className="p-3 text-sm text-slate-500">No matching pages.</p>}
           </nav>
           <div className="fh-sidebar-footer shrink-0 p-3 border-t border-slate-100">{billing?.enterprise?<a href="/offline-workspace.html" className="btn-secondary w-full mb-2">Offline workspace</a>:<span className="block text-xs text-slate-500 px-3 py-2">Offline workspace · Enterprise</span>}
             <div className="px-3 py-2 mb-1">
@@ -203,21 +202,20 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             >
               <Menu className="h-5 w-5" />
             </button>
-            <span className="hidden sm:inline md:hidden font-semibold">FieldHero</span>
-            <div className="flex-1 min-w-0" /><Link href="/notifications" className="fh-header-action relative" aria-label={announcementUnread?`Notification centre, ${announcementUnread} unread announcements`:"Notification centre"}><Bell size={20}/>{announcementUnread>0&&<span className="absolute -top-1 -right-1 rounded-full bg-red-600 text-white text-[10px] min-w-5 h-5 px-1 grid place-items-center">{announcementUnread>99?"99+":announcementUnread}</span>}</Link><select className="fh-theme-select btn-secondary" aria-label="Appearance" value={theme} onChange={e=>{const value=e.target.value;if(value==="system"||value==="light"||value==="dark"){setTheme(value);try{localStorage.setItem("fh-theme",value);}catch{}}}}><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select>
+            <div className="flex-1 min-w-0"><p className="hidden sm:block text-[11px] text-slate-500 leading-tight">Workspace</p><p className="font-semibold truncate leading-tight" title={workspace?.name||"FieldHero"}>{workspace?.name||"FieldHero"}</p></div><Link href="/notifications" className="fh-header-action relative" aria-label={announcementUnread?`Notification centre, ${announcementUnread} unread announcements`:"Notification centre"}><Bell size={20}/>{announcementUnread>0&&<span className="absolute -top-1 -right-1 rounded-full bg-red-600 text-white text-[10px] min-w-5 h-5 px-1 grid place-items-center">{announcementUnread>99?"99+":announcementUnread}</span>}</Link>
             <div className="relative shrink-0" ref={profileRef}>
               <button type="button" className="fh-profile-trigger" aria-label="Account menu" aria-expanded={profileOpen} aria-controls="fh-profile-menu" onClick={()=>setProfileOpen(v=>!v)}><span className="fh-profile-avatar">{email?email[0].toUpperCase():<UserRound size={23}/>}</span><ChevronDown size={15} className="hidden sm:block"/></button>
               {profileOpen&&<div id="fh-profile-menu" className="absolute right-0 top-full mt-3 w-64 max-w-[calc(100vw-24px)] rounded-2xl bg-white border border-slate-200 shadow-xl p-3 space-y-2">
                 <div className="px-3 py-2 border-b border-slate-200"><p className="text-xs text-slate-500">Signed in</p><p className="text-sm font-semibold break-all">{email||"Account"}</p><p className="text-xs capitalize text-slate-500 mt-1">{memberRole==="loading"?"":memberRole}</p></div>
-                <Link href="/security" className="flex items-center gap-3 px-3 py-3 rounded-xl hover:bg-slate-50"><ShieldCheck size={18}/> Security centre</Link>
+                <label className="block px-3 py-2 text-xs text-slate-500">Appearance<select className="input w-full" aria-label="Appearance" value={theme} onChange={e=>{const value=e.target.value;if(value==="system"||value==="light"||value==="dark"){setTheme(value);try{localStorage.setItem("fh-theme",value);}catch{}}}}><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label><details className="px-3 py-2 text-sm"><summary className="cursor-pointer font-medium">Install FieldHero</summary><p className="mt-2 text-xs text-slate-500">Use your browser menu to install the app or add it to your home screen. Open the installed app to use more screen space.</p></details><Link href="/security" className="flex items-center gap-3 px-3 py-3 rounded-xl hover:bg-slate-50"><ShieldCheck size={18}/> Security centre</Link>
                 {["owner","admin","manager"].includes(memberRole)&&<Link href="/settings" className="flex items-center gap-3 px-3 py-3 rounded-xl hover:bg-slate-50"><Settings size={18}/> Business settings</Link>}
                 {platformAdmin&&<Link href="/admin" className="flex items-center gap-3 px-3 py-3 rounded-xl hover:bg-slate-50"><LayoutDashboard size={18}/> Platform administration</Link>}
                 <button type="button" className="w-full flex items-center gap-3 px-3 py-3 rounded-xl text-red-600" onClick={logout}><LogOut size={18}/> Sign out</button>
               </div>}
             </div>
           </header>
-          <main className="flex-1 min-w-0 p-4 sm:p-6 md:p-8 max-w-[1400px] w-full mx-auto pb-24 md:pb-6"><div key={path} className="fieldhero-page space-y-6"><BillingNotices/>{billing?.plan==="trial"&&billing.trial_ends_at&&<div className="card p-4 flex flex-wrap items-center justify-between gap-3"><div><p className="font-semibold text-blue-600">7-day free trial · {Math.max(0,Math.ceil((Date.parse(billing.trial_ends_at)-Date.now())/86400000))} days remaining</p><p className="text-xs text-slate-500">Ends {new Date(billing.trial_ends_at).toLocaleString()}. No automatic charge.</p></div>{["owner","admin"].includes(memberRole)&&<Link href="/subscriptions" className="btn-secondary">View plans</Link>}</div>}{billingExempt||allowed?children:!billing&&!billingError?<p className="card p-5">Checking your workspace access...</p>:<section className="card p-6 space-y-4"><h1 className="text-xl font-bold">{billingError?"Unable to verify access":!billing?.active?"Subscription required":"Upgrade required"}</h1><p className="text-sm text-slate-500">{billingError?"Refresh to check your subscription.":!billing?.active?"Your workspace records are preserved. Renew your business subscription to resume work.":feature==="enterprise"?"This feature is available on Enterprise.":"This feature is available on Pro and Enterprise."}</p>{["owner","admin"].includes(memberRole)?<Link href="/subscriptions" className="btn-primary">View subscription plans</Link>:<p>Contact your employer to manage the business subscription.</p>}</section>}</div></main>
-          <nav aria-label="Mobile navigation" className="fh-bottom md:hidden">{nav.filter(n=>["/home","/dashboard","/jobs","/customers"].includes(n.href)).map(n=><Link key={n.href} href={n.href} aria-current={path===n.href?"page":undefined}><n.icon size={20}/><span>{n.href==="/finance"?"Finance":n.label}</span></Link>)}<button aria-expanded={mobileOpen} aria-controls="fh-sidebar" onClick={openNavigation}><Menu size={20}/><span>More</span></button></nav>
+          <main className="flex-1 min-w-0 p-4 sm:p-6 md:p-8 max-w-[1400px] w-full mx-auto pb-24 md:pb-6"><div key={path} className="fieldhero-page space-y-4 sm:space-y-6"><BillingNotices/>{billing?.plan==="trial"&&billing.trial_ends_at&&<div className="card fh-trial-notice p-3 sm:p-4 flex flex-wrap items-center justify-between gap-2"><div><p className="font-semibold text-blue-600">7-day free trial · {Math.max(0,Math.ceil((Date.parse(billing.trial_ends_at)-Date.now())/86400000))} days remaining</p><p className="text-xs text-slate-500">Ends {new Date(billing.trial_ends_at).toLocaleString()}. No automatic charge.</p></div>{["owner","admin"].includes(memberRole)&&<Link href="/subscriptions" className="btn-secondary">View plans</Link>}</div>}{billingExempt||allowed?children:!billing&&!billingError?<p className="card p-5">Checking your workspace access...</p>:<section className="card p-6 space-y-4"><h1 className="text-xl font-bold">{billingError?"Unable to verify access":!billing?.active?"Subscription required":"Upgrade required"}</h1><p className="text-sm text-slate-500">{billingError?"Refresh to check your subscription.":!billing?.active?"Your workspace records are preserved. Renew your business subscription to resume work.":feature==="enterprise"?"This feature is available on Enterprise.":"This feature is available on Pro and Enterprise."}</p>{["owner","admin"].includes(memberRole)?<Link href="/subscriptions" className="btn-primary">View subscription plans</Link>:<p>Contact your employer to manage the business subscription.</p>}</section>}</div></main>
+          <nav aria-label="Mobile navigation" className="fh-bottom md:hidden">{nav.filter(n=>["/dashboard","/jobs","/customers"].includes(n.href)).sort((a,b)=>["/dashboard","/jobs","/customers"].indexOf(a.href)-["/dashboard","/jobs","/customers"].indexOf(b.href)).map(n=><Link key={n.href} href={n.href} aria-current={path===n.href?"page":undefined}><n.icon size={20}/><span>{n.label}</span></Link>)}<button aria-expanded={mobileOpen} aria-controls="fh-sidebar" onClick={openNavigation}><Menu size={20}/><span>More</span></button></nav>
         </div>
       </div>
       </BusinessProvider>
