@@ -1,5 +1,6 @@
-import {PDFDocument,StandardFonts,rgb,type PDFPage} from "pdf-lib";
+import type {PDFPage} from "pdf-lib";
 export async function buildAssistantPDF(title:string,body:string,brand="FieldHero"){
+ const {PDFDocument,StandardFonts,rgb}=await import("pdf-lib");
  const pdf=await PDFDocument.create(),font=await pdf.embedFont(StandardFonts.Helvetica),bold=await pdf.embedFont(StandardFonts.HelveticaBold);const blue=rgb(.08,.25,.55),ink=rgb(.12,.17,.25);
  const clean=(v:string)=>v.replace(/[\u2018\u2019]/g,"'").replace(/[\u201c\u201d]/g,'"').replace(/[\u2013\u2014]/g,"-").replace(/[^\x20-\x7e\xa0-\xff\n]/g,"?");
  let page:PDFPage,y=0;function next(){page=pdf.addPage([595,842]);page.drawRectangle({x:0,y:790,width:595,height:52,color:blue});const heading=clean(brand).replace(/\n/g," ").slice(0,68);let fitted=heading;while(bold.widthOfTextAtSize(fitted,13)>510)fitted=fitted.slice(0,-1);page.drawText(fitted,{x:40,y:812,size:13,font:bold,color:rgb(1,1,1)});page.drawText("FIELDHERO  /  DRAFT FOR REVIEW",{x:40,y:797,size:8,font,color:rgb(1,1,1)});y=760;}next();
