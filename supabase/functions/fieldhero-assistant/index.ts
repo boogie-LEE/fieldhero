@@ -1,12 +1,34 @@
 import {createClient} from "npm:@supabase/supabase-js@2.105.0";
-const origin="https://fieldhero-drab.vercel.app",headers={"Access-Control-Allow-Origin":origin,"Access-Control-Allow-Headers":"authorization,x-client-info,apikey,content-type","Access-Control-Allow-Methods":"POST,OPTIONS","Content-Type":"application/json","Cache-Control":"no-store"};
+const origin="https://fieldhero-drab.vercel.app";
+const headers={"Access-Control-Allow-Origin":origin,"Access-Control-Allow-Headers":"authorization,x-client-info,apikey,content-type","Access-Control-Allow-Methods":"POST,OPTIONS","Content-Type":"application/json","Cache-Control":"no-store"};
 const reply=(v:unknown,status=200)=>new Response(JSON.stringify(v),{status,headers});
-function providerFailure(status:number,code:unknown):{error:string;code:string}{
- if(status===429&&["insufficient_quota","billing_hard_limit_reached","credit_balance_exhausted","organization_usage_limit_exceeded","api_key_spend_limit_exceeded","project_spend_limit_exceeded","organization_spend_limit_exceeded"].includes(String(code)))return {error:"AI billing quota unavailable. Ask FieldHero support to check the OpenAI API credit balance and billing limits.",code:"billing_quota"};
- if(status===401)return {error:"AI provider credentials rejected. Ask FieldHero support to verify the API key.",code:"provider_auth"};
- if(status===403||status===404||code==="model_not_found")return {error:"AI model or API project access unavailable. Ask FieldHero support to check model permissions.",code:"model_access"};
- if(status===429)return {error:"AI provider rate limit reached. Try again shortly; if it persists, contact support.",code:"rate_limit"};
- if(status===400)return {error:"AI provider rejected the request configuration. Contact FieldHero support.",code:"request_config"};
- return {error:"AI provider temporarily unavailable. Try again later.",code:"provider_unavailable"};
+const model="gemini-3.5-flash-lite";
+const instructions="You are FieldHero's AI drafting assistant in a fictional-data test. Produce an editable draft only. Do not invent facts, prices, tax rates or financial performance. Use only supplied fictional information and ask for missing figures. Never claim to perform actions. Do not request sensitive, confidential or personal data.";
+function failure(status:number,reason:string){
+ if(status===401||reason==="API_KEY_INVALID"||reason==="API_KEY_SERVICE_BLOCKED"||reason==="API_KEY_EXPIRED")return {error:"Gemini API key rejected. Check the GEMINI_API_KEY secret and its API restrictions.",code:"provider_auth"};
+ if(status===429)return {error:"Gemini free-tier quota unavailable or exhausted. Check AI Studio usage and project limits. No paid fallback is used.",code:"rate_limit"};
+ if(status===403||status===404)return {error:"Gemini model or free-tier project access unavailable. Check Google AI Studio project and model access.",code:"model_access"};
+ if(status===400)return {error:"Gemini rejected the request. Check the API project configuration.",code:"request_config"};
+ return {error:"Gemini temporarily unavailable. Try again later.",code:"provider_unavailable"};
 }
-Deno.serve(async req=>{if(req.method==="OPTIONS")return new Response(null,{status:204,headers});if(req.method!=="POST")return reply({error:"Method not allowed"},405);const token=req.headers.get("authorization");if(!token?.startsWith("Bearer "))return reply({error:"Sign in required"},401);try{const db=createClient(Deno.env.get("SUPABASE_URL")!,Deno.env.get("SUPABASE_ANON_KEY")!,{global:{headers:{Authorization:token}},auth:{persistSession:false,autoRefreshToken:false}});const u=await db.auth.getUser(token.slice(7));if(u.error||!u.data.user)return reply({error:"Sign in required"},401);const raw=await req.text();if(raw.length>24000)return reply({error:"Prompt too large"},400);const d=JSON.parse(raw);if(typeof d.business!=="string"||!["quotation","business summary","announcement","job plan"].includes(d.task)||typeof d.prompt!=="string"||!d.prompt.trim()||d.prompt.length>6000)return reply({error:"Invalid request"},400);const key=Deno.env.get("OPENAI_API_KEY")?.trim(),model=Deno.env.get("FIELDHERO_AI_MODEL")?.trim();if(!key||!model)return reply({error:"AI provider is not configured."},503);const quota=await db.rpc("reserve_assistant_request",{p_business:d.business});if(quota.error)return reply({error:"Enterprise manager access and available daily quota required."},403);const r=await fetch("https://api.openai.com/v1/responses",{method:"POST",headers:{"Authorization":"Bearer "+key,"Content-Type":"application/json"},body:JSON.stringify({model,store:false,max_output_tokens:1600,instructions:"You are a FieldHero business drafting assistant. Produce a clearly labeled draft. Do not invent facts, tax rates, prices, or financial performance. Never claim to execute actions. Use supplied information only; ask for missing figures.",input:d.task+": "+d.prompt}),signal:AbortSignal.timeout(30000)});if(!r.ok){let code:unknown=null;try{const body=await r.json();code=body?.error?.code||body?.error?.type}catch{}const failure=providerFailure(r.status,code);console.warn("fieldhero-assistant provider failure",JSON.stringify({status:r.status,category:failure.code}));return reply(failure,503);}const v=await r.json();const answer=(v.output||[]).flatMap((o:any)=>o.content||[]).filter((c:any)=>c.type==="output_text").map((c:any)=>c.text).join("\n");return reply({answer:answer||"No draft was returned."})}catch{return reply({error:"Assistant request failed"},503)}});
+Deno.serve(async req=>{
+ if(req.method==="OPTIONS")return new Response(null,{status:204,headers});
+ if(req.method!=="POST")return reply({error:"Method not allowed"},405);
+ const token=req.headers.get("authorization");if(!token?.startsWith("Bearer "))return reply({error:"Sign in required"},401);
+ try{
+ const db=createClient(Deno.env.get("SUPABASE_URL")!,Deno.env.get("SUPABASE_ANON_KEY")!,{global:{headers:{Authorization:token}},auth:{persistSession:false,autoRefreshToken:false}});
+ const u=await db.auth.getUser(token.slice(7));if(u.error||!u.data.user)return reply({error:"Sign in required"},401);
+ const admin=await db.rpc("is_platform_admin");if(admin.error||admin.data!==true)return reply({error:"Gemini testing is restricted to the FieldHero platform administrator. Customer AI access is not enabled yet."},403);
+ const raw=await req.text();if(raw.length>24000)return reply({error:"Prompt too large"},400);
+ let d;try{d=JSON.parse(raw)}catch{return reply({error:"Invalid request"},400)}
+ if(typeof d.business!=="string"||!["quotation","business summary","announcement","job plan"].includes(d.task)||typeof d.prompt!=="string"||!d.prompt.trim()||d.prompt.length>6000||d.fictionalOnly!==true)return reply({error:"Enter a fictional sample prompt and confirm Gemini testing consent."},400);
+ const key=Deno.env.get("GEMINI_API_KEY")?.trim();if(!key)return reply({error:"Gemini is not configured. Add GEMINI_API_KEY to Supabase Edge Function Secrets."},503);
+ const quota=await db.rpc("reserve_assistant_request",{p_business:d.business});if(quota.error)return reply({error:"An active Enterprise or trial manager workspace and available daily quota are required."},403);
+ const r=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+model+":generateContent",{
+ method:"POST",headers:{"x-goog-api-key":key,"Content-Type":"application/json"},body:JSON.stringify({systemInstruction:{parts:[{text:instructions}]},contents:[{role:"user",parts:[{text:d.task+": "+d.prompt}]}],generationConfig:{maxOutputTokens:1600,temperature:0.5,thinkingConfig:{thinkingLevel:"MINIMAL"}}}),signal:AbortSignal.timeout(30000)});
+ if(!r.ok){let reason="";try{const body=await r.json();reason=String(body?.error?.details?.find((x:any)=>typeof x?.reason==="string")?.reason||"")}catch{}const f=failure(r.status,reason);console.warn("fieldhero-assistant Gemini failure",JSON.stringify({status:r.status,category:f.code}));return reply(f,503)}
+ const v=await r.json();const candidate=v.candidates?.[0];const answer=(candidate?.content?.parts||[]).filter((x:any)=>!x.thought&&typeof x.text==="string").map((x:any)=>x.text).join("\n").trim();
+ if(!answer)return reply({error:"Gemini returned no usable draft. Try a different fictional prompt.",code:"empty_response"},422);
+ return reply({answer,provider:"Gemini",truncated:candidate.finishReason==="MAX_TOKENS"});
+ }catch{return reply({error:"Gemini request failed. Check the connection or contact support."},503)}
+});
