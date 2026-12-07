@@ -2,14 +2,14 @@ import {createClient} from "npm:@supabase/supabase-js@2.105.0";
 const origin="https://fieldhero-drab.vercel.app";
 const headers={"Access-Control-Allow-Origin":origin,"Access-Control-Allow-Headers":"authorization,x-client-info,apikey,content-type","Access-Control-Allow-Methods":"POST,OPTIONS","Content-Type":"application/json","Cache-Control":"no-store"};
 const reply=(v:unknown,status=200)=>new Response(JSON.stringify(v),{status,headers});
-const model="gemini-3.5-flash-lite";
+const model="gemini-3.5-flash-lite",fallbackModel="gemini-3.1-flash-lite";
 const instructions="You are FieldHero's AI drafting assistant in a fictional-data test. Produce an editable draft only. Do not invent facts, prices, tax rates or financial performance. Use only supplied fictional information and ask for missing figures. Never claim to perform actions. Do not request sensitive, confidential or personal data.";
 function failure(status:number,reason:string){
  if(status===401||reason==="API_KEY_INVALID"||reason==="API_KEY_SERVICE_BLOCKED"||reason==="API_KEY_EXPIRED")return {error:"Gemini API key rejected. Check the GEMINI_API_KEY secret and its API restrictions.",code:"provider_auth"};
  if(status===429)return {error:"Gemini free-tier quota unavailable or exhausted. Check AI Studio usage and project limits. No paid fallback is used.",code:"rate_limit"};
  if(status===403||status===404)return {error:"Gemini model or free-tier project access unavailable. Check Google AI Studio project and model access.",code:"model_access"};
  if(status===400)return {error:"Gemini rejected the request. Check the API project configuration.",code:"request_config"};
- return {error:"Gemini temporarily unavailable. Try again later.",code:"provider_unavailable"};
+ return {error:"Google Gemini is currently overloaded or unavailable. FieldHero tried its available free models. Try again later or use a manual draft.",code:"provider_unavailable"};
 }
 Deno.serve(async req=>{
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers});
@@ -24,11 +24,22 @@ Deno.serve(async req=>{
  if(typeof d.business!=="string"||!["quotation","business summary","announcement","job plan"].includes(d.task)||typeof d.prompt!=="string"||!d.prompt.trim()||d.prompt.length>6000||d.fictionalOnly!==true)return reply({error:"Enter a fictional sample prompt and confirm Gemini testing consent."},400);
  const key=Deno.env.get("GEMINI_API_KEY")?.trim();if(!key)return reply({error:"Gemini is not configured. Add GEMINI_API_KEY to Supabase Edge Function Secrets."},503);
  const quota=await db.rpc("reserve_assistant_request",{p_business:d.business});if(quota.error)return reply({error:"An active Enterprise or trial manager workspace and available daily quota are required."},403);
- const r=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+model+":generateContent",{
- method:"POST",headers:{"x-goog-api-key":key,"Content-Type":"application/json"},body:JSON.stringify({systemInstruction:{parts:[{text:instructions}]},contents:[{role:"user",parts:[{text:d.task+": "+d.prompt}]}],generationConfig:{maxOutputTokens:1600,temperature:0.5,thinkingConfig:{thinkingLevel:"MINIMAL"}}}),signal:AbortSignal.timeout(30000)});
+ const requestModel=(m:string)=>fetch("https://generativelanguage.googleapis.com/v1beta/models/"+m+":generateContent",{
+ method:"POST",headers:{"x-goog-api-key":key,"Content-Type":"application/json"},body:JSON.stringify({systemInstruction:{parts:[{text:instructions}]},contents:[{role:"user",parts:[{text:d.task+": "+d.prompt}]}],generationConfig:{maxOutputTokens:1600,temperature:0.5,thinkingConfig:{thinkingLevel:"MINIMAL"}}}),signal:AbortSignal.timeout(8000)});
+ // Retry only explicit transient HTTP 503 responses, not timeouts or quota/auth failures.
+ // A single logical request reserves quota once. Keep all attempts on the same free-tier project.
+ let usedModel=model,r=await requestModel(model);
+ for(const next of [model,fallbackModel]){
+   if(r.status!==503)break;
+   console.warn("fieldhero-assistant Gemini transient failure",JSON.stringify({status:503,model:usedModel,next}));
+   await r.body?.cancel();
+   await new Promise(resolve=>setTimeout(resolve,next===model?1000:1500));
+   usedModel=next;
+   r=await requestModel(usedModel);
+ }
  if(!r.ok){let reason="";try{const body=await r.json();reason=String(body?.error?.details?.find((x:any)=>typeof x?.reason==="string")?.reason||"")}catch{}const f=failure(r.status,reason);console.warn("fieldhero-assistant Gemini failure",JSON.stringify({status:r.status,category:f.code}));return reply(f,503)}
  const v=await r.json();const candidate=v.candidates?.[0];const answer=(candidate?.content?.parts||[]).filter((x:any)=>!x.thought&&typeof x.text==="string").map((x:any)=>x.text).join("\n").trim();
  if(!answer)return reply({error:"Gemini returned no usable draft. Try a different fictional prompt.",code:"empty_response"},422);
- return reply({answer,provider:"Gemini",truncated:candidate.finishReason==="MAX_TOKENS"});
+ return reply({answer,provider:"Gemini",model:usedModel,truncated:candidate.finishReason==="MAX_TOKENS"});
  }catch{return reply({error:"Gemini request failed. Check the connection or contact support."},503)}
 });
