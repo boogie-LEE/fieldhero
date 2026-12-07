@@ -1,7 +1,7 @@
 import {PDFDocument,StandardFonts,rgb,type PDFPage,type PDFFont} from "pdf-lib";
 import {safeCompanyLogo} from "@/lib/company-logo";
 type Input={title:string;reference:string;business:string;customer:string;contact?:string;address?:string;logo?:string;dueDate?:string;currency:string;items:{description:string;qty:number;rate:number}[];subtotal:number;tax:number;total:number;paid?:number;notes?:string;bankDetails?:string};
-export async function downloadDocumentPDF(input:Input){
+export async function buildDocumentPDF(input:Input){
  const pdf=await PDFDocument.create();const normal=await pdf.embedFont(StandardFonts.Helvetica),bold=await pdf.embedFont(StandardFonts.HelveticaBold),blue=rgb(.08,.25,.55),ink=rgb(.1,.15,.23),muted=rgb(.36,.43,.52);
  const clean=(x:unknown)=>String(x??"").replace(/[\u2018\u2019]/g,"'").replace(/[\u201c\u201d]/g,'"').replace(/[\u2013\u2014]/g,"-").replace(/[^\x20-\x7e\xa0-\xff\n]/g,"?");const money=(v:number)=>input.currency+" "+Number(v||0).toFixed(2);
  let page:PDFPage,y=0;const text=(v:string,x:number,yy:number,size=10,font:PDFFont=normal,color=ink)=>page.drawText(clean(v).replace(/\n/g," "),{x,y:yy,size,font,color});
@@ -16,5 +16,8 @@ export async function downloadDocumentPDF(input:Input){
  for(const item of input.items||[]){const lines=wrap(item.description,245,10);for(let i=0;i<lines.length;i++){if(y<75){next();header()}text(lines[i],45,y);if(i===0){text(String(item.qty),310,y);text(money(item.rate),355,y,9);text(money(Number(item.qty)*Number(item.rate)),460,y,9)}y-=14}page!.drawLine({start:{x:40,y:y+5},end:{x:555,y:y+5},thickness:.5,color:rgb(.85,.89,.94)});y-=8}
  ensure(115);y-=12;for(const [label,val] of [["Subtotal",input.subtotal],["Tax",input.tax],["Total",input.total]] as [string,number][]){text(label,315,y,label==="Total"?13:10,bold,blue);text(money(val),435,y,label==="Total"?13:10,bold,blue);y-=22}if(input.paid!==undefined){block("Paid: "+money(input.paid));block("Balance: "+money(Math.max(0,input.total-input.paid)),12,bold)}if(input.notes){y-=8;block("Notes",12,bold);block(input.notes)}if(input.bankDetails){y-=8;block("Payment details",12,bold);block(input.bankDetails);block("Reference: "+input.reference)}
  const pages=pdf.getPages();for(let i=0;i<pages.length;i++){pages[i].drawText("FieldHero | "+(i+1)+" / "+pages.length,{x:42,y:28,size:9,font:normal,color:muted})}
- const bytes=await pdf.save(),url=URL.createObjectURL(new Blob([new Uint8Array(bytes)],{type:"application/pdf"}));const a=document.createElement("a");a.href=url;a.download=(input.title+"-"+input.reference).replace(/[^a-zA-Z0-9_-]/g,"_")+".pdf";a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
+ return pdf.save();
+}
+export async function downloadDocumentPDF(input:Input){
+ const bytes=await buildDocumentPDF(input),url=URL.createObjectURL(new Blob([new Uint8Array(bytes)],{type:"application/pdf"}));const a=document.createElement("a");a.href=url;a.download=(input.title+"-"+input.reference).replace(/[^a-zA-Z0-9_-]/g,"_")+".pdf";a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
 }
