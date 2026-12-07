@@ -1,0 +1,11 @@
+"use client";
+import {useEffect,useState} from "react";
+import AppShell from "@/components/AppShell";
+import {useWorkspace} from "@/lib/use-workspace";
+type Item={id:string;kind:string;state:string;created_at:string;updated_at:string};
+function Notifications(){const {workspace,manage,db,error}=useWorkspace();const [data,setData]=useState<{enabled:boolean;items:Item[]}|null>(null),[issue,setIssue]=useState(""),[busy,setBusy]=useState(false);
+async function load(){if(!workspace||!manage||busy)return;setBusy(true);try{const r=await db.rpc("whatsapp_queue_status",{p_business:workspace.id});if(r.error)throw Error(r.error.message);setData(r.data);setIssue("")}catch(e){setData(null);setIssue(e instanceof Error?e.message:"Unable to load notifications")}finally{setBusy(false)}}
+useEffect(()=>{void load()},[workspace,manage]);
+if(error)return <p role="alert">{error}</p>;if(!workspace)return <p>Loading workspace…</p>;if(!manage)return <p>Manager access required.</p>;
+return <div className="space-y-4"><h1 className="text-2xl font-bold">WhatsApp notifications</h1><section className="card p-4 space-y-3"><p>Automated appointment, completion and invoice notifications require customer opt-in and a verified business sender with approved templates.</p><p className="font-semibold">{data?.enabled?"Workspace enrolled — delivery requires provider and worker configuration":data?"Automation disabled — contact FieldHero support for sender onboarding":"Checking automation…"}</p><p className="text-xs text-slate-500">Accepted means the provider accepted a request; it does not confirm delivery. Review items need reconciliation and are never retried blindly.</p><button className="btn-secondary" disabled={busy} onClick={load}>{busy?"Refreshing…":"Refresh status"}</button></section>{issue&&<p role="alert">{issue}</p>}<section className="card p-4 space-y-2"><h2 className="font-semibold">Recent notification events</h2>{data?.items.length?data.items.map(x=><div key={x.id} className="border-t py-3 flex justify-between gap-3"><div><strong className="capitalize">{x.kind.replaceAll("_"," ")}</strong><p className="text-xs text-slate-500">{new Date(x.updated_at).toLocaleString()}</p></div><span className="capitalize">{x.state}</span></div>):<p>No notification events.</p>}</section></div>}
+export default function Page(){return <AppShell><Notifications/></AppShell>}
