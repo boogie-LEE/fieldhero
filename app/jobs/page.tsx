@@ -22,7 +22,7 @@ export default function JobsPage() {
   const supabase = createClient();
   const { push } = useToast();
   const role = useBusinessRole();
-  const canManage = role !== "employee";
+  const canManage = ["owner","admin","manager"].includes(role);
   const currency = useBusinessCurrency();
   const [loading, setLoading] = useState(true);
   const [items, setItems] = useState<Job[]>([]);
@@ -34,7 +34,8 @@ export default function JobsPage() {
   const [saving, setSaving] = useState(false);
   const [delTarget, setDelTarget] = useState<Job | null>(null);
   const [deleting, setDeleting] = useState(false);
-  const [filter, setFilter] = useState("all");
+  const [filter, setFilter] = useState("all"),[customerFilter,setCustomerFilter]=useState(""),[jobFilter,setJobFilter]=useState(""),[search,setSearch]=useState("");
+  useEffect(()=>{const q=new URLSearchParams(window.location.search);setCustomerFilter(q.get("customer")||"");setJobFilter(q.get("job")||"");if(q.get("view")==="active")setFilter("active")},[]);
   const [businessId, setBusinessId] = useState<string | null>(null);
   const [photoUrls, setPhotoUrls] = useState<Record<string, { before?: string; after?: string }>>({});
 
@@ -76,7 +77,8 @@ export default function JobsPage() {
   }
   useEffect(() => { load(); }, []);
 
-  function openNew() { setEditing(null); setForm({ ...empty, customer_id: customers[0]?.id || "" }); setModal(true); }
+  function openNew() { setEditing(null); setForm({ ...empty, customer_id: customerFilter||customers[0]?.id||"" }); setModal(true); }
+  useEffect(()=>{if(!loading&&canManage&&customers.length&&new URLSearchParams(window.location.search).get("new")==="1")openNew()},[loading,canManage,customerFilter]);
   function openEdit(j: Job) {
     setEditing(j);
     setForm({ ...empty, ...j, customer_id: j.customer_id, assigned_employee_id: j.assigned_employee_id || "" });
@@ -186,7 +188,7 @@ export default function JobsPage() {
     push(`${which === "before" ? "Before" : "After"} photo uploaded`);
   }
 
-  const filtered = items.filter((j) => filter === "all" || j.status === filter);
+  const filtered = items.filter(j=>(!customerFilter||j.customer_id===customerFilter)&&(!jobFilter||j.id===jobFilter)&&(filter==="all"||(filter==="active"?["scheduled","in-progress"].includes(j.status):j.status===filter))&&(!search.trim()||[j.title,j.description,customers.find(c=>c.id===j.customer_id)?.name,employees.find(e=>e.id===j.assigned_employee_id)?.name].some(x=>x?.toLowerCase().includes(search.toLowerCase()))));
 
   const profit = (j: Job) => {
     const revenue = Number(j.estimated_hours) * Number(j.labor_rate);
@@ -202,9 +204,9 @@ export default function JobsPage() {
           <h1 className="text-2xl font-bold tracking-tight">Jobs</h1>
           <p className="text-sm text-slate-500 mt-1">Track, schedule and approve work.</p>
         </div>
-        <button className="btn-primary self-start sm:self-auto" onClick={openNew} disabled={customers.length === 0}>
+        {canManage&&<button className="btn-primary self-start sm:self-auto" onClick={openNew} disabled={customers.length === 0}>
           <Plus className="h-4 w-4" /> New job
-        </button>
+        </button>}
       </div>
 
       {customers.length === 0 && !loading && (
@@ -213,8 +215,9 @@ export default function JobsPage() {
         </div>
       )}
 
+      <input className="input" placeholder="Search jobs, customers or staff" aria-label="Search jobs" value={search} onChange={e=>setSearch(e.target.value)}/>{(customerFilter||jobFilter)&&<button className="btn-secondary" onClick={()=>{setCustomerFilter("");setJobFilter("")}}>Clear linked record filter</button>}
       <div className="flex gap-1.5 overflow-x-auto pb-1 -mx-1 px-1">
-        {["all", "scheduled", "in-progress", "completed", "cancelled"].map((s) => (
+        {["all", "active", "scheduled", "in-progress", "completed", "cancelled"].map((s) => (
           <button key={s} onClick={() => setFilter(s)}
             className={`px-3 py-1.5 rounded-lg text-sm font-medium whitespace-nowrap transition ${
               filter === s ? "bg-brand-600 text-white" : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50"}`}>
@@ -259,7 +262,7 @@ export default function JobsPage() {
                   </div>}
                 </div>
 
-                <div className="grid grid-cols-2 gap-2 mt-3">
+                <div className="fh-job-photos grid grid-cols-2 gap-2 mt-3">
                   <PhotoBox label="Before" url={photoUrls[j.id]?.before} onUpload={(f) => uploadPhoto(j, "before", f)} />
                   <PhotoBox label="After" url={photoUrls[j.id]?.after} onUpload={(f) => uploadPhoto(j, "after", f)} />
                 </div>
