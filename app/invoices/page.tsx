@@ -1,5 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
+import {useWorkspace} from "@/lib/use-workspace";
+import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { Modal } from "@/components/ui/Modal";
 import { Confirm } from "@/components/ui/Confirm";
@@ -29,6 +31,9 @@ export default function InvoicesPage() {
   const { push } = useToast();
   const currency = useBusinessCurrency();
   const role = useBusinessRole();
+  const {workspace}=useWorkspace();
+  const [view,setView]=useState("all"),[customerFilter,setCustomerFilter]=useState(""),[invoiceFilter,setInvoiceFilter]=useState("");
+  useEffect(()=>{const q=new URLSearchParams(window.location.search);const v=q.get("view");setView(["outstanding","received","overdue","draft"].includes(v||"")?v!:"all");setCustomerFilter(q.get("customer")||"");setInvoiceFilter(q.get("invoice")||"")},[]);
   const taxSettings = useBusinessTax();
   const [loading, setLoading] = useState(true);
   const [customerError,setCustomerError]=useState("");
@@ -42,20 +47,21 @@ export default function InvoicesPage() {
   const [deleting, setDeleting] = useState(false);
 
   async function load() {
+    if(!workspace)return;
     const [i, c] = await Promise.all([
-      supabase.from("invoices").select("*").order("created_at", { ascending: false }),
-      supabase.from("customers").select("*").order("name"),
+      supabase.from("invoices").select("*").eq("business_id",workspace.id).order("created_at", { ascending: false }),
+      supabase.from("customers").select("*").eq("business_id",workspace.id).order("name"),
     ]);
     setItems((i.data || []).map((invoice) => ({
       ...invoice,
-      status: invoiceStatus(Number(invoice.total || 0), Number(invoice.amount_paid || 0), invoice.due_date),
+      status: ["draft","cancelled","void"].includes(invoice.status)?invoice.status:invoiceStatus(Number(invoice.total || 0), Number(invoice.amount_paid || 0), invoice.due_date),
     })));
     setCustomers(c.data || []);
     setCustomerError(c.error?.message || "");
     if(i.error) push(i.error.message,"error");
     setLoading(false);
   }
-  useEffect(() => { load(); }, []);
+  useEffect(() => { if(workspace)void load(); }, [workspace]);
 
   function openNew() {
     setEditing(null);
@@ -104,7 +110,8 @@ export default function InvoicesPage() {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) { setSaving(false); return; }
     const dueDate = form.due_date || null;
-    const status = invoiceStatus(calculatedTotal, amountPaid, dueDate);
+    const status = editing?.status==="draft"?"draft":invoiceStatus(calculatedTotal, amountPaid, dueDate);
+    if(status==="draft"&&amountPaid!==0){push("Issue the draft before recording payment.","error");setSaving(false);return;}
     const payload = {
       customer_id: form.customer_id,
       invoice_number: form.invoice_number,
@@ -122,7 +129,7 @@ export default function InvoicesPage() {
       if (error) push(error.message, "error");
       else { setItems((p) => p.map((x) => (x.id === editing.id ? { ...x, ...payload } : x))); push("Invoice updated"); setModal(false); }
     } else {
-      const { data, error } = await supabase.from("invoices").insert({ ...payload, user_id: user.id }).select().single();
+      const { data, error } = await supabase.from("invoices").insert({ ...payload, user_id: user.id, business_id:workspace?.id }).select().single();
       if (error) push(error.message, "error");
       else { setItems((p) => [data, ...p]); push("Invoice created"); setModal(false); }
     }
@@ -156,6 +163,8 @@ export default function InvoicesPage() {
     setDelTarget(null);
   }
 
+  const visible=items.filter(i=>(!customerFilter||i.customer_id===customerFilter)&&(!invoiceFilter||i.id===invoiceFilter)&&(view==="all"||(view==="draft"?i.status==="draft":!["draft","void","cancelled"].includes(i.status)&&(view==="received"?Number(i.amount_paid)>0:view==="overdue"?Number(i.total)>Number(i.amount_paid)&&!!i.due_date&&i.due_date<new Date().toLocaleDateString("en-CA"):Number(i.total)>Number(i.amount_paid)))));
+  async function issueDraft(i:Invoice){if(!window.confirm("Issue this reviewed invoice? This records an outstanding balance but does not send a message."))return;const status=invoiceStatus(Number(i.total),0,i.due_date);const r=await supabase.from("invoices").update({status}).eq("id",i.id).eq("status","draft").select("id").maybeSingle();if(r.error||!r.data)push(r.error?.message||"Draft changed; refresh","error");else{push("Invoice issued");await load()}}
   if (role === "loading") {
     return <div className="card h-40 animate-pulse" />;
   }
@@ -181,18 +190,19 @@ export default function InvoicesPage() {
         </button>
       </div>
 
+      <div className="flex flex-wrap gap-2" aria-label="Invoice filters">{[["all","All"],["outstanding","Outstanding"],["received","With payments"],["overdue","Overdue"],["draft","Drafts"]].map(([id,label])=><button type="button" key={id} aria-pressed={view===id} className={view===id?"btn-primary":"btn-secondary"} onClick={()=>setView(id)}>{label}</button>)}{(customerFilter||invoiceFilter)&&<button className="btn-secondary" onClick={()=>{setCustomerFilter("");setInvoiceFilter("");}}>Clear record filter</button>}</div>{view==="received"&&<p className="text-sm text-slate-500">Invoices with recorded payments, including partial payments. <Link href="/finance#payment-history" className="underline">Payment adjustment history (Pro)</Link></p>}
       {customerError && <div role="alert" className="card p-4 space-y-2"><p>Customers could not be loaded: {customerError}</p><button className="btn-secondary" onClick={load}>Retry</button></div>}
       {loading ? (
         <div className="space-y-2">{[...Array(3)].map((_, i) => <div key={i} className="card h-20 animate-pulse" />)}</div>
-      ) : items.length === 0 ? (
+      ) : visible.length === 0 ? (
         <div className="card">
-          <EmptyState icon={<Receipt className="h-6 w-6" />} title="No invoices yet" description="Create an invoice to bill your customers."
+          <EmptyState icon={<Receipt className="h-6 w-6" />} title="No matching invoices" description="Change the filter or create a new invoice."
             action={<button className="btn-primary" onClick={openNew} disabled={loading}><Plus className="h-4 w-4" /> New invoice</button>} />
         </div>
       ) : (
         <div>
           <ul className="grid grid-cols-1 xl:grid-cols-2 gap-4">
-            {items.map((i) => {
+            {visible.map((i) => {
               const c = customers.find((x) => x.id === i.customer_id);
               return (
                 <li key={i.id} className="card p-4 sm:p-5">
@@ -212,7 +222,7 @@ export default function InvoicesPage() {
                     </div>
                     <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 border-t border-slate-200 pt-4">
                       <button className="btn-secondary" onClick={async () => { const popup = window.open("", "_blank", "width=850,height=900"); if (!popup) { push("Allow popups to print this document", "error"); return; } popup.opener=null; const { data } = await supabase.from("businesses").select("name,email,phone,address,logo_url,bank_details").eq("id", i.business_id).maybeSingle(); if (!data) { popup.close(); push("Business details unavailable", "error"); return; } if (!printDocument({title:"Invoice", reference:i.invoice_number || "", customer:c?.name || "", business:data.name, logo:data.logo_url||undefined, bankDetails:data.bank_details||undefined, contact:[data.email,data.phone].filter(Boolean).join(" · "), address:data.address || undefined, dueDate:i.due_date || undefined, currency, items:i.line_items, subtotal:i.subtotal, tax:i.tax, total:i.total, paid:i.amount_paid },popup)) push("Allow popups to print this document", "error"); }}>Print / PDF</button><button className="btn-secondary" onClick={async()=>{try{const {data,error}=await supabase.from("businesses").select("name,email,phone,address,logo_url,bank_details").eq("id",i.business_id).single();if(error||!data)throw Error("Business details unavailable");await downloadDocumentPDF({title:"Invoice",reference:i.invoice_number||"",business:data.name,customer:c?.name||"",currency,contact:[data.email,data.phone].filter(Boolean).join(" · "),address:data.address||undefined,logo:data.logo_url||undefined,bankDetails:data.bank_details||undefined,items:i.line_items,subtotal:i.subtotal,tax:i.tax,total:i.total,paid:i.amount_paid,dueDate:i.due_date||undefined});push("PDF generated")}catch(e){push(e instanceof Error?e.message:"PDF download failed","error")}}}>Download PDF</button>
-                      {i.status !== "paid" && (
+                      {i.status==="draft"&&<button className="btn-primary" onClick={()=>issueDraft(i)}>Issue reviewed draft</button>}{!["paid","draft","void","cancelled"].includes(i.status) && (
                         <>
                           <button className="btn-secondary text-xs" onClick={() => reminder(i)}><Bell className="h-3.5 w-3.5" /> Remind</button>
                           <button className="btn-secondary text-xs text-emerald-700" onClick={() => { if(window.confirm("Record this invoice as fully paid? Only confirm if payment has actually been received.")) void markPaid(i); }}><CheckCircle2 className="h-3.5 w-3.5" /> Paid</button>
