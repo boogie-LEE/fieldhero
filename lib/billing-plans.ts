@@ -5,5 +5,5 @@ export const billingPlans = [
 ] as const;
 export type BillingPlanId = typeof billingPlans[number]["id"];
 export type BillingStatus={status:string;plan:BillingPlanId|"trial"|null;paid_plan:string|null;trial_ends_at:string|null;period_end:string|null;active:boolean;employee_limit:number|null;staff_count:number;pro:boolean;enterprise:boolean};
-export const proPages=["/messages","/leave","/scanner","/schedule","/analytics","/inventory","/timesheets","/portal-management","/signatures","/finance","/reports"];
+export const proPages=["/messages","/leave","/scanner","/schedule","/analytics","/inventory","/timesheets","/live-gps","/portal-management","/signatures","/finance","/reports"];
 export const featureForPage=(path:string)=>proPages.some(p=>path===p||path.startsWith(p+"/"))?"pro":(path==="/offline-workspace.html"||path==="/assistant")?"enterprise":"core";
