@@ -43,4 +43,11 @@ jobs:
           test "$(docker exec "$PG_CONTAINER" psql -U postgres -d recovered -Atc 'select title from jobs where id=1')" = 'Fictional job'
           test "$(docker exec "$PG_CONTAINER" psql -U postgres -d recovered -Atc "select relrowsecurity from pg_class where oid='jobs'::regclass")" = 't'
           cmp "$work/source/storage/job-photos/sample.bin" "$work/recovered/storage/job-photos/sample.bin"
+          # Corrupted/truncated encrypted archive must fail and leave no restored directory.
+          head -c 128 "$work/fixture.tar.gpg" > "$work/corrupt.gpg"
+          if python3 scripts/backup-archive.py verify "$work/corrupt.gpg" "$work/corrupt-restore"; then exit 1; fi
+          test ! -e "$work/corrupt-restore"
+          if python3 scripts/backup-archive.py pack "$work/source" "$work/fixture.tar.gpg" "$fingerprint"; then exit 1; fi
+          if python3 scripts/backup-archive.py verify "$work/fixture.tar.gpg" "$work/recovered"; then exit 1; fi
+          cmp "$work/source/storage/job-photos/sample.bin" "$work/recovered/storage/job-photos/sample.bin"
           echo 'Fictional PostgreSQL restore, RLS flag and file hash comparison passed. No production data used.'

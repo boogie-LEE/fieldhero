@@ -24,3 +24,6 @@ Operator sign-off, counsel review, payment sandbox/live verification, device tes
 
 ## Provider and attorney review evidence — 8 December 2026
 See provider-compliance-evidence.md for connected-project verification, provider terms and unresolved backup/plan settings. See attorney-review-brief.md for independent review scope and document links. No lawyer has been engaged or approval received. Owner confirmed telephone, postal address (postal code outstanding), Supabase Free plan and internal retention review targets on 8 December 2026. Vercel plan, address for service, actual backup arrangements and provider contracts remain unconfirmed. Latest public Play host checks and website build #366 passed; these do not establish legal compliance.
+
+## Review status (8 December 2026)
+Quotation enquiry sent to independent attorney from FieldHero business mailbox; no response found at latest check. No billable work authorized, no attorney approval obtained. Prior proprietor approval applies to specific retention review targets only. Store and payment documentation are candidates for review; merchant verification, provider commercial entitlement, data-transfer review and production restoration remain release gates. Do not remove draft markers or imply legal certification until written review and sign-off evidence exists.
