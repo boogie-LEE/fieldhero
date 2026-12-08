@@ -1,0 +1,6 @@
+# FieldHero Play Store submission draft
+Name: FieldHero
+Short description: Manage field jobs, customers, schedules, quotes and invoices in one app.
+Full description: FieldHero brings field service operations together for South African businesses. Sign in to your workspace to manage customer records, scheduled jobs, quotations, invoices and team activities. Authorized managers can review business activity and coordinate staff. Features depend on workspace permissions and access. Optional shift location sharing requires employee initiation and works only while the sharing page is visible. The Play app is consumption-only; no in-app subscription purchases.
+Category: Business. Support: fieldherosa@gmail.com. Privacy: https://fieldhero-drab.vercel.app/privacy. Account deletion: https://fieldhero-drab.vercel.app/account-deletion.
+CI artifact fieldhero-store-preview-screenshots captures real browser demo, login and deletion pages. Preview only. Before submission capture signed Play app dashboard, jobs, customer list, schedule, quotes, invoices and security on a real device with fictional records. Data safety disclosures must reflect actual providers, permissions, data use, retention and deletion. No real records in screenshots. No claims of approval.
