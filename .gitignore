@@ -5,3 +5,19 @@ out
 .env*.local
 .DS_Store
 *.log
+
+# Local secrets and operational exports (not a security boundary)
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.gpg
+*.tar.gpg
+*.dump
+play-output/
+play-listing-preview/
+play-origin-preview/
+supabase/.temp/

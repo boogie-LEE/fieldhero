@@ -12,6 +12,15 @@ export async function updateSession(request: NextRequest) {
   if (["/api/payments/webhook","/robots.txt","/sitemap.xml","/offline.html","/offline-notebook.js","/offline-workspace.html","/offline-workspace.js","/offline-assistant.html","/offline-assistant.js","/sw.js","/manifest.webmanifest","/.well-known/assetlinks.json","/customer-portal","/api/customer-portal"].includes(request.nextUrl.pathname)) return NextResponse.next();
   if (["/","/pricing","/demo","/privacy","/terms","/paia","/account-deletion","/play-access","/.well-known/fieldhero-play.json","/install","/download","/download/android-status","/download/qr","/social-preview","/pwa-icons/192","/pwa-icons/512","/pwa-icons/maskable"].includes(request.nextUrl.pathname)) return NextResponse.next();
   if (request.nextUrl.pathname === "/industries" || /^\/industries\/(plumbing|electrical|cleaning|maintenance)$/.test(request.nextUrl.pathname)) return NextResponse.next();
+  const path = request.nextUrl.pathname;
+  const isLoginOrSignup = path === "/login" || path === "/signup";
+  const isPublicAuthRoute =
+    isLoginOrSignup ||
+    path === "/privacy" || path === "/terms" || path === "/pricing" || path === "/demo" ||
+    path === "/forgot-password" ||
+    path === "/accept-invite" ||
+    path === "/auth/callback";
+
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const supabaseKey =
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
@@ -21,7 +30,7 @@ export async function updateSession(request: NextRequest) {
     console.error(
       "FieldHero Supabase configuration is missing. Set NEXT_PUBLIC_SUPABASE_URL and a public Supabase key."
     );
-    return NextResponse.next({ request });
+    return isPublicAuthRoute ? NextResponse.next({ request }) : new NextResponse("Authentication service unavailable", {status:503});
   }
 
   let response = NextResponse.next({ request });
@@ -49,20 +58,15 @@ export async function updateSession(request: NextRequest) {
     if (error) console.error("FieldHero session refresh failed:", error.message);
     user = data.user;
   } catch (error) {
-    console.error("FieldHero could not contact Supabase during session refresh:", error);
-    return NextResponse.next({ request });
+    console.error("FieldHero could not contact Supabase during session refresh");
+    if(isPublicAuthRoute) return response;
+    const url=request.nextUrl.clone();url.pathname="/login";url.search="";
+    if(path.startsWith("/api/") || !["GET","HEAD"].includes(request.method)) return NextResponse.json({error:"Authentication unavailable"},{status:503});
+    return NextResponse.redirect(url);
   }
 
-  const path = request.nextUrl.pathname;
-  const isLoginOrSignup = path === "/login" || path === "/signup";
-  const isPublicAuthRoute =
-    isLoginOrSignup ||
-    path === "/privacy" || path === "/terms" || path === "/pricing" || path === "/demo" ||
-    path === "/forgot-password" ||
-    path === "/accept-invite" ||
-    path === "/auth/callback";
-
   if (!user && !isPublicAuthRoute && path !== "/") {
+    if(path.startsWith("/api/") || !["GET","HEAD"].includes(request.method)) return NextResponse.json({error:"Authentication required"},{status:401});
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.search = "";
