@@ -1,0 +1,16 @@
+name: FieldHero repository metrics
+on:
+  push:
+    branches: [main]
+    paths: ['scripts/source-metrics.py', '.github/workflows/source-metrics.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  count:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - name: Count tracked source lines
+        run: python3 scripts/source-metrics.py
