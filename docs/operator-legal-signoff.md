@@ -21,3 +21,6 @@ Information Officer registration recorded from certificate; confirm QR/register 
 
 ## Release authorisation
 Operator sign-off, counsel review, payment sandbox/live verification, device tests and complete CI are separate gates. Keep commercial status pending until required gates have evidence. No signatures or registrations have been fabricated. Official guidance: https://inforegulator.org.za/portal-posts/ ; https://inforegulator.org.za/paia/ ; https://inforegulator.org.za/guidance-notes/ ; https://www.gov.za/documents/electronic-communications-and-transactions-act ; https://www.gov.za/documents/consumer-protection-act .
+
+## Provider and attorney review evidence — 8 December 2026
+See provider-compliance-evidence.md for connected-project verification, provider terms and unresolved backup/plan settings. See attorney-review-brief.md for independent review scope and document links. No lawyer has been engaged or approval received. Owner must confirm telephone, postal address, address for service, exact retention review targets and actual provider settings. Latest public Play host checks and website build #366 passed; these do not establish legal compliance.
