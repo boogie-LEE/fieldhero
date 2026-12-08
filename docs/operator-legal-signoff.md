@@ -10,8 +10,8 @@ Status: supplier details provided by operator; remaining operational and legal a
 - Head of private body: Augustin Sthembisile Phiri. Information Officer registration certificate supplied by proprietor: 2026-074552, private organisation / sole proprietorship, issued 8 December 2026; appointment date 28 October 2026. Certificate read, independent register verification not performed. Store original privately.
 - VAT status: not registered, as stated by operator. No VAT charged on own subscriptions: R199 / R499 / R999 per business/month.
 - Cancellation, refund and complaints process: contact business email; detailed policy and approval outstanding.
-- Approved data retention periods and backup deletion arrangements:
-- Date approved, approver and legal reviewer:
+- Retention policy prepared under proprietor's broad instruction, 8 December 2026: see docs/retention-policy.md; numerical targets, provider evidence, backup expiry and exact owner acknowledgement still required. No blanket purge.
+- Date approved, approver and legal reviewer: formal final commercial approval and independent legal review outstanding; no signature fabricated.
 
 ## Policies for review
 Review app/privacy/page.tsx and app/terms/page.tsx with the confirmed information. Provide a clear supplier identity and contact route before checkout; disclose full recurring price, payment frequency and cancellation rights. Preserve mandatory consumer rights under CPA and ECTA as applicable to the customer and transaction. Do not publish unsupported refund exclusions, legal claims or guaranteed service availability. Do not claim certification by the Information Regulator.

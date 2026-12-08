@@ -1,0 +1,23 @@
+# FieldHero internal retention and legal operating policy — 8 December 2026
+Status: operating policy prepared at proprietor's broad instruction to implement legal and retention controls. The numerical internal review targets below are selected by the assistant for adoption, not independent legal advice or evidence of statutory compliance. Proprietor must review exact targets, provider contracts, backup settings and exceptions; no blanket deletion is authorized. Do not sign for the proprietor or imply a lawyer has approved this.
+Owner: Augustin Sthembisile Phiri, Information Officer reference 2026-074552. Applies to FieldHero's own responsible-party records and its operator handling on customer instructions.
+
+## Retention schedule
+| Category | Trigger and target | Handling |
+|---|---|---|
+| Own tax and transaction evidence | At least five years from submission of relevant tax return, or applicable alternative statutory trigger | Retain necessary financial evidence only; hold longer for audits, objections, appeals and lawful requirements. Not a rule for every app record. |
+| Own ordinary support correspondence | Review 12 months after closure | Delete or minimize when no longer needed; preserve open disputes, required evidence and legal holds. |
+| Own access/erasure and incident case files | Review 24 months after closure | Keep minimum decision and reporting evidence only if justified; restrict access. Longer hold where required. |
+| Own security/operational logs | Target 90-day review after event, earlier if purpose ends | Verify each provider's actual configuration; preserve incident evidence as required. Do not promise automatic expiry. |
+| Account profile and recovery | Active account; verified deletion or end of necessary processing | Revoke sessions, resolve associated personal records, delete or lawfully restrict; target acknowledge within two business days and review within 30 calendar days, not a statutory POPIA deadline or guarantee of complete deletion. |
+| Live shift GPS | Only latest point; hidden after two minutes without updates; scheduled cleanup every five minutes; remove on stop/clock-out | Existing implementation; distinguish attendance history and device cached copies. |
+| Attendance, employees, customer records, jobs, invoices, chats, files | Customer-defined lawful purposes, agreed written retention and closure instructions | No universal purge; assist responsible business; statutory employment/tax rules may apply to that business. |
+| Backups and replicas | Verify provider plan, actual expiry, access and restoration procedure before committing any exact period | Restrict retained backup data; upon restore reapply deletion/restriction records before ordinary access. |
+| Offline exports/downloads | Until no longer required by authorized recipient | Inform users to remove locally; FieldHero cannot remotely erase all exported copies. |
+| Marketing choices | While necessary to honour choice and demonstrate lawful messaging | Minimal suppression record where justified; no unrelated marketing. |
+
+POPIA s14 requires purpose-limited retention and destruction/deletion/de-identification as soon as reasonably practicable after authorized retention ends, subject to applicable exceptions. Apply restriction where required. Reference: https://popia.co.za/section-14-retention-and-restriction-of-records/ ; SARS https://www.sars.gov.za/client-segments/record-keeping/ .
+## Monthly procedure
+Review each category, record purpose, applicable lawful basis, actual dates, hold owner and review date, processor retention evidence, deletion method and evidence. Do not publish private evidence in the repository. Approve every real deletion individually; dry-run first, verify ownership, identity, no orphaning, data exports, subscription closure and downstream copies. Never delete another customer's records because an individual asks. If legal hold applies, restrict access and periodically reassess. Log completion or exception and communicate reasons to requester.
+## Legal review and approval boundaries
+Internal policy is not a legal opinion. Commercial terms, full section 51 manual, supplier contact telephone and postal address, employment/location assessment, operator contracts, section 72 transfer grounds and backups still require confirmation. Use current applicable statutory time limits; internal 30-day target must not postpone a shorter deadline. Consumer statutory refund rights remain intact. No launch approval until real controls and provider evidence pass. Maintain private signed acceptance by proprietor after reviewing numerical targets; never fabricate signature, legal counsel or certificate of compliance.
