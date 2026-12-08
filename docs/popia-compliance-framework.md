@@ -6,7 +6,7 @@ Owner: Augustin Sthembisile Phiri, registered Information Officer, ref 2026-0745
 |---|---|---|
 | Accountability | Officer owns review and request process; business customers determine lawful workspace use | Certificate supplied; approve framework |
 | Processing limitation | Minimum necessary account/operational data, role checks, optional GPS | Confirm legal basis for each purpose; no unnecessary special data |
-| Purpose specification | Privacy notice, record-specific retention | Set and test retention schedules; document statutory exceptions |
+| Purpose specification | Privacy notice, record-specific retention | Owner approved internal review targets 8 December 2026; test retention implementation and document statutory exceptions |
 | Further processing limitation | No unrelated reuse; fictional-only free-tier AI | Review new features before activation |
 | Information quality | Verified user and authorised correction | Document correction and notification procedure |
 | Openness | Privacy notice, PAIA draft, officer contact | Approve complete section 18 notices, staff notices and PAIA manual |

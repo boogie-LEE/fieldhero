@@ -6,11 +6,11 @@ Status: supplier details provided by operator; remaining operational and legal a
 - Entity type: sole proprietor.
 - Company registration number: not applicable; not incorporated.
 - Business/service address supplied for publication: Portion 80 DoornKloof, Magaliesburg, R24, Gauteng, South Africa.
-- Public support and privacy email: fieldherosa@gmail.com (operator reports account created). Business telephone and postal address: confirmation outstanding.
+- Public support and privacy email: fieldherosa@gmail.com (operator reports account created). Business telephone: +27 81 872 6322 (081 872 6322). Postal address: Portion 80 DoornKloof, Magaliesburg (postal code not supplied). Owner confirmed 8 December 2026.
 - Head of private body: Augustin Sthembisile Phiri. Information Officer registration certificate supplied by proprietor: 2026-074552, private organisation / sole proprietorship, issued 8 December 2026; appointment date 28 October 2026. Certificate read, independent register verification not performed. Store original privately.
 - VAT status: not registered, as stated by operator. No VAT charged on own subscriptions: R199 / R499 / R999 per business/month.
 - Cancellation, refund and complaints process: contact business email; detailed policy and approval outstanding.
-- Retention policy prepared under proprietor's broad instruction, 8 December 2026: see docs/retention-policy.md; numerical targets, provider evidence, backup expiry and exact owner acknowledgement still required. No blanket purge.
+- Retention policy prepared under proprietor's broad instruction, 8 December 2026: see docs/retention-policy.md; internal review targets expressly approved by proprietor 8 December 2026; provider evidence, backup expiry and implementation testing still required. No blanket purge.
 - Date approved, approver and legal reviewer: formal final commercial approval and independent legal review outstanding; no signature fabricated.
 
 ## Policies for review
@@ -23,4 +23,4 @@ Information Officer registration recorded from certificate; confirm QR/register 
 Operator sign-off, counsel review, payment sandbox/live verification, device tests and complete CI are separate gates. Keep commercial status pending until required gates have evidence. No signatures or registrations have been fabricated. Official guidance: https://inforegulator.org.za/portal-posts/ ; https://inforegulator.org.za/paia/ ; https://inforegulator.org.za/guidance-notes/ ; https://www.gov.za/documents/electronic-communications-and-transactions-act ; https://www.gov.za/documents/consumer-protection-act .
 
 ## Provider and attorney review evidence — 8 December 2026
-See provider-compliance-evidence.md for connected-project verification, provider terms and unresolved backup/plan settings. See attorney-review-brief.md for independent review scope and document links. No lawyer has been engaged or approval received. Owner must confirm telephone, postal address, address for service, exact retention review targets and actual provider settings. Latest public Play host checks and website build #366 passed; these do not establish legal compliance.
+See provider-compliance-evidence.md for connected-project verification, provider terms and unresolved backup/plan settings. See attorney-review-brief.md for independent review scope and document links. No lawyer has been engaged or approval received. Owner confirmed telephone, postal address (postal code outstanding), Supabase Free plan and internal retention review targets on 8 December 2026. Vercel plan, address for service, actual backup arrangements and provider contracts remain unconfirmed. Latest public Play host checks and website build #366 passed; these do not establish legal compliance.
