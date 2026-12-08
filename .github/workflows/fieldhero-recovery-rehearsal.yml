@@ -1,0 +1,46 @@
+name: FieldHero fictional backup recovery rehearsal
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['scripts/backup-archive.py', '.github/workflows/fieldhero-recovery-rehearsal.yml']
+permissions:
+  contents: read
+jobs:
+  recovery:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: fictional_ci_password_only
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Back up and restore fictional database and file
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          umask 077
+          export GNUPGHOME="$(mktemp -d)"
+          work="$(mktemp -d)"
+          trap 'rm -rf "$GNUPGHOME" "$work"' EXIT
+          mkdir -p "$work/source/storage/job-photos"
+          gpg --batch --pinentry-mode loopback --passphrase '' --quick-generate-key 'FieldHero fictional CI backup' default default 1d
+          fingerprint="$(gpg --batch --with-colons --list-keys | awk -F: '$1=="fpr" {print $10; exit}')"
+          docker exec "$PG_CONTAINER" createdb -U postgres fixture
+          docker exec "$PG_CONTAINER" psql -U postgres -d fixture -v ON_ERROR_STOP=1 -c "CREATE TABLE jobs(id int primary key, title text not null); ALTER TABLE jobs ENABLE ROW LEVEL SECURITY; INSERT INTO jobs VALUES (1,'Fictional job');"
+          docker exec "$PG_CONTAINER" pg_dump -U postgres -d fixture --format=plain > "$work/source/database.sql"
+          printf 'Fictional photo bytes, not customer information' > "$work/source/storage/job-photos/sample.bin"
+          python3 scripts/backup-archive.py pack "$work/source" "$work/fixture.tar.gpg" "$fingerprint"
+          python3 scripts/backup-archive.py verify "$work/fixture.tar.gpg" "$work/recovered"
+          docker exec "$PG_CONTAINER" createdb -U postgres recovered
+          docker exec -i "$PG_CONTAINER" psql -U postgres -d recovered -v ON_ERROR_STOP=1 < "$work/recovered/database.sql"
+          test "$(docker exec "$PG_CONTAINER" psql -U postgres -d recovered -Atc 'select title from jobs where id=1')" = 'Fictional job'
+          test "$(docker exec "$PG_CONTAINER" psql -U postgres -d recovered -Atc "select relrowsecurity from pg_class where oid='jobs'::regclass")" = 't'
+          cmp "$work/source/storage/job-photos/sample.bin" "$work/recovered/storage/job-photos/sample.bin"
+          echo 'Fictional PostgreSQL restore, RLS flag and file hash comparison passed. No production data used.'

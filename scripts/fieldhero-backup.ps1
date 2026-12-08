@@ -1,0 +1,59 @@
+# Operator-only, run on a trusted PC. Never execute in public CI with real records.
+# Requires Python 3.12+, GnuPG, Docker, Supabase CLI, AWS CLI and verified encrypted external volume.
+param(
+ [Parameter(Mandatory=$true)][string]$EncryptedBackupDirectory,
+ [Parameter(Mandatory=$true)][string]$RecipientFingerprint,
+ [switch]$ConfirmEncryptedVolume,
+ [switch]$ConfirmCoordinatedBackupWindow
+)
+$ErrorActionPreference="Stop"
+if(!$ConfirmEncryptedVolume -or !$ConfirmCoordinatedBackupWindow){throw "Confirm encrypted volume and a coordinated no-write backup window first."}
+$root=(Resolve-Path (Join-Path $PSScriptRoot "..")).Path
+$dest=(Resolve-Path $EncryptedBackupDirectory).Path
+if($dest.StartsWith($root,[System.StringComparison]::OrdinalIgnoreCase)){throw "Backup destination must be outside the repository."}
+if($RecipientFingerprint -notmatch '^[a-fA-F0-9]{40,64}$'){throw "Supply only your verified public GPG fingerprint."}
+foreach($cmd in @("supabase","aws","python","gpg")){if(!(Get-Command $cmd -ErrorAction SilentlyContinue)){throw "Install $cmd first."}}
+$ref="wohuhobdkzvbfmmkdbfl"
+$linked=Join-Path $root "supabase/.temp/project-ref"
+if(!(Test-Path $linked) -or (Get-Content $linked -Raw).Trim() -ne $ref){throw "Link the CLI to the FieldHero project first; verify the project reference."}
+function Invoke-Checked([string]$Program,[string[]]$Arguments){
+ & $Program @Arguments
+ if($LASTEXITCODE -ne 0){throw "$Program failed. Do not treat this run as a backup."}
+}
+$stamp=[DateTime]::UtcNow.ToString("yyyyMMddTHHmmssZ")
+$staging=Join-Path $dest ("staging-"+[guid]::NewGuid().ToString("N"))
+$archive=Join-Path $dest "fieldhero-$stamp.tar.gpg"
+New-Item -ItemType Directory $staging | Out-Null
+Push-Location $root
+try{
+ Invoke-Checked "supabase" @("db","dump","--linked","-f",(Join-Path $staging "roles.sql"),"--role-only")
+ Invoke-Checked "supabase" @("db","dump","--linked","-f",(Join-Path $staging "schema.sql"))
+ Invoke-Checked "supabase" @("db","dump","--linked","-f",(Join-Path $staging "data.sql"),"--use-copy","--data-only","-x","storage.buckets_vectors","-x","storage.vector_indexes")
+ foreach($name in @("roles.sql","schema.sql","data.sql")){if(!(Test-Path (Join-Path $staging $name))){throw "Missing database dump: $name"}}
+ $endpoint="https://$ref.supabase.co/storage/v1/s3"
+ $s3=@("--profile","fieldhero-backup","--region","eu-west-3","--endpoint-url",$endpoint)
+ $buckets=& aws @s3 s3api list-buckets --query "Buckets[].Name" --output json
+ if($LASTEXITCODE -ne 0){throw "Cannot list buckets; do not treat backup as complete."}
+ $names=@(ConvertFrom-Json ($buckets -join [Environment]::NewLine))
+ if($names.Count -ne 1 -or $names[0] -ne "job-photos"){throw "Storage inventory changed; review backup scope before continuing."}
+ $files=Join-Path $staging "storage/job-photos";New-Item -ItemType Directory -Force $files | Out-Null
+ $before=& aws @s3 s3api list-objects-v2 --bucket job-photos --output json
+ if($LASTEXITCODE -ne 0){throw "Cannot inventory objects."}
+ Invoke-Checked "aws" ($s3+@("s3","sync","s3://job-photos",$files,"--only-show-errors"))
+ $after=& aws @s3 s3api list-objects-v2 --bucket job-photos --output json
+ if($LASTEXITCODE -ne 0 -or ($before -join "") -ne ($after -join "")){throw "Object inventory changed; retry during a consistent backup window."}
+ $objectInfo=ConvertFrom-Json ($before -join [Environment]::NewLine)
+ $objects=@($objectInfo.Contents | Where-Object {$_ -ne $null})
+ $local=@(Get-ChildItem -LiteralPath $files -Recurse -File)
+ if($objects.Count -ne $local.Count){throw "File count mismatch."}
+ $expectedBytes=($objects | Measure-Object -Property Size -Sum).Sum
+ $actualBytes=($local | Measure-Object -Property Length -Sum).Sum
+ if([long]$expectedBytes -ne [long]$actualBytes){throw "File size mismatch."}
+ $before | Set-Content -Encoding utf8 (Join-Path $staging "storage-inventory.json")
+ "Project: $ref; UTC: $stamp; database dumps and file bytes; settings and provider secrets separate." | Set-Content (Join-Path $staging "backup-info.txt")
+ Invoke-Checked "python" @((Join-Path $PSScriptRoot "backup-archive.py"),"pack",$staging,$archive,$RecipientFingerprint)
+ Write-Host "Backup encrypted locally. Run archive verification into a NEW directory on the encrypted volume and test recovery in isolation before marking complete."
+}finally{
+ Pop-Location
+ if(Test-Path $staging){Remove-Item -LiteralPath $staging -Recurse -Force}
+}
