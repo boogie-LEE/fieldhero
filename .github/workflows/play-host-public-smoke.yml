@@ -1,0 +1,29 @@
+name: FieldHero Play public host smoke
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  public-smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check Play origin without any Vercel authentication
+        env:
+          HOST: https://fieldhero-play.vercel.app
+        run: |
+          set -euo pipefail
+          curl -fsS --max-time 20 "$HOST/.well-known/fieldhero-play.json" | jq -e '.consumptionOnly == true and .package == "za.co.fieldhero.app"'
+          for route in pricing subscriptions payments download install demo admin; do
+            code=$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' "$HOST/$route")
+            [[ "$code" == 307 || "$code" == 308 ]]
+          done
+          for route in privacy account-deletion; do
+            curl -fsS --max-time 20 "$HOST/$route" -o /tmp/fh-page.html
+            grep -q '2026-074552' /tmp/fh-page.html
+          done
+          code=$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d '{}' "$HOST/api/payments/webhook")
+          [[ "$code" == 403 ]]
+          echo 'Public host marker, routes, privacy, deletion and blocked webhook passed.'
