@@ -63,3 +63,23 @@ jobs:
           deno-version: v2.x
       - name: Type-check invitation, subscription billing and WhatsApp functions
         run: deno check --node-modules-dir=auto supabase/functions/invite-employee/index.ts supabase/functions/subscription-billing/index.ts supabase/functions/whatsapp-worker/index.ts
+
+  play-consumption:
+    runs-on: ubuntu-24.04
+    env:
+      NEXT_PUBLIC_FIELDHERO_PLAY_MODE: '1'
+      NEXT_PUBLIC_SUPABASE_URL: https://fieldhero-build-check.supabase.co
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: build-check-placeholder
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install --no-audit --no-fund
+      - run: npm run build
+      - run: |
+          npm run start -- --hostname 127.0.0.1 --port 3000 > /tmp/play-start.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for attempt in {1..40}; do curl -fsS http://127.0.0.1:3000/.well-known/fieldhero-play.json >/dev/null && break; sleep 1; done
+          node tests/play-consumption.cjs

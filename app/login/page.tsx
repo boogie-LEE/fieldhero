@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import {playMode} from "@/lib/play-mode";
 import { createClient } from "@/lib/supabase/client";
 import { getAuthErrorMessage } from "@/lib/supabase/config";
 import { Fingerprint, Sparkles } from "lucide-react";
@@ -105,7 +106,7 @@ export default function LoginPage() {
             </Link>
           </div>
         </section>
-        <nav aria-label="Public pages" className="mt-7 flex flex-wrap justify-center gap-x-8 gap-y-4 text-sm text-slate-600"><Link href="/">Home</Link><Link href="/pricing">Pricing</Link><Link href="/privacy">Privacy</Link></nav>
+        <nav aria-label="Public pages" className="mt-7 flex flex-wrap justify-center gap-x-8 gap-y-4 text-sm text-slate-600"><Link href="/">Home</Link>{!playMode&&<Link href="/pricing">Pricing</Link>}<Link href="/account-deletion">Account deletion</Link><Link href="/privacy">Privacy</Link></nav>
       </div>
     </main>
   );

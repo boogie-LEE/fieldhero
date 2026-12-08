@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import {playMode} from "@/lib/play-mode";
 import { createClient } from "@/lib/supabase/client";
 import { getAuthErrorMessage } from "@/lib/supabase/config";
 import { Sparkles } from "lucide-react";
@@ -69,7 +70,7 @@ export default function SignupPage() {
         <section className="card p-6 sm:p-9">
           <h1 className="text-2xl font-bold tracking-tight">Create your business workspace</h1>
           <p className="text-sm text-slate-500 mt-3">
-            Start your private business workspace with a 7-day free trial, all available modules and up to 15 staff. No credit card required.
+            {playMode?"Create your FieldHero account. Access depends on your workspace permissions.":"Start your private business workspace with a 7-day free trial, all available modules and up to 15 staff. No credit card required."}
           </p>
           <form onSubmit={onSubmit} className="mt-8 space-y-6">
             <div>
@@ -134,7 +135,7 @@ export default function SignupPage() {
             Already have an account? <Link href="/login" className="fh-public-secondary w-full mt-4">Log in</Link>
           </p>
         </section>
-        <nav aria-label="Public pages" className="mt-7 flex flex-wrap justify-center gap-x-8 gap-y-4 text-sm text-slate-600"><Link href="/">Home</Link><Link href="/pricing">Pricing</Link><Link href="/privacy">Privacy</Link></nav>
+        <nav aria-label="Public pages" className="mt-7 flex flex-wrap justify-center gap-x-8 gap-y-4 text-sm text-slate-600"><Link href="/">Home</Link>{!playMode&&<Link href="/pricing">Pricing</Link>}<Link href="/account-deletion">Account deletion</Link><Link href="/privacy">Privacy</Link></nav>
       </div>
     </main>
   );

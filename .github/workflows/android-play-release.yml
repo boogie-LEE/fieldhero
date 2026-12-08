@@ -1,0 +1,65 @@
+name: FieldHero signed Google Play bundle
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  signed-bundle:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    environment: play-release
+    timeout-minutes: 25
+    env:
+      FH_PLAY_BUILD: '1'
+      FH_PLAY_HOST: ${{ vars.FH_PLAY_HOST }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools'
+      - name: Verify separate consumption-only origin
+        run: |
+          set -euo pipefail
+          [[ "$FH_PLAY_HOST" =~ ^[a-z0-9][a-z0-9.-]*\.[a-z]{2,}$ ]]
+          [[ "$FH_PLAY_HOST" != fieldhero-drab.vercel.app ]]
+          curl -fsS --max-time 15 "https://$FH_PLAY_HOST/.well-known/fieldhero-play.json" | jq -e '.consumptionOnly == true and .package == "za.co.fieldhero.app"'
+          for route in pricing subscriptions payments download; do
+            code=$(curl -sS --max-time 15 -o /dev/null -w '%{http_code}' "https://$FH_PLAY_HOST/$route")
+            [[ "$code" == 307 || "$code" == 308 ]]
+          done
+      - name: Install Android SDK
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+      - name: Build and verify signed upload bundle
+        env:
+          KEYSTORE_B64: ${{ secrets.FH_ANDROID_KEYSTORE_B64 }}
+          FH_ANDROID_STORE_PASSWORD: ${{ secrets.FH_ANDROID_STORE_PASSWORD }}
+          FH_ANDROID_KEY_ALIAS: ${{ secrets.FH_ANDROID_KEY_ALIAS }}
+          FH_ANDROID_KEY_PASSWORD: ${{ secrets.FH_ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$KEYSTORE_B64" && test -n "$FH_ANDROID_STORE_PASSWORD" && test -n "$FH_ANDROID_KEY_ALIAS" && test -n "$FH_ANDROID_KEY_PASSWORD"
+          umask 077
+          export FH_ANDROID_KEYSTORE="$RUNNER_TEMP/fieldhero-upload.jks"
+          trap 'rm -f "$FH_ANDROID_KEYSTORE"' EXIT
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$FH_ANDROID_KEYSTORE"
+          gradle -p android :app:bundleRelease :app:lintRelease --no-daemon
+          mkdir -p play-output
+          cp android/app/build/outputs/bundle/release/app-release.aab play-output/fieldhero-1.0.2-play.aab
+          LC_ALL=C jarsigner -verify play-output/fieldhero-1.0.2-play.aab | tee /tmp/fieldhero-verify.log
+          grep -q 'jar verified' /tmp/fieldhero-verify.log
+          keytool -exportcert -rfc -keystore "$FH_ANDROID_KEYSTORE" -storepass:env FH_ANDROID_STORE_PASSWORD -alias "$FH_ANDROID_KEY_ALIAS" > play-output/upload-certificate.pem
+          keytool -printcert -file play-output/upload-certificate.pem > play-output/upload-certificate-info.txt
+          (cd play-output && sha256sum fieldhero-1.0.2-play.aab > fieldhero-1.0.2-play.aab.sha256)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fieldhero-play-signed-upload
+          path: play-output/
+          if-no-files-found: error
+          retention-days: 7
