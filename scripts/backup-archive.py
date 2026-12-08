@@ -15,7 +15,7 @@ def inventory(root):
     for p in sorted(root.rglob("*")):
         if p.is_symlink(): raise ValueError("Symlinks not permitted in backup")
         rel=p.relative_to(root).as_posix()
-        if any(c in rel for c in ("\\\\",":","\x00")): raise ValueError("Unsafe cross-platform path")
+        if any(c in rel for c in ("\\",":","\x00")): raise ValueError("Unsafe cross-platform path")
         if p.is_file(): files[p.relative_to(root).as_posix()]=sha256(p)
     return files
 
@@ -53,7 +53,7 @@ def verify(archive, destination):
         with tarfile.open(plain,"r") as t:
             members=t.getmembers()
             names=[m.name for m in members]
-            if len(names)!=len(set(names)) or len(names)!=len({n.casefold() for n in names}) or any(not m.isfile() or Path(m.name).is_absolute() or ".." in Path(m.name).parts or any(c in m.name for c in ("\\\\",":","\x00")) for m in members):
+            if len(names)!=len(set(names)) or len(names)!=len({n.casefold() for n in names}) or any(not m.isfile() or Path(m.name).is_absolute() or ".." in Path(m.name).parts or any(c in m.name for c in ("\\",":","\x00")) for m in members):
                 raise ValueError("Unsafe or duplicate archive member")
             t.extractall(root,filter="data")
         mf=root/"manifest.json";manifest=json.loads(mf.read_text(encoding="utf-8"));mf.unlink()
