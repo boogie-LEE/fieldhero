@@ -93,6 +93,7 @@ Deno.serve(async req=>{
  try{
  const client=db(),u=await client.auth.getUser(token);if(u.error||!u.data.user?.email)return reply({error:"Sign in required"},401);
  const user=u.data.user;
+ const email=user.email?.trim().toLowerCase();if(!email)return reply({error:"Verified email required"},401);
  let d;try{d=JSON.parse(raw)}catch{return reply({error:"Invalid request"},400)}
  if(!isUUID(d?.business))return reply({error:"Invalid workspace"},400);
  const m=await client.from("business_members").select("role").eq("business_id",d.business).eq("user_id",user.id).maybeSingle();
@@ -106,13 +107,13 @@ Deno.serve(async req=>{
  return reply({ready,pending:pending.data?.user_id===user.id?{reference:pending.data.reference,plan:pending.data.plan}:null,pendingElsewhere:!!pending.data&&pending.data.user_id!==user.id,linked:!!link.data});
  }
  if(d.action==="initialize"){
- if(!isPlan(d.plan))return reply({error:"Invalid plan"},400);
- await validatePlan(d.plan);
- const r=await client.rpc("reserve_subscription_checkout",{p_user:user.id,p_business:d.business,p_plan:d.plan,p_provider_plan:planCode(d.plan),p_reference:"fh-sub-"+crypto.randomUUID()});
+ const plan:unknown=d.plan;if(!isPlan(plan))return reply({error:"Invalid plan"},400);
+ await validatePlan(plan);
+ const r=await client.rpc("reserve_subscription_checkout",{p_user:user.id,p_business:d.business,p_plan:plan,p_provider_plan:planCode(plan),p_reference:"fh-sub-"+crypto.randomUUID()});
  if(r.error)return reply({error:r.error.message},409);
  const reserved=r.data;
  if(reserved.existing){if(reserved.url)return reply({url:checkoutURL(reserved.url)});return reply({error:"A previous checkout needs reconciliation. Contact support before trying again."},409)}
- const t=await gateway("/transaction/initialize",{email:user.email.toLowerCase(),amount:plans[d.plan],currency:"ZAR",reference:reserved.reference,plan:planCode(d.plan),channels:["card"],callback_url:origin+"/subscriptions",metadata:JSON.stringify({purpose:"fieldhero_subscription",business_id:d.business,user_id:user.id})});
+ const t=await gateway("/transaction/initialize",{email,amount:plans[plan],currency:"ZAR",reference:reserved.reference,plan:planCode(plan),channels:["card"],callback_url:origin+"/subscriptions",metadata:JSON.stringify({purpose:"fieldhero_subscription",business_id:d.business,user_id:user.id})});
  if(t.reference!==reserved.reference)throw Error("Checkout reference mismatch");
  const url=checkoutURL(t.authorization_url);
  const saved=await client.from("subscription_checkout_attempts").update({checkout_url:url}).eq("reference",reserved.reference).eq("state","pending");if(saved.error)throw saved.error;
