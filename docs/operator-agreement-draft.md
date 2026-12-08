@@ -1,5 +1,5 @@
 # FieldHero data processing / operator agreement — draft for review
-Parties: [verified FieldHero legal supplier] (operator) and [customer legal entity] (responsible party). Effective date: [agreed]. Do not execute until blanks and schedules are completed and both parties approve.
+Parties: Augustin Sthembisile Phiri trading as FieldHero (sole proprietor, operator), Portion 80 DoornKloof, Magaliesburg, R24, Gauteng, South Africa; fieldherosa@gmail.com and [customer legal entity] (responsible party). Effective date: [agreed]. Do not execute until blanks and schedules are completed and both parties approve.
 
 1. Scope. Provide the contracted workspace management service on documented customer instructions. Customer determines the purposes and lawfulness of its employee and customer records; FieldHero separately acts as responsible party for its own account, billing and service administration. No sale or unrelated marketing use of workspace records.
 2. Data and instructions. Categories include user and customer contact details, job and scheduling records, invoice/payment references, documents, optional attendance and foreground location data. Avoid unnecessary special personal information. Access limited to authorised personnel; notify customer if an instruction appears unlawful.
