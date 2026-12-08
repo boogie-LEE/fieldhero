@@ -5,6 +5,8 @@ type Workspace={id:string;role:string;currency:string;name:string;taxRate:number
 type Client=ReturnType<typeof createClient>;
 // Share only concurrent requests, never persist authenticated results across sessions.
 const pending=new WeakMap<Client,Promise<Workspace>>();
+const invalidation=new WeakSet<Client>();
+function invalidateOnce(db:Client){if(invalidation.has(db))return;invalidation.add(db);pending.delete(db);queueMicrotask(()=>invalidation.delete(db));}
 function loadWorkspace(db:Client):Promise<Workspace>{
  const existing=pending.get(db);if(existing)return existing;
  const request=(async()=>{const {data:{user},error:authError}=await db.auth.getUser();if(authError||!user)throw Error("Sign in again.");
@@ -15,6 +17,6 @@ function loadWorkspace(db:Client):Promise<Workspace>{
  })();pending.set(db,request);void request.then(()=>{if(pending.get(db)===request)pending.delete(db)},()=>{if(pending.get(db)===request)pending.delete(db)});return request;
 }
 export function useWorkspace(){const db=useMemo(()=>createClient(),[]);const [workspace,setWorkspace]=useState<Workspace|null>(null),[error,setError]=useState("");
- useEffect(()=>{let active=true,seq=0;const refresh=()=>{const id=++seq;void loadWorkspace(db).then(w=>{if(active&&id===seq){setError("");setWorkspace(w)}},e=>{if(active&&id===seq){setWorkspace(null);setError(e.message)}})};const changed=()=>{pending.delete(db);refresh()};refresh();window.addEventListener("fh-business-updated",changed);return()=>{active=false;window.removeEventListener("fh-business-updated",changed)}},[db]);
+ useEffect(()=>{let active=true,seq=0;const refresh=()=>{const id=++seq;void loadWorkspace(db).then(w=>{if(active&&id===seq){setError("");setWorkspace(w)}},e=>{if(active&&id===seq){setWorkspace(null);setError(e.message)}})};const changed=()=>{invalidateOnce(db);refresh()};refresh();window.addEventListener("fh-business-updated",changed);return()=>{active=false;window.removeEventListener("fh-business-updated",changed)}},[db]);
  return {db,workspace,error,manage:!!workspace&&["owner","admin","manager"].includes(workspace.role)};
 }

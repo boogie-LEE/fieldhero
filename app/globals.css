@@ -14,7 +14,7 @@ body {
 
 @layer components {
   .btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition-all disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap;
+    @apply inline-flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap;
   }
   .btn-primary { @apply btn bg-brand-600 text-white hover:bg-brand-700 active:scale-[.98]; }
   .btn-secondary { @apply btn bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 active:scale-[.98]; }
@@ -67,36 +67,29 @@ body {
 
 /* Keep form dialogs inside the visible viewport, including when the keyboard opens. */
 .fh-modal-layer{position:fixed;top:0;left:0;right:0;height:100dvh;z-index:100;display:flex;align-items:center;justify-content:center;padding:12px;box-sizing:border-box;overflow:hidden}
-.fh-modal-panel{position:relative;display:flex;flex-direction:column;width:100%;max-width:640px;max-height:100%;min-height:0;border-radius:16px;overflow:hidden;outline:none;animation:fh-dialog-enter 340ms ease-out both}
+.fh-modal-panel{position:relative;display:flex;flex-direction:column;width:100%;max-width:640px;max-height:100%;min-height:0;border-radius:16px;overflow:hidden;outline:none;animation:fh-dialog-enter 180ms ease-out both}
 .fh-modal-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:20px;scroll-padding:16px;-webkit-overflow-scrolling:touch}
 .fh-modal-panel footer{padding-bottom:max(12px,env(safe-area-inset-bottom))}
 @media(max-width:767px){.fh-modal-layer{align-items:flex-start;padding: max(8px,env(safe-area-inset-top)) 8px 8px}.fh-modal-panel{max-height:100%;border-radius:14px}.fh-modal-body{padding:16px}.fh-modal-panel footer .btn{flex:1 1 auto;white-space:normal}.fh-modal-panel input,.fh-modal-panel select,.fh-modal-panel textarea{font-size:16px}}
 @keyframes fh-dialog-enter{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
 @media(prefers-reduced-motion:no-preference){
- html{scroll-behavior:smooth}
- .fieldhero-page{animation:fieldhero-fade 420ms ease-out both}
- .card,.btn,.fieldhero-nav{transition:background-color 280ms ease,border-color 280ms ease,box-shadow 320ms ease,transform 280ms ease}
- @media(hover:hover){.fieldhero-page .card:hover{box-shadow:0 5px 20px rgb(15 23 42 / .07)}}
- @supports(animation-timeline:view()){
-  .fieldhero-page .card{animation:fh-scroll-reveal 1s linear both;animation-timeline:view();animation-range:entry 0% entry 25%}
- }
+ .btn,.fieldhero-nav{transition:background-color 140ms ease,border-color 140ms ease,color 140ms ease,transform 140ms ease}
 }
-@keyframes fh-scroll-reveal{from{opacity:.85;translate:0 6px}to{opacity:1;translate:0 0}}
 @media(prefers-reduced-motion:reduce){.fh-modal-panel,.fieldhero-page .card{animation:none!important}}
 
 .fh-public,.fh-auth{background:radial-gradient(ellipse at 90% 5%,#dbeafe 0,transparent 45%),#f8fafc;color:#0f172a}
-.fh-public-primary,.fh-public-secondary{display:inline-flex;align-items:center;justify-content:center;gap:10px;padding:14px 22px;min-height:50px;border-radius:12px;font-weight:600;text-align:center;transition:background .25s,box-shadow .25s,transform .25s}
+.fh-public-primary,.fh-public-secondary{display:inline-flex;align-items:center;justify-content:center;gap:10px;padding:14px 22px;min-height:50px;border-radius:12px;font-weight:600;text-align:center;transition:background-color 150ms,transform 150ms}
 .fh-public-primary{background:#2563eb;color:white;box-shadow:0 5px 15px #2563eb22}.fh-public-primary:hover{background:#1d4ed8}.fh-public-secondary{border:1px solid #cbd5e1;background:white;color:#0f172a}.fh-public-secondary:hover{background:#eff6ff}
 .fh-auth .card{border-radius:24px;box-shadow:0 18px 65px #0f172a0c}.fh-auth .input{min-height:48px;border-radius:10px}.fh-auth .label{font-size:13px}.fh-auth .btn{min-height:48px;border-radius:12px}
-@media(prefers-reduced-motion:no-preference){.fh-hero,.fh-auth .card{animation:fieldhero-enter .55s ease-out both}.fh-hero-preview{animation:fieldhero-enter .75s ease-out both}}
+@media(prefers-reduced-motion:no-preference){.fh-hero-preview{animation:fieldhero-enter 220ms ease-out both}}
 .fh-dark .fh-public,.fh-dark .fh-auth{background:radial-gradient(ellipse at 90% 0%,#1e3a5f,transparent 50%),#0f172a;color:#e2e8f0}.fh-dark .fh-public-secondary{background:#1e293b;color:#e2e8f0;border-color:#475569}
 
 /* Spacious accessible account controls on narrow displays */
 .fh-app-header{min-height:76px;padding-top:env(safe-area-inset-top);padding-bottom:10px;padding-top:calc(10px + env(safe-area-inset-top))}
-.fh-header-action{display:grid;place-items:center;width:46px;height:46px;flex-shrink:0;border:1px solid #e2e8f0;border-radius:14px;transition:background .25s ease}
+.fh-header-action{display:grid;place-items:center;width:46px;height:46px;flex-shrink:0;border:1px solid #e2e8f0;border-radius:14px;transition:background-color 150ms ease}
 .fh-header-action:hover{background:#eff6ff}
 .fh-theme-select{min-height:46px;max-width:112px;flex-shrink:0;border-radius:12px}
-.fh-profile-trigger{display:flex;align-items:center;gap:7px;min-height:48px;padding:2px;flex-shrink:0;border-radius:16px;transition:background .25s ease}
+.fh-profile-trigger{display:flex;align-items:center;gap:7px;min-height:48px;padding:2px;flex-shrink:0;border-radius:16px;transition:background-color 150ms ease}
 .fh-profile-avatar{display:grid;place-items:center;width:46px;height:46px;background:#2563eb;color:#fff;font-weight:700;font-size:19px;border-radius:50%;box-shadow:0 0 0 3px #dbeafe}
 .fh-profile-trigger:hover{background:#eff6ff}
 .fh-dark .fh-header-action{border-color:#475569}
@@ -141,3 +134,9 @@ body{line-height:1.55}
 
 /* Compact field workflow */
 .fh-metric-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:10px}.fh-metric{display:flex;align-items:center;gap:12px;padding:14px;min-width:0;min-height:72px}.fh-metric:hover{border-color:#93b4ee}.fh-metric-icon{width:36px;height:36px;display:grid;place-items:center;border-radius:10px;flex-shrink:0}.fh-metric-value{font-size:clamp(16px,2vw,21px);font-weight:700;line-height:1.3;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}.fh-nav-group{border-top:1px solid #e2e8f0;margin-top:8px;padding-top:4px}.fh-nav-group-trigger{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:11px 12px;font-size:13px;font-weight:600;text-align:left;min-height:44px}.fh-dark .fh-nav-group{border-color:#334155}.fh-profile-trigger{min-height:44px}.fh-dark .fh-metric-icon{background:#334155;color:#cbd5e1}@media(max-width:767px){.fh-app-header{min-height:calc(56px + env(safe-area-inset-top))!important;padding:4px 12px 4px;padding-top:calc(4px + env(safe-area-inset-top));gap:8px}.fh-profile-avatar{width:36px;height:36px}.fh-header-action{width:40px;height:44px}.fh-bottom{padding-top:2px;padding-bottom:calc(2px + env(safe-area-inset-bottom))}.fh-bottom a,.fh-bottom button{gap:2px;min-height:44px}.fh-bottom svg{width:18px;height:18px}main:has(> .fieldhero-page){padding:12px 12px calc(60px + env(safe-area-inset-bottom))}.fh-metric-grid{grid-template-columns:1fr;gap:7px}.fh-metric{padding:9px 12px;min-height:58px}.fh-trial-notice p{font-size:12px}.fh-trial-notice .btn{min-height:36px}.fieldhero-page .btn{min-height:44px}.fh-job-photos button{max-height:112px}.fh-install-prompt{bottom:calc(58px + env(safe-area-inset-bottom))!important;right:12px!important;max-width:calc(100vw - 24px)}}
+
+/* Release accessibility and motion: no entrance delay on interactive content. */
+.fh-public :is(a,button):focus-visible,.fieldhero-page :is(a,button,input,select,textarea):focus-visible{outline:2px solid #2563eb;outline-offset:2px}
+.fh-public .grid>*{min-width:0}.fh-public h1,.fh-public h2{overflow-wrap:break-word}.fh-public .card{min-width:0;overflow-wrap:break-word}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){.fh-public-primary:active,.fh-public-secondary:active,.btn:not(:disabled):active{transform:translateY(1px)}}
+@media(prefers-reduced-motion:reduce){.fh-hero-preview,.fh-modal-panel,.fieldhero-page,.fieldhero-overlay{animation:none!important}.fh-sidebar,.btn,.fh-public-primary,.fh-public-secondary{transition:none!important}}

@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -30,6 +30,7 @@ jobs:
         run: |
           node --check public/offline-workspace.js
           node --check public/offline-notebook.js
+          node --check public/offline-assistant.js
           node --check public/sw.js
           node --test tests/*.test.cjs
       - name: Build application
@@ -52,7 +53,7 @@ jobs:
           node tests/browser-smoke.cjs
 
   edge-function:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -60,5 +61,5 @@ jobs:
         uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
-      - name: Type-check employee invitation function
-        run: deno check supabase/functions/invite-employee/index.ts supabase/functions/whatsapp-worker/index.ts
+      - name: Type-check invitation, subscription billing and WhatsApp functions
+        run: deno check supabase/functions/invite-employee/index.ts supabase/functions/subscription-billing/index.ts supabase/functions/whatsapp-worker/index.ts
