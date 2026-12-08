@@ -62,4 +62,4 @@ jobs:
         with:
           deno-version: v2.x
       - name: Type-check invitation, subscription billing and WhatsApp functions
-        run: deno check supabase/functions/invite-employee/index.ts supabase/functions/subscription-billing/index.ts supabase/functions/whatsapp-worker/index.ts
+        run: deno check --node-modules-dir=auto supabase/functions/invite-employee/index.ts supabase/functions/subscription-billing/index.ts supabase/functions/whatsapp-worker/index.ts
