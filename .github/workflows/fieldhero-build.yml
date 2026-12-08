@@ -1,6 +1,7 @@
 name: FieldHero build
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - main
@@ -8,6 +9,10 @@ on:
   pull_request:
     branches:
       - main
+
+concurrency:
+  group: fieldhero-web-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
