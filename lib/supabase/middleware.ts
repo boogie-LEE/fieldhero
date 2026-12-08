@@ -4,7 +4,7 @@ import { NextResponse, type NextRequest } from "next/server";
 export async function updateSession(request: NextRequest) {
   // Webhook authenticates its own signed requests; public SEO files contain no private data.
   if (["/api/payments/webhook","/robots.txt","/sitemap.xml","/offline.html","/offline-notebook.js","/offline-workspace.html","/offline-workspace.js","/offline-assistant.html","/offline-assistant.js","/sw.js","/manifest.webmanifest","/.well-known/assetlinks.json","/customer-portal","/api/customer-portal"].includes(request.nextUrl.pathname)) return NextResponse.next();
-  if (["/","/pricing","/demo","/privacy","/terms","/paia","/install","/social-preview","/pwa-icons/192","/pwa-icons/512","/pwa-icons/maskable"].includes(request.nextUrl.pathname)) return NextResponse.next();
+  if (["/","/pricing","/demo","/privacy","/terms","/paia","/install","/download","/download/android-status","/download/qr","/social-preview","/pwa-icons/192","/pwa-icons/512","/pwa-icons/maskable"].includes(request.nextUrl.pathname)) return NextResponse.next();
   if (request.nextUrl.pathname === "/industries" || /^\/industries\/(plumbing|electrical|cleaning|maintenance)$/.test(request.nextUrl.pathname)) return NextResponse.next();
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const supabaseKey =

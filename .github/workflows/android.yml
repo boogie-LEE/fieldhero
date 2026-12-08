@@ -12,7 +12,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
@@ -37,3 +37,41 @@ jobs:
             android/app/build/outputs/apk/debug/*.apk
             android/app/build/outputs/bundle/release/*.aab
           if-no-files-found: error
+      - name: Prepare verified public pilot APK
+        run: |
+          mkdir -p public-pilot
+          cp android/app/build/outputs/apk/debug/app-debug.apk public-pilot/fieldhero-1.0.1-test.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs public-pilot/fieldhero-1.0.1-test.apk
+          (cd public-pilot && sha256sum fieldhero-1.0.1-test.apk > fieldhero-1.0.1-test.apk.sha256)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fieldhero-public-pilot
+          path: public-pilot/
+          if-no-files-found: error
+
+  publish-pilot:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: fieldhero-public-pilot
+          path: public-pilot
+      - name: Publish immutable versioned test prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TARGET: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          tag="android-v1.0.1-test"
+          (cd public-pilot && sha256sum -c fieldhero-1.0.1-test.apk.sha256)
+          if gh release view "$tag" --json isDraft,isPrerelease,assets > /tmp/fieldhero-release.json 2>/dev/null; then
+            jq -e '.isDraft == false and .isPrerelease == true and ([.assets[].name] | index("fieldhero-1.0.1-test.apk") != null and index("fieldhero-1.0.1-test.apk.sha256") != null)' /tmp/fieldhero-release.json
+            echo "Existing pilot release preserved; never overwrite the versioned binary."
+          else
+            gh release create "$tag" public-pilot/fieldhero-1.0.1-test.apk public-pilot/fieldhero-1.0.1-test.apk.sha256 --target "$RELEASE_TARGET" --prerelease --title "FieldHero Android 1.0.1 — public pilot test" --notes "Android 7.0+ Trusted Web Activity test APK, debug-signed, not a production release or Play Store listing. Test with fictional records; browser UI may be visible until Digital Asset Links is configured. Future signed builds may require uninstalling this test package. Web installation is recommended for normal use. SHA-256 checksum included."
+          fi
