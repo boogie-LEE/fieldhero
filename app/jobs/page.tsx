@@ -5,6 +5,7 @@ import {useRouter} from "next/navigation";
 import {useWorkspace} from "@/lib/use-workspace";
 import {whatsappLink} from "@/lib/whatsapp";
 import { Modal } from "@/components/ui/Modal";
+import {useRecordDraft} from "@/components/RecordDrafts";
 import { Confirm } from "@/components/ui/Confirm";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { useToast } from "@/components/ui/Toast";
@@ -35,6 +36,7 @@ export default function JobsPage() {
   const [modal, setModal] = useState(false);
   const [editing, setEditing] = useState<Job | null>(null);
   const [form, setForm] = useState<any>(empty);
+  const draft=useRecordDraft("job",modal&&!editing,form);
   const [saving, setSaving] = useState(false);
   const [delTarget, setDelTarget] = useState<Job | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -49,7 +51,7 @@ export default function JobsPage() {
     const workspaceId=workspace?.id;
     if(!workspaceId)return;
     const [j,c,e]=await Promise.all([
-      supabase.from("jobs").select("*").eq("business_id",workspaceId).order("created_at",{ascending:false}),
+      (jobFilter?supabase.from("jobs").select("*").eq("business_id",workspaceId).eq("id",jobFilter):supabase.from("jobs").select("*").eq("business_id",workspaceId)).order("created_at",{ascending:false}),
       supabase.from("customers").select("id,user_id,business_id,name,email,phone,address,whatsapp_opt_in,created_at").eq("business_id",workspaceId).order("name"),
       supabase.from("employees").select("id,user_id,business_id,name,role,hourly_rate,active,created_at").eq("business_id",workspaceId).order("name")
     ]);
@@ -62,10 +64,10 @@ export default function JobsPage() {
     if(c.error||e.error)push(c.error?.message||e.error?.message||"Related records unavailable","error");
     setLoading(false);
   }
-  useEffect(() => { if(workspace?.id)void load(); }, [workspace?.id]);
+  useEffect(() => { if(workspace?.id)void load(); }, [workspace?.id,jobFilter]);
 
   useEffect(()=>{const create=()=>{if(canManage&&customers.length>0)openNew();else push("Add a customer or check your workspace permissions first.","error")};window.addEventListener("fh-create-record",create);return()=>window.removeEventListener("fh-create-record",create)},[canManage,customers,customerFilter,push]);
-  function openNew() { setEditing(null); setForm({ ...empty, customer_id: customerFilter||customers[0]?.id||"" }); setModal(true); }
+  function openNew() { setEditing(null); setForm(draft.restore({ ...empty, customer_id: customerFilter||customers[0]?.id||"" })); setModal(true); }
   useEffect(()=>{if(!loading&&canManage&&customers.length&&new URLSearchParams(window.location.search).get("new")==="1")openNew()},[loading,canManage,customerFilter]);
   function openEdit(j: Job) {
     setEditing(j);
@@ -95,7 +97,7 @@ export default function JobsPage() {
     } else {
       const { data, error } = await supabase.from("jobs").insert({ ...payload, user_id: user.id,business_id:businessId }).select().single();
       if (error) push(error.message, "error");
-      else { setItems((p) => [data, ...p]); push("Job created"); setModal(false); }
+      else { setItems((p) => [data, ...p]); draft.clear();push("Job created"); setModal(false); }
     }
     setSaving(false);
   }
@@ -278,7 +280,7 @@ export default function JobsPage() {
       )}
 
       {canManage && <Modal open={modal} onClose={() => setModal(false)} title={editing ? "Edit job" : "New job"}
-        footer={<><button className="btn-secondary" onClick={() => setModal(false)}>Cancel</button>
+        footer={<>{!editing&&<button className="btn-secondary" disabled={saving} onClick={()=>{draft.clear();setModal(false)}}>Discard draft</button>}<button className="btn-secondary" onClick={() => setModal(false)}>{editing?"Cancel":"Keep draft & close"}</button>
           <button className="btn-primary" onClick={save} disabled={saving || !form.title || !form.customer_id}>{saving ? "Saving..." : "Save"}</button></>}>
         <div className="space-y-3">
           <div><label className="label">Title *</label><input className="input" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></div>

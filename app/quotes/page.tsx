@@ -4,6 +4,7 @@ import {useWorkspace} from "@/lib/use-workspace";
 import Link from "next/link";
 import {useRouter} from "next/navigation";
 import { Modal } from "@/components/ui/Modal";
+import {useRecordDraft} from "@/components/RecordDrafts";
 import { Confirm } from "@/components/ui/Confirm";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { useToast } from "@/components/ui/Toast";
@@ -25,11 +26,14 @@ export default function QuotesPage() {
   const role = useBusinessRole();
   const taxSettings = useBusinessTax();
   const [loading, setLoading] = useState(true);
+  const [recordFilter,setRecordFilter]=useState("");
+  useEffect(()=>{setRecordFilter(new URLSearchParams(window.location.search).get("quote")||"")},[]);
   const [items, setItems] = useState<Quote[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [modal, setModal] = useState(false);
   const [editing, setEditing] = useState<Quote | null>(null);
   const [form, setForm] = useState<any>(empty);
+  const draft=useRecordDraft("quote",modal&&!editing,form);
   const [saving, setSaving] = useState(false);
   const [delTarget, setDelTarget] = useState<Quote | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -37,7 +41,7 @@ export default function QuotesPage() {
   async function load() {
     if(!workspace)return;
     const [q, c] = await Promise.all([
-      supabase.from("quotes").select("*").eq("business_id",workspace.id).order("created_at", { ascending: false }),
+      (recordFilter?supabase.from("quotes").select("*").eq("business_id",workspace.id).eq("id",recordFilter):supabase.from("quotes").select("*").eq("business_id",workspace.id)).order("created_at", { ascending: false }),
       supabase.from("customers").select("id,user_id,business_id,name,email,created_at").eq("business_id",workspace.id).order("name"),
     ]);
     if(q.error||c.error){push(q.error?.message||c.error?.message||"Unable to load quotes","error");setLoading(false);return;}
@@ -45,13 +49,13 @@ export default function QuotesPage() {
     setCustomers(c.data || []);
     setLoading(false);
   }
-  useEffect(() => { if(workspace?.id)void load(); }, [workspace?.id]);
+  useEffect(() => { if(workspace?.id)void load(); }, [workspace?.id,recordFilter]);
   useEffect(()=>{if(!loading&&customers.length&&new URLSearchParams(window.location.search).get("new")==="1"&&!modal)openNew()},[loading,customers.length]);
 
   useEffect(()=>{const create=()=>{if(["owner","admin","manager"].includes(role)&&customers.length>0)openNew();else push("Add a customer or check your workspace permissions first.","error")};window.addEventListener("fh-create-record",create);return()=>window.removeEventListener("fh-create-record",create)},[role,customers,push]);
   function openNew() {
     setEditing(null);
-    setForm({ ...empty, quote_number: "Q-"+crypto.randomUUID().slice(0,8).toUpperCase(), customer_id: customers[0]?.id || "", line_items: [{ description: "", qty: 1, rate: 0 }] });
+    setForm(draft.restore({ ...empty, quote_number: "Q-"+crypto.randomUUID().slice(0,8).toUpperCase(), customer_id: customers[0]?.id || "", line_items: [{ description: "", qty: 1, rate: 0 }] }));
     setModal(true);
   }
   function openEdit(q: Quote) {
@@ -99,7 +103,7 @@ export default function QuotesPage() {
     } else {
       const { data, error } = await supabase.from("quotes").insert({ ...payload, user_id: user.id,business_id:workspace.id }).select().single();
       if (error) push(error.message, "error");
-      else { setItems((p) => [data, ...p]); push("Quote created"); setModal(false); }
+      else { setItems((p) => [data, ...p]); draft.clear();push("Quote created"); setModal(false); }
     }
     setSaving(false);
   }
@@ -163,6 +167,7 @@ export default function QuotesPage() {
         </button>
       </div>
 
+      {recordFilter&&<button className="btn-secondary" onClick={()=>setRecordFilter("")}>Show all quotations</button>}
       {!loading&&!customers.length&&<div className="card p-4 text-sm">Add a customer before creating a quote. <Link href="/customers?new=1" className="underline text-blue-600">Add customer</Link></div>}
       {loading ? (
         <div className="space-y-2">{[...Array(3)].map((_, i) => <div key={i} className="card h-20 animate-pulse" />)}</div>
@@ -201,7 +206,7 @@ export default function QuotesPage() {
       )}
 
       <Modal open={modal} onClose={() => setModal(false)} title={editing ? "Edit quote" : "New quote"}
-        footer={<><button className="btn-secondary" onClick={() => setModal(false)}>Cancel</button>
+        footer={<>{!editing&&<button className="btn-secondary" disabled={saving} onClick={()=>{draft.clear();setModal(false)}}>Discard draft</button>}<button className="btn-secondary" onClick={() => setModal(false)}>{editing?"Cancel":"Keep draft & close"}</button>
           <button className="btn-primary" onClick={save} disabled={saving || !form.customer_id}>{saving ? "Saving..." : "Save quote"}</button></>}>
         <div className="space-y-3">
           <div className="grid grid-cols-2 gap-3">

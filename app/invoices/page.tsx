@@ -5,6 +5,7 @@ import Link from "next/link";
 import {whatsappLink} from "@/lib/whatsapp";
 import { createClient } from "@/lib/supabase/client";
 import { Modal } from "@/components/ui/Modal";
+import {useRecordDraft} from "@/components/RecordDrafts";
 import { Confirm } from "@/components/ui/Confirm";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { useToast } from "@/components/ui/Toast";
@@ -42,6 +43,7 @@ export default function InvoicesPage() {
   const [modal, setModal] = useState(false);
   const [editing, setEditing] = useState<Invoice | null>(null);
   const [form, setForm] = useState<any>(empty);
+  const draft=useRecordDraft("invoice",modal&&!editing,form);
   const [saving, setSaving] = useState(false);
   const [delTarget, setDelTarget] = useState<Invoice | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -49,7 +51,7 @@ export default function InvoicesPage() {
   async function load() {
     if(!workspace)return;
     const [i, c] = await Promise.all([
-      supabase.from("invoices").select("*").eq("business_id",workspace.id).order("created_at", { ascending: false }),
+      (invoiceFilter?supabase.from("invoices").select("*").eq("business_id",workspace.id).eq("id",invoiceFilter):supabase.from("invoices").select("*").eq("business_id",workspace.id)).order("created_at", { ascending: false }),
       supabase.from("customers").select("id,user_id,business_id,name,email,phone,whatsapp_opt_in,created_at").eq("business_id",workspace.id).order("name"),
     ]);
     setItems((i.data || []).map((invoice) => ({
@@ -61,18 +63,18 @@ export default function InvoicesPage() {
     if(i.error) push(i.error.message,"error");
     setLoading(false);
   }
-  useEffect(() => { if(workspace)void load(); }, [workspace]);
+  useEffect(() => { if(workspace)void load(); }, [workspace,invoiceFilter]);
 
   useEffect(()=>{if(!loading&&customers.length&&new URLSearchParams(window.location.search).get("new")==="1"&&!modal)openNew()},[loading,customers.length]);
   useEffect(()=>{const create=()=>{if(["owner","admin","manager"].includes(role)&&customers.length>0)openNew();else push("Add a customer or check your workspace permissions first.","error")};window.addEventListener("fh-create-record",create);return()=>window.removeEventListener("fh-create-record",create)},[role,customers,push]);
   function openNew() {
     setEditing(null);
     const due = new Date(); due.setDate(due.getDate() + 14);
-    setForm({
+    setForm(draft.restore({
       ...empty, invoice_number: "INV-"+crypto.randomUUID().slice(0,8).toUpperCase(),
       customer_id: customers[0]?.id || "", line_items: [{ description: "", qty: 1, rate: 0 }],
       due_date: due.toISOString().slice(0, 10),
-    });
+    }));
     setModal(true);
   }
   function openEdit(i: Invoice) {
@@ -133,7 +135,7 @@ export default function InvoicesPage() {
     } else {
       const { data, error } = await supabase.from("invoices").insert({ ...payload, user_id: user.id, business_id:workspace?.id }).select().single();
       if (error) push(error.message, "error");
-      else { setItems((p) => [data, ...p]); push("Invoice created"); setModal(false); }
+      else { setItems((p) => [data, ...p]); draft.clear();push("Invoice created"); setModal(false); }
     }
     setSaving(false);
   }
@@ -242,7 +244,7 @@ export default function InvoicesPage() {
       )}
 
       <Modal open={modal} onClose={() => setModal(false)} title={editing ? "Edit invoice" : "New invoice"}
-        footer={<><button className="btn-secondary" onClick={() => setModal(false)}>Cancel</button>
+        footer={<>{!editing&&<button className="btn-secondary" disabled={saving} onClick={()=>{draft.clear();setModal(false)}}>Discard draft</button>}<button className="btn-secondary" onClick={() => setModal(false)}>{editing?"Cancel":"Keep draft & close"}</button>
           <button className="btn-primary" onClick={save} disabled={saving || !form.customer_id}>{saving ? "Saving..." : "Save invoice"}</button></>}>
         <div className="space-y-3">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

@@ -4,6 +4,7 @@ import Link from "next/link";
 import {useWorkspace} from "@/lib/use-workspace";
 import {whatsappLink} from "@/lib/whatsapp";
 import { Modal } from "@/components/ui/Modal";
+import {useRecordDraft} from "@/components/RecordDrafts";
 import { Confirm } from "@/components/ui/Confirm";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { useToast } from "@/components/ui/Toast";
@@ -25,10 +26,13 @@ export default function CustomersPage() {
   const [field,setField]=useState<"name"|"email"|"phone"|"address">("name");
   const [page,setPage]=useState(0),[count,setCount]=useState(0),[issue,setIssue]=useState(""),[revision,setRevision]=useState(0);
   const request=useRef(0);const pageSize=30;
+  const [recordFilter,setRecordFilter]=useState("");
+  useEffect(()=>{setRecordFilter(new URLSearchParams(window.location.search).get("customer")||"")},[]);
   useEffect(()=>{const t=setTimeout(()=>{setSearch(query.trim());setPage(0)},300);return()=>clearTimeout(t)},[query]);
   const [modal, setModal] = useState(false);
   const [editing, setEditing] = useState<Customer | null>(null);
   const [form, setForm] = useState<any>(empty);
+  const draft=useRecordDraft("customer",modal&&!editing,form);
   const [saving, setSaving] = useState(false);
   const [delTarget, setDelTarget] = useState<Customer | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -38,6 +42,7 @@ export default function CustomersPage() {
     const seq=++request.current;setLoading(true);setIssue("");
     try{
       let requestQuery=supabase.from("customers").select("id,user_id,business_id,name,email,phone,address,notes,whatsapp_opt_in,created_at",{count:"exact"}).eq("business_id",workspace.id);
+      if(recordFilter)requestQuery=requestQuery.eq("id",recordFilter);
       if(search)requestQuery=requestQuery.ilike(field,"%"+search.replace(/[\\%_*]/g,x=>"\\"+x)+"%");
       const r=await requestQuery.order("created_at",{ascending:false}).order("id",{ascending:false}).range(page*pageSize,(page+1)*pageSize-1);
       if(seq!==request.current)return;
@@ -48,11 +53,11 @@ export default function CustomersPage() {
     }catch(e){if(seq===request.current){setIssue("Unable to load customers. Check your connection and retry.");setItems([]);setCount(0)}}
     finally{if(seq===request.current)setLoading(false)}
   }
-  useEffect(()=>{if(workspace)void load();return()=>{request.current++}},[workspace?.id,search,field,page,revision]);
+  useEffect(()=>{if(workspace)void load();return()=>{request.current++}},[workspace?.id,search,field,page,revision,recordFilter]);
   function reload(){setRevision(x=>x+1)}
 
   useEffect(()=>{const create=()=>{if(canManage)openNew();else push("Add a customer or check your workspace permissions first.","error")};window.addEventListener("fh-create-record",create);return()=>window.removeEventListener("fh-create-record",create)},[canManage,push]);
-  function openNew() { setEditing(null); setForm(empty); setModal(true); }
+  function openNew() { setEditing(null); setForm(draft.restore({...empty})); setModal(true); }
   useEffect(()=>{if(canManage&&new URLSearchParams(window.location.search).get("new")==="1")openNew()},[canManage]);
   function openEdit(c: Customer) {
     setEditing(c);
@@ -77,7 +82,7 @@ export default function CustomersPage() {
     } else {
       const { data, error } = await supabase.from("customers").insert({ ...form,name:form.name.trim(), user_id: user.id,business_id:workspace.id }).select().single();
       if (error) push(error.message, "error");
-      else { setQuery("");setPage(0);reload();push("Customer added"); setModal(false); }
+      else { setQuery("");setPage(0);reload();draft.clear();push("Customer added"); setModal(false); }
     }
     setSaving(false);
   }
@@ -114,6 +119,7 @@ export default function CustomersPage() {
         <input className="input pl-9" aria-label="Search customers" placeholder="Search customers..." value={query} onChange={(e) => setQuery(e.target.value)} />
       </div></div>
 
+      {recordFilter&&<button className="btn-secondary" onClick={()=>{setRecordFilter("");setPage(0)}}>Show all customers</button>}
       {issue ? <div className="card p-5 space-y-3" role="alert"><p>{issue}</p><button className="btn-secondary" onClick={reload}>Retry</button></div> : loading ? (
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {[...Array(6)].map((_, i) => <div key={i} className="card h-32 animate-pulse" />)}
@@ -149,7 +155,7 @@ export default function CustomersPage() {
 
       {!loading&&!issue&&count>pageSize&&<nav aria-label="Customer list pages" className="flex items-center justify-between gap-3"><button className="btn-secondary" disabled={page===0} onClick={()=>setPage(p=>p-1)}>Previous</button><span className="text-sm">{page*pageSize+1}–{Math.min(count,(page+1)*pageSize)} of {count}</span><button className="btn-secondary" disabled={(page+1)*pageSize>=count} onClick={()=>setPage(p=>p+1)}>Next</button></nav>}
       {canManage && <Modal open={modal} onClose={() => setModal(false)} title={editing ? "Edit customer" : "Add customer"}
-        footer={<><button className="btn-secondary" onClick={() => setModal(false)}>Cancel</button>
+        footer={<>{!editing&&<button className="btn-secondary" disabled={saving} onClick={()=>{draft.clear();setModal(false)}}>Discard draft</button>}<button className="btn-secondary" onClick={() => setModal(false)}>{editing?"Cancel":"Keep draft & close"}</button>
           <button className="btn-primary" onClick={save} disabled={saving || !form.name}>{saving ? "Saving..." : editing ? "Save changes" : "Add customer"}</button></>}>
         <div className="space-y-3">
           <label className="flex gap-2 items-start text-sm"><input type="checkbox" checked={!!form.whatsapp_opt_in} onChange={e=>setForm({...form,whatsapp_opt_in:e.target.checked})}/> Customer has agreed to receive service updates and reminders on WhatsApp. Uncheck if they opt out.</label><div><label className="label">Name *</label><input className="input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
