@@ -37,7 +37,9 @@ const server=http.createServer(async(req,res)=>{
  else if(path.endsWith("/quotes"))rows=manager?[quote]:[];
  else if(path.endsWith("/invoices"))rows=manager?[invoice]:[];
  if(["/rest/v1/customers","/rest/v1/jobs","/rest/v1/quotes","/rest/v1/invoices","/rest/v1/employees"].includes(path)&&u.searchParams.get("business_id")!=="eq."+business)return send({message:"Fixture requires explicit workspace scope"},400);
- res.setHeader("content-range",rows.length?"0-"+(rows.length-1)+"/"+rows.length:"*/0");
+ for(const [key,value] of u.searchParams){if(key==="id"&&value.startsWith("eq."))rows=rows.filter(row=>row.id===value.slice(3));if(value.startsWith("ilike.")&&["name","title","quote_number","invoice_number","email","phone","address"].includes(key)){const term=value.slice(6).replace(/^%|%$/g,"").toLowerCase();rows=rows.filter(row=>String(row[key]||"").toLowerCase().includes(term));}}
+ const total=rows.length;const offset=Number(u.searchParams.get("offset")||0),limit=Number(u.searchParams.get("limit")||total);rows=rows.slice(offset,offset+limit);
+ res.setHeader("content-range",rows.length?offset+"-"+(offset+rows.length-1)+"/"+total:"*/"+total);
  return send(String(req.headers.accept).includes("vnd.pgrst.object+json")?(rows[0]||null):rows);
 });
 server.listen(54321,"127.0.0.1",()=>console.log("Fictional local Supabase fixture ready"));
