@@ -36,7 +36,7 @@ jobs:
       - name: Build application
         run: npm run build
         env:
-          NEXT_PUBLIC_SUPABASE_URL: https://fieldhero-build-check.supabase.co
+          NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
           NEXT_PUBLIC_SUPABASE_ANON_KEY: build-check-placeholder
 
       - name: Install browser smoke test runner
@@ -44,14 +44,18 @@ jobs:
       - name: Run browser smoke tests against local production build
         env:
           PAYSTACK_SECRET_KEY: sk_test_fieldhero_ci_fixture_not_a_real_key
-          NEXT_PUBLIC_SUPABASE_URL: https://fieldhero-build-check.supabase.co
+          NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
           NEXT_PUBLIC_SUPABASE_ANON_KEY: build-check-placeholder
         run: |
+          node tests/fixtures/local-supabase.cjs > /tmp/fieldhero-fixture.log 2>&1 &
+          fixture=$!
           npm run start -- --hostname 127.0.0.1 --port 3000 > /tmp/fieldhero-start.log 2>&1 &
           server=$!
-          trap 'kill "$server" 2>/dev/null || true' EXIT
+          trap 'kill "$server" "$fixture" 2>/dev/null || true' EXIT
+          for attempt in {1..15}; do curl -fsS http://127.0.0.1:54321/__counts >/dev/null && break; sleep 1; done
           for attempt in {1..40}; do curl -fsS http://127.0.0.1:3000/ >/dev/null && break; sleep 1; done
           node tests/browser-smoke.cjs
+          node tests/authenticated-navigation.cjs
           node tests/paystack-webhook-smoke.cjs
           node scripts/capture-play-preview.cjs
       - uses: actions/upload-artifact@v4

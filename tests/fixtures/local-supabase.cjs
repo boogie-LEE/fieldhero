@@ -1,0 +1,43 @@
+// Local CI-only fake API. Never expose it publicly or use real credentials.
+const http=require("node:http");
+const owner="10000000-0000-4000-8000-000000000001",staff="10000000-0000-4000-8000-000000000002",business="20000000-0000-4000-8000-000000000001",customer="30000000-0000-4000-8000-000000000001",job="40000000-0000-4000-8000-000000000001";
+const counts={};const b64=x=>Buffer.from(JSON.stringify(x)).toString("base64url");
+const user=id=>({id,aud:"authenticated",role:"authenticated",email:id===owner?"owner@example.invalid":"staff@example.invalid",app_metadata:{provider:"email",providers:["email"]},user_metadata:{},created_at:"2026-12-01T08:00:00Z",email_confirmed_at:"2026-12-01T08:00:00Z",confirmed_at:"2026-12-01T08:00:00Z",updated_at:"2026-12-01T08:00:00Z",identities:[]});
+const session=id=>{const exp=Math.floor(Date.now()/1000)+3600;return {access_token:b64({alg:"HS256",typ:"JWT"})+"."+b64({sub:id,role:"authenticated",aud:"authenticated",exp,iat:exp-3600,session_id:"50000000-0000-4000-8000-000000000001"})+".fictional",token_type:"bearer",expires_in:3600,expires_at:exp,refresh_token:"fixture-"+id,user:user(id)}};
+const customers=[{id:customer,business_id:business,user_id:owner,name:"Fictional Navigation Customer",email:"customer@example.invalid",created_at:"2026-12-01T08:00:00Z",whatsapp_opt_in:false}];
+const jobs=[{id:job,business_id:business,user_id:owner,customer_id:customer,title:"Fictional Navigation Job",status:"scheduled",approval_status:"pending",estimated_hours:2,actual_hours:0,labor_rate:500,material_cost:0,created_at:"2026-12-01T08:00:00Z"}];
+const quote={id:"60000000-0000-4000-8000-000000000001",business_id:business,user_id:owner,customer_id:customer,quote_number:"QA-QUOTE-001",line_items:[{description:"Sample",qty:1,rate:100}],subtotal:100,tax:0,total:100,status:"draft",created_at:"2026-12-01T08:00:00Z"};
+const invoice={...quote,id:"70000000-0000-4000-8000-000000000001",invoice_number:"QA-INVOICE-001",amount_paid:0,status:"unpaid"};
+const server=http.createServer(async(req,res)=>{
+ const u=new URL(req.url,"http://127.0.0.1:54321");
+ res.setHeader("access-control-allow-origin","http://127.0.0.1:3000");res.setHeader("access-control-allow-methods","GET,POST,HEAD,PATCH,DELETE,OPTIONS");res.setHeader("access-control-allow-headers","*");res.setHeader("access-control-expose-headers","content-range,content-type");res.setHeader("content-type","application/json");
+ const send=(x,status=200)=>{res.statusCode=status;res.end(JSON.stringify(x))};
+ if(req.method==="OPTIONS"){res.statusCode=204;return res.end();}
+ if(u.pathname==="/__counts")return send(counts);
+ const path=u.pathname;counts[path]=(counts[path]||0)+1;
+ const chunks=[];for await(const c of req)chunks.push(c);let body={};try{body=JSON.parse(Buffer.concat(chunks).toString()||"{}")}catch{}
+ let id;try{id=JSON.parse(Buffer.from((req.headers.authorization||"").split(".")[1],"base64url").toString()).sub}catch{}
+ if(path==="/auth/v1/token"){const target=body.email==="staff@example.invalid"?staff:owner;return send(session(target));}
+ if(path==="/auth/v1/user")return id===owner||id===staff?send(user(id)):send({msg:"Invalid fixture session"},401);
+ if(path==="/auth/v1/logout"){res.statusCode=204;return res.end();}
+ if(![owner,staff].includes(id))return send({message:"Fixture authentication required"},401);
+ await new Promise(r=>setTimeout(r,120));
+ const manager=id===owner, role=manager?"owner":"employee";
+ if(path.endsWith("/rpc/workspace_billing_status"))return send({status:"active",plan:"enterprise",paid_plan:"enterprise",period_end:"2027-01-01T00:00:00Z",trial_ends_at:null,active:true,employee_limit:null,staff_count:2,pro:true,enterprise:true});
+ if(path.endsWith("/rpc/workspace_dashboard_summary"))return send({jobs:manager?1:0,customers:manager?1:0,revenue:0,outstanding:manager?100:0,recentJobs:manager?jobs:[]});
+ if(path.endsWith("/rpc/announcement_inbox"))return send({items:[],unread:0});
+ if(path.endsWith("/rpc/subscription_owner_overview"))return send({status:"active",period_end:"2027-01-01T00:00:00Z",failure_at:null,change:null,linked:false});
+ if(path.endsWith("/rpc/is_platform_admin"))return send(false);
+ if(path.includes("/rpc/"))return send(null);
+ let rows=[];
+ if(path.endsWith("/business_members"))rows=[{business_id:business,role}];
+ else if(path.endsWith("/businesses"))rows=[{id:business,name:"Fictional Navigation Workspace",currency_code:"ZAR",tax_rate:0,tax_label:"VAT"}];
+ else if(path.endsWith("/customers"))rows=manager?customers:[];
+ else if(path.endsWith("/jobs"))rows=manager?jobs:[];
+ else if(path.endsWith("/quotes"))rows=manager?[quote]:[];
+ else if(path.endsWith("/invoices"))rows=manager?[invoice]:[];
+ if(["/rest/v1/customers","/rest/v1/jobs","/rest/v1/quotes","/rest/v1/invoices","/rest/v1/employees"].includes(path)&&u.searchParams.get("business_id")!=="eq."+business)return send({message:"Fixture requires explicit workspace scope"},400);
+ res.setHeader("content-range",rows.length?"0-"+(rows.length-1)+"/"+rows.length:"*/0");
+ return send(String(req.headers.accept).includes("vnd.pgrst.object+json")?(rows[0]||null):rows);
+});
+server.listen(54321,"127.0.0.1",()=>console.log("Fictional local Supabase fixture ready"));
