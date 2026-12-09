@@ -73,9 +73,9 @@ export default function ReportsPage() {
       supabase.from("invoices").select("invoice_number,total,amount_paid,status,due_date,created_at")
         .eq("business_id",workspace.id).gte("created_at", start).lte("created_at", end).order("created_at", { ascending: false }),
       supabase.from("quotes").select("quote_number,total,status,created_at")
-        .gte("created_at", start).lte("created_at", end).order("created_at", { ascending: false }),
+        .eq("business_id",workspace.id).gte("created_at", start).lte("created_at", end).order("created_at", { ascending: false }),
       supabase.from("jobs").select("title,status,estimated_hours,labor_rate,actual_hours,material_cost,created_at")
-        .gte("created_at", start).lte("created_at", end).order("created_at", { ascending: false }),
+        .eq("business_id",workspace.id).gte("created_at", start).lte("created_at", end).order("created_at", { ascending: false }),
       supabase.from("invoice_payment_history").select("amount_change").eq("business_id",workspace.id).gte("recorded_at",start).lte("recorded_at",end),
       supabase.from("expenses").select("amount").eq("business_id",workspace.id).gte("incurred_on",fromDate).lte("incurred_on",toDate),
     ]);

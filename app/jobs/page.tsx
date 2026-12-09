@@ -1,8 +1,9 @@
 "use client";
 import { useEffect, useState, useRef } from "react";
 import Link from "next/link";
+import {useRouter} from "next/navigation";
+import {useWorkspace} from "@/lib/use-workspace";
 import {whatsappLink} from "@/lib/whatsapp";
-import { createClient } from "@/lib/supabase/client";
 import { Modal } from "@/components/ui/Modal";
 import { Confirm } from "@/components/ui/Confirm";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -21,7 +22,8 @@ const empty = {
 };
 
 export default function JobsPage() {
-  const supabase = createClient();
+  const {db:supabase,workspace}=useWorkspace();
+  const router=useRouter();
   const { push } = useToast();
   const role = useBusinessRole();
   const canManage = ["owner","admin","manager"].includes(role);
@@ -38,22 +40,18 @@ export default function JobsPage() {
   const [deleting, setDeleting] = useState(false);
   const [staffFilter,setStaffFilter]=useState(""),[filter, setFilter] = useState("all"),[customerFilter,setCustomerFilter]=useState(""),[jobFilter,setJobFilter]=useState(""),[search,setSearch]=useState("");
   useEffect(()=>{const q=new URLSearchParams(window.location.search);setCustomerFilter(q.get("customer")||"");setJobFilter(q.get("job")||"");setStaffFilter(q.get("employee")||"");if(q.get("view")==="active")setFilter("active")},[]);
-  const [businessId, setBusinessId] = useState<string | null>(null);
+  const businessId=workspace?.id||null;
   const [photoUrls, setPhotoUrls] = useState<Record<string, { before?: string; after?: string }>>({});
 
   const [photoOpen,setPhotoOpen]=useState<Record<string,boolean>>({});
   async function openPhotos(j:Job){setPhotoOpen(old=>({...old,[j.id]:true}));const resolved:{before?:string;after?:string}={};await Promise.all((["before","after"] as const).map(async which=>{const stored=which==="before"?j.before_photo_url:j.after_photo_url;if(!stored)return;if(stored.startsWith("https://")){resolved[which]=stored;return}const r=await supabase.storage.from("job-photos").createSignedUrl(stored,3600);if(r.data?.signedUrl)resolved[which]=r.data.signedUrl}));setPhotoUrls(old=>({...old,[j.id]:{...old[j.id],...resolved}}))}
   async function load() {
-    const {data:auth}=await supabase.auth.getUser();
-    if(!auth.user){setLoading(false);return;}
-    const membership=await supabase.from("business_members").select("business_id").eq("user_id",auth.user.id).order("created_at").order("business_id").limit(1).maybeSingle();
-    const workspaceId=membership.data?.business_id;
-    if(!workspaceId||membership.error){push(membership.error?.message||"Workspace unavailable","error");setLoading(false);return;}
-    setBusinessId(workspaceId);
+    const workspaceId=workspace?.id;
+    if(!workspaceId)return;
     const [j,c,e]=await Promise.all([
       supabase.from("jobs").select("*").eq("business_id",workspaceId).order("created_at",{ascending:false}),
-      supabase.from("customers").select("*").eq("business_id",workspaceId).order("name"),
-      supabase.from("employees").select("*").eq("business_id",workspaceId).order("name")
+      supabase.from("customers").select("id,user_id,business_id,name,email,phone,address,whatsapp_opt_in,created_at").eq("business_id",workspaceId).order("name"),
+      supabase.from("employees").select("id,user_id,business_id,name,role,hourly_rate,active,created_at").eq("business_id",workspaceId).order("name")
     ]);
     const jobs = j.data || [];
     setPhotoUrls({});setPhotoOpen({});
@@ -64,7 +62,7 @@ export default function JobsPage() {
     if(c.error||e.error)push(c.error?.message||e.error?.message||"Related records unavailable","error");
     setLoading(false);
   }
-  useEffect(() => { load(); }, []);
+  useEffect(() => { if(workspace?.id)void load(); }, [workspace?.id]);
 
   function openNew() { setEditing(null); setForm({ ...empty, customer_id: customerFilter||customers[0]?.id||"" }); setModal(true); }
   useEffect(()=>{if(!loading&&canManage&&customers.length&&new URLSearchParams(window.location.search).get("new")==="1")openNew()},[loading,canManage,customerFilter]);
@@ -127,7 +125,7 @@ export default function JobsPage() {
   }
 
   const [invoiceBusy,setInvoiceBusy]=useState<string|null>(null);
-  async function generateInvoice(j:Job){if(!businessId||invoiceBusy||!confirm("Generate a review-only invoice draft from recorded actual hours × agreed hourly rate, plus configured tax? Materials are not automatically charged."))return;setInvoiceBusy(j.id);try{const r=await supabase.rpc("generate_job_invoice",{p_business:businessId,p_job:j.id});if(r.error)throw r.error;window.location.assign("/invoices?invoice="+encodeURIComponent(r.data))}catch(e){push((e as {message?:string}).message||"Unable to generate invoice","error")}finally{setInvoiceBusy(null)}}
+  async function generateInvoice(j:Job){if(!businessId||invoiceBusy||!confirm("Generate a review-only invoice draft from recorded actual hours × agreed hourly rate, plus configured tax? Materials are not automatically charged."))return;setInvoiceBusy(j.id);try{const r=await supabase.rpc("generate_job_invoice",{p_business:businessId,p_job:j.id});if(r.error)throw r.error;router.push("/invoices?invoice="+encodeURIComponent(r.data))}catch(e){push((e as {message?:string}).message||"Unable to generate invoice","error")}finally{setInvoiceBusy(null)}}
   async function uploadPhoto(j: Job, which: "before" | "after", file: File) {
     if (!businessId) {
       push("Your business workspace is not ready. Apply the FieldHero database migration first.", "error");

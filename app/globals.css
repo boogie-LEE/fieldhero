@@ -140,3 +140,7 @@ body{line-height:1.55}
 .fh-public .grid>*{min-width:0}.fh-public h1,.fh-public h2{overflow-wrap:break-word}.fh-public .card{min-width:0;overflow-wrap:break-word}
 @media(hover:hover) and (prefers-reduced-motion:no-preference){.fh-public-primary:active,.fh-public-secondary:active,.btn:not(:disabled):active{transform:translateY(1px)}}
 @media(prefers-reduced-motion:reduce){.fh-hero-preview,.fh-modal-panel,.fieldhero-page,.fieldhero-overlay{animation:none!important}.fh-sidebar,.btn,.fh-public-primary,.fh-public-secondary{transition:none!important}}
+
+.fh-link-pending{display:inline-block;flex:none;width:12px;height:12px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:fh-link-spin .65s linear infinite}
+@keyframes fh-link-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.fh-link-pending{animation:none}}

@@ -1,13 +1,13 @@
 "use client";
 import { useEffect, useState } from "react";
-import { createClient } from "@/lib/supabase/client";
+import {useWorkspace} from "@/lib/use-workspace";
+import Link from "next/link";
 import { Modal } from "@/components/ui/Modal";
 import { Confirm } from "@/components/ui/Confirm";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { useToast } from "@/components/ui/Toast";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { LineItemsEditor } from "@/components/jobs/LineItemsEditor";
-import { downloadDocumentPDF } from "@/lib/download-pdf";
 import { printDocument } from "@/lib/print-document";
 import { money, formatDate } from "@/lib/utils";
 import { FileText, Plus, Pencil, Trash2 } from "lucide-react";
@@ -17,7 +17,7 @@ import { useBusinessCurrency, useBusinessTax, useBusinessRole } from "@/lib/busi
 const empty = { customer_id: "", quote_number: "", line_items: [] as LineItem[], tax: 0, status: "draft", notes: "", valid_until: "" };
 
 export default function QuotesPage() {
-  const supabase = createClient();
+  const {db:supabase,workspace}=useWorkspace();
   const { push } = useToast();
   const currency = useBusinessCurrency();
   const role = useBusinessRole();
@@ -33,15 +33,17 @@ export default function QuotesPage() {
   const [deleting, setDeleting] = useState(false);
 
   async function load() {
+    if(!workspace)return;
     const [q, c] = await Promise.all([
-      supabase.from("quotes").select("*").order("created_at", { ascending: false }),
-      supabase.from("customers").select("*").order("name"),
+      supabase.from("quotes").select("*").eq("business_id",workspace.id).order("created_at", { ascending: false }),
+      supabase.from("customers").select("id,user_id,business_id,name,email,created_at").eq("business_id",workspace.id).order("name"),
     ]);
+    if(q.error||c.error){push(q.error?.message||c.error?.message||"Unable to load quotes","error");setLoading(false);return;}
     setItems(q.data || []);
     setCustomers(c.data || []);
     setLoading(false);
   }
-  useEffect(() => { load(); }, []);
+  useEffect(() => { if(workspace?.id)void load(); }, [workspace?.id]);
 
   function openNew() {
     setEditing(null);
@@ -58,6 +60,7 @@ export default function QuotesPage() {
   function total() { return subtotal() + Number(form.tax || 0); }
 
   async function save() {
+    if(!workspace||!["owner","admin","manager"].includes(workspace.role))return;
     if (!form.customer_id) { push("Select a customer", "error"); return; }
     const lineItems = (form.line_items || []) as LineItem[];
     if (lineItems.length === 0 || lineItems.some((item) =>
@@ -78,7 +81,7 @@ export default function QuotesPage() {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) { setSaving(false); return; }
     const payload = {
-      ...form,
+      customer_id:form.customer_id,quote_number:form.quote_number,status:form.status,notes:form.notes||null,
       line_items: lineItems,
       subtotal: calculatedSubtotal,
       total: calculatedSubtotal + taxAmount,
@@ -86,11 +89,11 @@ export default function QuotesPage() {
       valid_until: form.valid_until || null,
     };
     if (editing) {
-      const { error } = await supabase.from("quotes").update(payload).eq("id", editing.id);
+      const { error } = await supabase.from("quotes").update(payload).eq("business_id",workspace.id).eq("id", editing.id);
       if (error) push(error.message, "error");
       else { setItems((p) => p.map((x) => (x.id === editing.id ? { ...x, ...payload } : x))); push("Quote updated"); setModal(false); }
     } else {
-      const { data, error } = await supabase.from("quotes").insert({ ...payload, user_id: user.id }).select().single();
+      const { data, error } = await supabase.from("quotes").insert({ ...payload, user_id: user.id,business_id:workspace.id }).select().single();
       if (error) push(error.message, "error");
       else { setItems((p) => [data, ...p]); push("Quote created"); setModal(false); }
     }
@@ -98,6 +101,7 @@ export default function QuotesPage() {
   }
 
   async function convertToInvoice(q: Quote) {
+    if(!workspace||q.business_id!==workspace.id)return;
     if (q.status !== "accepted") { push("Accept the quote before invoicing.", "error"); return; }
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return;
@@ -119,9 +123,9 @@ export default function QuotesPage() {
   }
 
   async function confirmDelete() {
-    if (!delTarget) return;
+    if (!delTarget||!workspace) return;
     setDeleting(true);
-    const { error } = await supabase.from("quotes").delete().eq("id", delTarget.id);
+    const { error } = await supabase.from("quotes").delete().eq("business_id",workspace.id).eq("id", delTarget.id);
     if (error) push(error.message, "error");
     else { setItems((p) => p.filter((x) => x.id !== delTarget.id)); push("Quote deleted"); }
     setDeleting(false);
@@ -153,6 +157,7 @@ export default function QuotesPage() {
         </button>
       </div>
 
+      {!loading&&!customers.length&&<div className="card p-4 text-sm">Add a customer before creating a quote. <Link href="/customers?new=1" className="underline text-blue-600">Add customer</Link></div>}
       {loading ? (
         <div className="space-y-2">{[...Array(3)].map((_, i) => <div key={i} className="card h-20 animate-pulse" />)}</div>
       ) : items.length === 0 ? (
@@ -176,7 +181,7 @@ export default function QuotesPage() {
                     <p className="text-xs text-slate-500">Total: {money(q.total, currency)} · Valid until {formatDate(q.valid_until)}</p>
                   </div>
                   <div className="flex flex-wrap gap-1">
-                    <button className="btn-secondary" onClick={async () => { const popup = window.open("", "_blank", "width=850,height=900"); if (!popup) { push("Allow popups to print this document", "error"); return; } popup.opener=null; const { data } = await supabase.from("businesses").select("name,email,phone,address,logo_url,bank_details").eq("id", q.business_id).maybeSingle(); if (!data) { popup.close(); push("Business details unavailable", "error"); return; } if (!printDocument({title:"Quotation", reference:q.quote_number || "", customer:c?.name || "", business:data.name, logo:data.logo_url||undefined, bankDetails:data.bank_details||undefined, contact:[data.email,data.phone].filter(Boolean).join(" · "), address:data.address || undefined, dueDate:q.valid_until || undefined, currency, items:q.line_items, subtotal:q.subtotal, tax:q.tax, total:q.total, notes:q.notes || undefined },popup)) push("Allow popups to print this document", "error"); }}>Print / PDF</button><button className="btn-secondary" onClick={async()=>{try{const {data,error}=await supabase.from("businesses").select("name,email,phone,address,logo_url,bank_details").eq("id",q.business_id).single();if(error||!data)throw Error("Business details unavailable");await downloadDocumentPDF({title:"Quotation",reference:q.quote_number||"",business:data.name,customer:c?.name||"",currency,contact:[data.email,data.phone].filter(Boolean).join(" · "),address:data.address||undefined,logo:data.logo_url||undefined,bankDetails:data.bank_details||undefined,items:q.line_items,subtotal:q.subtotal,tax:q.tax,total:q.total,notes:q.notes||undefined,dueDate:q.valid_until||undefined});push("PDF generated")}catch(e){push(e instanceof Error?e.message:"PDF download failed","error")}}}>Download PDF</button>
+                    <button className="btn-secondary" onClick={async () => { const popup = window.open("", "_blank", "width=850,height=900"); if (!popup) { push("Allow popups to print this document", "error"); return; } popup.opener=null; const { data } = await supabase.from("businesses").select("name,email,phone,address,logo_url,bank_details").eq("id", q.business_id).maybeSingle(); if (!data) { popup.close(); push("Business details unavailable", "error"); return; } if (!printDocument({title:"Quotation", reference:q.quote_number || "", customer:c?.name || "", business:data.name, logo:data.logo_url||undefined, bankDetails:data.bank_details||undefined, contact:[data.email,data.phone].filter(Boolean).join(" · "), address:data.address || undefined, dueDate:q.valid_until || undefined, currency, items:q.line_items, subtotal:q.subtotal, tax:q.tax, total:q.total, notes:q.notes || undefined },popup)) push("Allow popups to print this document", "error"); }}>Print / PDF</button><button className="btn-secondary" onClick={async()=>{try{const {data,error}=await supabase.from("businesses").select("name,email,phone,address,logo_url,bank_details").eq("id",q.business_id).single();if(error||!data)throw Error("Business details unavailable");const {downloadDocumentPDF}=await import("@/lib/download-pdf");await downloadDocumentPDF({title:"Quotation",reference:q.quote_number||"",business:data.name,customer:c?.name||"",currency,contact:[data.email,data.phone].filter(Boolean).join(" · "),address:data.address||undefined,logo:data.logo_url||undefined,bankDetails:data.bank_details||undefined,items:q.line_items,subtotal:q.subtotal,tax:q.tax,total:q.total,notes:q.notes||undefined,dueDate:q.valid_until||undefined});push("PDF generated")}catch(e){push(e instanceof Error?e.message:"PDF download failed","error")}}}>Download PDF</button>
                       <button className="btn-secondary" onClick={() => emailQuote(q)}>Email</button>
                     {q.status === "accepted" && <button className="btn-primary" onClick={() => convertToInvoice(q)}>Create invoice</button>}
                     <button className="p-1.5 rounded hover:bg-slate-100" onClick={() => openEdit(q)}><Pencil className="h-3.5 w-3.5" /></button>

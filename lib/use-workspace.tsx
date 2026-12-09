@@ -1,5 +1,5 @@
 "use client";
-import {useEffect,useMemo,useState} from "react";
+import {createContext,useContext,useEffect,useMemo,useState} from "react";
 import {createClient} from "@/lib/supabase/client";
 type Workspace={id:string;userId:string;role:string;currency:string;name:string;taxRate:number;taxLabel:string;email:string};
 type Client=ReturnType<typeof createClient>;
@@ -16,7 +16,18 @@ function loadWorkspace(db:Client):Promise<Workspace>{
  return {id:m.data.business_id,userId:user.id,role:m.data.role,currency:r.data.currency_code||"ZAR",name:r.data.name||"FieldHero",taxRate:Math.min(100,Math.max(0,Number(r.data.tax_rate||0))),taxLabel:r.data.tax_label||"VAT",email:user.email||""};
  })();pending.set(db,request);void request.then(()=>{if(pending.get(db)===request)pending.delete(db)},()=>{if(pending.get(db)===request)pending.delete(db)});return request;
 }
-export function useWorkspace(){const db=useMemo(()=>createClient(),[]);const [workspace,setWorkspace]=useState<Workspace|null>(null),[error,setError]=useState("");
- useEffect(()=>{let active=true,seq=0,knownUser:string|undefined;const refresh=()=>{const id=++seq;void loadWorkspace(db).then(w=>{if(active&&id===seq){knownUser=w.userId;setError("");setWorkspace(w)}},e=>{if(active&&id===seq){setWorkspace(null);setError(e.message)}})};const changed=()=>{invalidateOnce(db);refresh()};refresh();let timer:ReturnType<typeof setTimeout>|undefined;const {data:{subscription}}=db.auth.onAuthStateChange((event,session)=>{if(event==="SIGNED_IN"&&session?.user.id===knownUser)return;if(event==="SIGNED_OUT"||event==="SIGNED_IN"||event==="USER_UPDATED"){knownUser=session?.user.id;seq++;invalidateOnce(db);setWorkspace(null);setError("");if(timer)clearTimeout(timer);if(event!=="SIGNED_OUT")timer=setTimeout(refresh,0);}});window.addEventListener("fh-business-updated",changed);return()=>{active=false;subscription.unsubscribe();if(timer)clearTimeout(timer);window.removeEventListener("fh-business-updated",changed)}},[db]);
+function useWorkspaceState(enabled:boolean){const db=useMemo(()=>createClient(),[]);const [workspace,setWorkspace]=useState<Workspace|null>(null),[error,setError]=useState("");
+ useEffect(()=>{if(!enabled)return;let active=true,seq=0,knownUser:string|undefined;const refresh=()=>{const id=++seq;void loadWorkspace(db).then(w=>{if(active&&id===seq){knownUser=w.userId;setError("");setWorkspace(w)}},e=>{if(active&&id===seq){setWorkspace(null);setError(e.message)}})};const changed=()=>{invalidateOnce(db);refresh()};refresh();let timer:ReturnType<typeof setTimeout>|undefined;const {data:{subscription}}=db.auth.onAuthStateChange((event,session)=>{if(event==="SIGNED_IN"&&session?.user.id===knownUser)return;if(event==="SIGNED_OUT"||event==="SIGNED_IN"||event==="USER_UPDATED"){knownUser=session?.user.id;seq++;invalidateOnce(db);setWorkspace(null);setError(event==="SIGNED_OUT"?"Sign in again.":"");if(timer)clearTimeout(timer);if(event!=="SIGNED_OUT")timer=setTimeout(refresh,0);}});window.addEventListener("fh-business-updated",changed);return()=>{active=false;subscription.unsubscribe();if(timer)clearTimeout(timer);window.removeEventListener("fh-business-updated",changed)}},[db,enabled]);
  return {db,workspace,error,manage:!!workspace&&["owner","admin","manager"].includes(workspace.role)};
+}
+
+const WorkspaceContext=createContext<ReturnType<typeof useWorkspaceState>|null>(null);
+export function WorkspaceProvider({children}:{children:React.ReactNode}){
+ const value=useWorkspaceState(true);
+ return <WorkspaceContext.Provider value={value}>{children}</WorkspaceContext.Provider>;
+}
+export function useWorkspace(){
+ const shared=useContext(WorkspaceContext);
+ const fallback=useWorkspaceState(!shared);
+ return shared??fallback;
 }

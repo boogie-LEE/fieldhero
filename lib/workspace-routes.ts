@@ -1,0 +1,3 @@
+// Workspace routes share a single shell; public/auth routes stay separate.
+export const workspaceRoutes=["/admin","/analytics","/announcements","/assistant","/checklists","/customers","/dashboard","/data-export","/employee-performance","/employees","/finance","/home","/inventory","/invoices","/jobs","/leave","/live-gps","/messages","/notifications","/onboarding","/payments","/portal-management","/quotes","/reports","/scanner","/schedule","/security","/settings","/signatures","/subscriptions","/support","/timesheets","/whatsapp-notifications"] as const;
+export const isWorkspaceRoute=(path:string)=>workspaceRoutes.some(route=>path===route||path.startsWith(route+"/"));

@@ -1,6 +1,6 @@
 "use client";
-import { useState, useEffect, useRef, useMemo } from "react";
-import Link from "next/link";
+import { createContext,useContext,useState, useEffect, useRef, useMemo } from "react";
+import Link,{useLinkStatus} from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Home, LayoutDashboard, Users, Calendar, FileText, Receipt, UserCog,
@@ -11,7 +11,8 @@ import { ToastProvider } from "@/components/ui/Toast";
 import { disableAnnouncementPush } from "@/lib/announcement-push";
 import {playMode} from "@/lib/play-mode";
 import BillingNotices from "@/components/BillingNotices";
-import { useBilling } from "@/lib/use-billing";
+import { useBilling,BillingProvider } from "@/lib/use-billing";
+import {WorkspaceProvider} from "@/lib/use-workspace";
 import { featureForPage } from "@/lib/billing-plans";
 import { useAnnouncements } from "@/lib/use-announcements";
 import { BusinessProvider } from "@/lib/business-context";
@@ -60,7 +61,14 @@ const navGroups=[
  {label:"Tools & settings",pages:["/assistant","/settings","/security","/data-export","/support","/admin"]},
 ];
 
-export default function AppShell({ children }: { children: React.ReactNode }) {
+const ShellContext=createContext(false);
+function PendingLink(){const {pending}=useLinkStatus();return pending?<span role="status" aria-label="Loading page" className="fh-link-pending"/>:null;}
+export default function AppShell({children}:{children:React.ReactNode}){
+ const nested=useContext(ShellContext);
+ if(nested)return <>{children}</>;
+ return <WorkspaceProvider><BillingProvider><ShellContext.Provider value={true}><AppShellInner>{children}</AppShellInner></ShellContext.Provider></BillingProvider></WorkspaceProvider>;
+}
+function AppShellInner({ children }: { children: React.ReactNode }) {
   const {unread:announcementUnread}=useAnnouncements();
   const {billing,workspace,error:billingError}=useBilling();
   const path = usePathname();
@@ -92,13 +100,15 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   useEffect(()=>{setProfileOpen(false)},[path]);
   useEffect(()=>{if(!profileOpen)return;const click=(e:PointerEvent)=>{if(e.target instanceof Node&&!profileRef.current?.contains(e.target))setProfileOpen(false)};const key=(e:KeyboardEvent)=>{if(e.key==="Escape")setProfileOpen(false)};document.addEventListener("pointerdown",click);document.addEventListener("keydown",key);return()=>{document.removeEventListener("pointerdown",click);document.removeEventListener("keydown",key)}},[profileOpen]);
   const memberRole=workspace?.role||"loading";
-  const [platformAdmin,setPlatformAdmin]=useState(false);
+  const identity=workspace?workspace.userId+":"+workspace.id+":"+workspace.role:"";
+  const [adminState,setAdminState]=useState({identity:"",allowed:false});
+  const platformAdmin=!!identity&&adminState.identity===identity&&adminState.allowed;
 
   useEffect(() => { setOpen(false);setSearch(""); }, [path]);
   const mobileOpen=open&&!desktop;
   const visibleNav=nav.filter(n=>!playMode||!["/payments","/subscriptions","/admin"].includes(n.href)).filter(n=>n.label.toLowerCase().includes(search.trim().toLowerCase())).filter(n=>n.href!=="/admin"||platformAdmin).filter(n=>!["/payments","/subscriptions","/data-export"].includes(n.href)||["owner","admin"].includes(memberRole)).filter(n=>["owner","admin","manager"].includes(memberRole)||["/messages","/checklists","/leave","/scanner","/support","/onboarding","/security","/announcements","/notifications","/schedule","/timesheets","/live-gps","/home","/dashboard","/jobs","/customers"].includes(n.href)||(n.href==="/admin"&&platformAdmin));
   const isActive=(href:string)=>path===href||path.startsWith(href+"/");
-  function navLinks(pages:string[]){return pages.map(href=>visibleNav.find(n=>n.href===href)).filter((n):n is (typeof nav)[number]=>!!n).map(n=><Link key={n.href} href={n.href} prefetch={primaryPages.includes(n.href)?undefined:false} onClick={()=>setOpen(false)} aria-current={isActive(n.href)?"page":undefined} className={"fieldhero-nav flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium "+(isActive(n.href)?"bg-brand-50 text-brand-700":"text-slate-600 hover:bg-slate-100")}><n.icon className="h-[18px] w-[18px]"/><span className="min-w-0 flex-1">{n.label}</span>{billing&&!["/subscriptions","/security","/payments","/admin","/data-export","/support"].includes(n.href)&&(!billing.active||(featureForPage(n.href)==="pro"&&!billing.pro)||(featureForPage(n.href)==="enterprise"&&!billing.enterprise))&&<span className="text-[10px] text-slate-500">Locked</span>}</Link>)}
+  function navLinks(pages:string[]){return pages.map(href=>visibleNav.find(n=>n.href===href)).filter((n):n is (typeof nav)[number]=>!!n).map(n=><Link key={n.href} href={n.href} prefetch={primaryPages.includes(n.href)?undefined:false} onMouseEnter={()=>{if(!primaryPages.includes(n.href))router.prefetch(n.href)}} onFocus={()=>{if(!primaryPages.includes(n.href))router.prefetch(n.href)}} onClick={()=>setOpen(false)} aria-current={isActive(n.href)?"page":undefined} className={"fieldhero-nav flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium "+(isActive(n.href)?"bg-brand-50 text-brand-700":"text-slate-600 hover:bg-slate-100")}><n.icon className="h-[18px] w-[18px]"/><span className="min-w-0 flex-1">{n.label}</span><PendingLink/>{billing&&!["/subscriptions","/security","/payments","/admin","/data-export","/support"].includes(n.href)&&(!billing.active||(featureForPage(n.href)==="pro"&&!billing.pro)||(featureForPage(n.href)==="enterprise"&&!billing.enterprise))&&<span className="text-[10px] text-slate-500">Locked</span>}</Link>)}
 
   function openNavigation(){opener.current=document.activeElement instanceof HTMLElement?document.activeElement:null;setProfileOpen(false);setOpen(true)}
   useEffect(() => {
@@ -119,15 +129,15 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     return ()=>{cancelAnimationFrame(frame);document.body.style.overflow=before;window.removeEventListener("keydown",close);if(opener.current?.isConnected)opener.current.focus();opener.current=null};
   }, [mobileOpen]);
   useEffect(() => {
-    if(!workspace)return;let active=true;void supabase.rpc("is_platform_admin").then(admin=>{if(active)setPlatformAdmin(!admin.error&&admin.data===true)});void supabase.rpc("record_workspace_activity").then(()=>{});return()=>{active=false};
-  }, [supabase,workspace?.id]);
+    if(!identity)return;let active=true;void supabase.rpc("is_platform_admin").then(admin=>{if(active)setAdminState({identity,allowed:!admin.error&&admin.data===true})});void supabase.rpc("record_workspace_activity").then(()=>{});return()=>{active=false};
+  }, [supabase,identity]);
 
   async function logout() {
     try{localStorage.setItem("fh-offline-lock",String(Date.now()));}catch{}
     await disableAnnouncementPush().catch(()=>{});
-    await supabase.auth.signOut();
-    router.push("/login");
-    router.refresh();
+    const result=await supabase.auth.signOut();
+    if(result.error){window.alert("Unable to sign out. Check your connection and try again.");return;}
+    window.location.replace("/login");
   }
 
   return (
@@ -202,8 +212,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
               </div>}
             </div>
           </header>
-          <main className="flex-1 min-w-0 p-4 sm:p-6 md:p-8 max-w-[1400px] w-full mx-auto pb-24 md:pb-6"><div key={path} className="fieldhero-page space-y-4 sm:space-y-6">{!playMode&&<BillingNotices/>}{!playMode&&billing?.plan==="trial"&&billing.trial_ends_at&&<div className="card fh-trial-notice p-3 sm:p-4 flex flex-wrap items-center justify-between gap-2"><div><p className="font-semibold text-blue-600">7-day free trial · {Math.max(0,Math.ceil((Date.parse(billing.trial_ends_at)-Date.now())/86400000))} days remaining</p><p className="text-xs text-slate-500">Ends {new Date(billing.trial_ends_at).toLocaleString()}. No automatic charge.</p></div>{!playMode&&["owner","admin"].includes(memberRole)&&<Link href="/subscriptions" className="btn-secondary">View plans</Link>}</div>}{billingExempt||allowed?children:!billing&&!billingError?<p className="card p-5">Checking your workspace access...</p>:<section className="card p-6 space-y-4"><h1 className="text-xl font-bold">{billingError?"Unable to verify access":playMode?"Workspace access unavailable":!billing?.active?"Subscription required":"Upgrade required"}</h1><p className="text-sm text-slate-500">{billingError?(playMode?"Refresh to check your workspace access.":"Refresh to check your subscription."):!billing?.active?playMode?"Your workspace records are preserved. Your current account does not have access to this feature.":"Your workspace records are preserved. Renew your business subscription to resume work.":playMode?"Your workspace does not currently have access to this feature.":feature==="enterprise"?"This feature is available on Enterprise.":"This feature is available on Pro and Enterprise."}</p>{playMode?<Link href="/support" className="btn-secondary">Contact account support</Link>:["owner","admin"].includes(memberRole)?<Link href="/subscriptions" className="btn-primary">View subscription plans</Link>:<p>Contact your employer to manage the business subscription.</p>}</section>}</div></main>
-          <nav aria-label="Mobile navigation" className="fh-bottom md:hidden">{nav.filter(n=>["/dashboard","/jobs","/customers"].includes(n.href)).sort((a,b)=>["/dashboard","/jobs","/customers"].indexOf(a.href)-["/dashboard","/jobs","/customers"].indexOf(b.href)).map(n=><Link key={n.href} href={n.href} aria-current={path===n.href?"page":undefined}><n.icon size={20}/><span>{n.label}</span></Link>)}<button aria-expanded={mobileOpen} aria-controls="fh-sidebar" onClick={openNavigation}><Menu size={20}/><span>More</span></button></nav>
+          <main className="flex-1 min-w-0 p-4 sm:p-6 md:p-8 max-w-[1400px] w-full mx-auto pb-24 md:pb-6"><div className="fieldhero-page space-y-4 sm:space-y-6">{!playMode&&identity&&<BillingNotices key={identity}/>}{!playMode&&billing?.plan==="trial"&&billing.trial_ends_at&&<div className="card fh-trial-notice p-3 sm:p-4 flex flex-wrap items-center justify-between gap-2"><div><p className="font-semibold text-blue-600">7-day free trial · {Math.max(0,Math.ceil((Date.parse(billing.trial_ends_at)-Date.now())/86400000))} days remaining</p><p className="text-xs text-slate-500">Ends {new Date(billing.trial_ends_at).toLocaleString()}. No automatic charge.</p></div>{!playMode&&["owner","admin"].includes(memberRole)&&<Link href="/subscriptions" className="btn-secondary">View plans</Link>}</div>}{(billingExempt||allowed)?<div key={identity||"no-workspace"} data-fh-page-content className="space-y-4 sm:space-y-6">{children}</div>:!billing&&!billingError?<div role="status" className="space-y-3"><p className="text-sm text-slate-500">Checking your workspace access…</p><div className="card h-20 animate-pulse"/><div className="card h-32 animate-pulse"/></div>:<section className="card p-6 space-y-4"><h1 className="text-xl font-bold">{billingError?"Unable to verify access":playMode?"Workspace access unavailable":!billing?.active?"Subscription required":"Upgrade required"}</h1><p className="text-sm text-slate-500">{billingError?(playMode?"Refresh to check your workspace access.":"Refresh to check your subscription."):!billing?.active?playMode?"Your workspace records are preserved. Your current account does not have access to this feature.":"Your workspace records are preserved. Renew your business subscription to resume work.":playMode?"Your workspace does not currently have access to this feature.":feature==="enterprise"?"This feature is available on Enterprise.":"This feature is available on Pro and Enterprise."}</p>{playMode?<Link href="/support" className="btn-secondary">Contact account support</Link>:["owner","admin"].includes(memberRole)?<Link href="/subscriptions" className="btn-primary">View subscription plans</Link>:<p>Contact your employer to manage the business subscription.</p>}</section>}</div></main>
+          <nav aria-label="Mobile navigation" className="fh-bottom md:hidden">{nav.filter(n=>["/dashboard","/jobs","/customers"].includes(n.href)).sort((a,b)=>["/dashboard","/jobs","/customers"].indexOf(a.href)-["/dashboard","/jobs","/customers"].indexOf(b.href)).map(n=><Link key={n.href} href={n.href} aria-current={path===n.href?"page":undefined}><n.icon size={20}/><span>{n.label}</span><PendingLink/></Link>)}<button aria-expanded={mobileOpen} aria-controls="fh-sidebar" onClick={openNavigation}><Menu size={20}/><span>More</span></button></nav>
         </div>
       </div>
       </BusinessProvider>

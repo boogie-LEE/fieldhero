@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import InstallApp from "@/components/InstallApp";
+import WorkspaceBoundary from "@/components/WorkspaceBoundary";
 
 export const metadata: Metadata = {
   metadataBase:new URL("https://fieldhero-drab.vercel.app"),
@@ -22,7 +23,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <body>{children}<InstallApp /></body>
+      <body><WorkspaceBoundary>{children}</WorkspaceBoundary><InstallApp /></body>
     </html>
   );
 }
