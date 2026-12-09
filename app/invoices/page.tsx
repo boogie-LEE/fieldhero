@@ -64,6 +64,7 @@ export default function InvoicesPage() {
   useEffect(() => { if(workspace)void load(); }, [workspace]);
 
   useEffect(()=>{if(!loading&&customers.length&&new URLSearchParams(window.location.search).get("new")==="1"&&!modal)openNew()},[loading,customers.length]);
+  useEffect(()=>{const create=()=>{if(["owner","admin","manager"].includes(role)&&customers.length>0)openNew();else push("Add a customer or check your workspace permissions first.","error")};window.addEventListener("fh-create-record",create);return()=>window.removeEventListener("fh-create-record",create)},[role,customers,push]);
   function openNew() {
     setEditing(null);
     const due = new Date(); due.setDate(due.getDate() + 14);

@@ -64,6 +64,7 @@ export default function JobsPage() {
   }
   useEffect(() => { if(workspace?.id)void load(); }, [workspace?.id]);
 
+  useEffect(()=>{const create=()=>{if(canManage&&customers.length>0)openNew();else push("Add a customer or check your workspace permissions first.","error")};window.addEventListener("fh-create-record",create);return()=>window.removeEventListener("fh-create-record",create)},[canManage,customers,customerFilter,push]);
   function openNew() { setEditing(null); setForm({ ...empty, customer_id: customerFilter||customers[0]?.id||"" }); setModal(true); }
   useEffect(()=>{if(!loading&&canManage&&customers.length&&new URLSearchParams(window.location.search).get("new")==="1")openNew()},[loading,canManage,customerFilter]);
   function openEdit(j: Job) {

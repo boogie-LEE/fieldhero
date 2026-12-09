@@ -48,6 +48,7 @@ export default function QuotesPage() {
   useEffect(() => { if(workspace?.id)void load(); }, [workspace?.id]);
   useEffect(()=>{if(!loading&&customers.length&&new URLSearchParams(window.location.search).get("new")==="1"&&!modal)openNew()},[loading,customers.length]);
 
+  useEffect(()=>{const create=()=>{if(["owner","admin","manager"].includes(role)&&customers.length>0)openNew();else push("Add a customer or check your workspace permissions first.","error")};window.addEventListener("fh-create-record",create);return()=>window.removeEventListener("fh-create-record",create)},[role,customers,push]);
   function openNew() {
     setEditing(null);
     setForm({ ...empty, quote_number: "Q-"+crypto.randomUUID().slice(0,8).toUpperCase(), customer_id: customers[0]?.id || "", line_items: [{ description: "", qty: 1, rate: 0 }] });

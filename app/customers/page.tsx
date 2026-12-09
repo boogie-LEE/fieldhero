@@ -1,9 +1,8 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useState,useRef } from "react";
 import Link from "next/link";
 import {useWorkspace} from "@/lib/use-workspace";
 import {whatsappLink} from "@/lib/whatsapp";
-import { createClient } from "@/lib/supabase/client";
 import { Modal } from "@/components/ui/Modal";
 import { Confirm } from "@/components/ui/Confirm";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -15,14 +14,18 @@ import { useBusinessRole } from "@/lib/business-context";
 const empty = { name: "", email: "", phone: "", address: "", notes: "", whatsapp_opt_in:false };
 
 export default function CustomersPage() {
-  const supabase = createClient();
+  const {db:supabase,workspace}=useWorkspace();
   const { push } = useToast();
   const role = useBusinessRole();
-  const {workspace}=useWorkspace();
   const canManage = ["owner","admin","manager"].includes(role);
   const [loading, setLoading] = useState(true);
   const [items, setItems] = useState<Customer[]>([]);
   const [query, setQuery] = useState("");
+  const [search,setSearch]=useState("");
+  const [field,setField]=useState<"name"|"email"|"phone"|"address">("name");
+  const [page,setPage]=useState(0),[count,setCount]=useState(0),[issue,setIssue]=useState(""),[revision,setRevision]=useState(0);
+  const request=useRef(0);const pageSize=30;
+  useEffect(()=>{const t=setTimeout(()=>{setSearch(query.trim());setPage(0)},300);return()=>clearTimeout(t)},[query]);
   const [modal, setModal] = useState(false);
   const [editing, setEditing] = useState<Customer | null>(null);
   const [form, setForm] = useState<any>(empty);
@@ -32,13 +35,23 @@ export default function CustomersPage() {
 
   async function load() {
     if(!workspace)return;
-    const { data,error } = await supabase.from("customers").select("*").eq("business_id",workspace.id).order("created_at", { ascending: false });
-    if(error)push(error.message,"error");
-    setItems(data || []);
-    setLoading(false);
+    const seq=++request.current;setLoading(true);setIssue("");
+    try{
+      let requestQuery=supabase.from("customers").select("id,user_id,business_id,name,email,phone,address,notes,whatsapp_opt_in,created_at",{count:"exact"}).eq("business_id",workspace.id);
+      if(search)requestQuery=requestQuery.ilike(field,"%"+search.replace(/[\\%_*]/g,x=>"\\"+x)+"%");
+      const r=await requestQuery.order("created_at",{ascending:false}).order("id",{ascending:false}).range(page*pageSize,(page+1)*pageSize-1);
+      if(seq!==request.current)return;
+      if(r.error)throw Error(r.error.message);
+      const total=r.count??0;
+      if(page>0&&page*pageSize>=total){setPage(Math.max(0,Math.ceil(total/pageSize)-1));return;}
+      setItems(r.data||[]);setCount(total);
+    }catch(e){if(seq===request.current){setIssue("Unable to load customers. Check your connection and retry.");setItems([]);setCount(0)}}
+    finally{if(seq===request.current)setLoading(false)}
   }
-  useEffect(() => { if(workspace)void load(); }, [workspace]);
+  useEffect(()=>{if(workspace)void load();return()=>{request.current++}},[workspace?.id,search,field,page,revision]);
+  function reload(){setRevision(x=>x+1)}
 
+  useEffect(()=>{const create=()=>{if(canManage)openNew();else push("Add a customer or check your workspace permissions first.","error")};window.addEventListener("fh-create-record",create);return()=>window.removeEventListener("fh-create-record",create)},[canManage,push]);
   function openNew() { setEditing(null); setForm(empty); setModal(true); }
   useEffect(()=>{if(canManage&&new URLSearchParams(window.location.search).get("new")==="1")openNew()},[canManage]);
   function openEdit(c: Customer) {
@@ -49,74 +62,78 @@ export default function CustomersPage() {
 
   async function save() {
     if(!workspace||!canManage)return;
+    if(!String(form.name||"").trim()){push("Enter a customer name","error");return;}
     setSaving(true);
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) { setSaving(false); return; }
     if (editing) {
-      const { error } = await supabase.from("customers").update(form).eq("id", editing.id);
+      const { error } = await supabase.from("customers").update({...form,name:form.name.trim()}).eq("business_id",workspace.id).eq("id", editing.id).select("id").single();
       if (error) push(error.message, "error");
       else {
-        setItems((prev) => prev.map((x) => (x.id === editing.id ? { ...x, ...form } : x)));
+        reload();
         push("Customer updated");
         setModal(false);
       }
     } else {
-      const { data, error } = await supabase.from("customers").insert({ ...form, user_id: user.id,business_id:workspace.id }).select().single();
+      const { data, error } = await supabase.from("customers").insert({ ...form,name:form.name.trim(), user_id: user.id,business_id:workspace.id }).select().single();
       if (error) push(error.message, "error");
-      else { setItems((prev) => [data, ...prev]); push("Customer added"); setModal(false); }
+      else { setQuery("");setPage(0);reload();push("Customer added"); setModal(false); }
     }
     setSaving(false);
   }
 
   async function confirmDelete() {
-    if (!delTarget) return;
+    if(!delTarget||!workspace||!canManage)return;
     setDeleting(true);
-    const { error } = await supabase.from("customers").delete().eq("id", delTarget.id);
-    if (error) push(error.message, "error");
-    else { setItems((prev) => prev.filter((x) => x.id !== delTarget.id)); push("Customer deleted"); }
-    setDeleting(false);
-    setDelTarget(null);
+    try{
+      const checks=await Promise.all(["jobs","quotes","invoices"].map(table=>supabase.from(table).select("id",{count:"exact",head:true}).eq("business_id",workspace.id).eq("customer_id",delTarget.id)));
+      if(checks.some(r=>r.error||r.count===null))throw Error("Unable to verify related records. Customer was not deleted.");
+      if(checks.some(r=>(r.count||0)>0))throw Error("This customer has linked business records. Contact support to arrange a safe archive or privacy request.");
+      const r=await supabase.from("customers").delete().eq("business_id",workspace.id).eq("id",delTarget.id).select("id").single();
+      if(r.error)throw Error(r.error.message);
+      reload();push("Customer deleted");
+    }catch(e){push(e instanceof Error?e.message:"Unable to delete customer","error")}
+    finally{setDeleting(false);setDelTarget(null)}
   }
 
-  const filtered = items.filter((c) => !query || c.name.toLowerCase().includes(query.toLowerCase()) || c.email?.toLowerCase().includes(query.toLowerCase()) || c.phone?.includes(query) || c.address?.toLowerCase().includes(query.toLowerCase()));
 
   return (
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center gap-3 justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Customers</h1>
-          <p className="text-sm text-slate-500 mt-1">{items.length} total</p>
+          <p className="text-sm text-slate-500 mt-1">{issue?"Unavailable":loading?"Loading…":count+" "+(search?"matches":"customers")}</p>
         </div>
         {canManage&&<button className="btn-primary self-start sm:self-auto" onClick={openNew}>
           <Plus className="h-4 w-4" /> Add customer
         </button>}
       </div>
 
-      <div className="relative">
+      <div className="flex flex-wrap gap-2"><select aria-label="Search customer field" className="input !w-auto" value={field} onChange={e=>{setField(e.target.value as typeof field);setPage(0)}}><option value="name">Name</option><option value="email">Email</option><option value="phone">Phone</option><option value="address">Address</option></select><div className="relative flex-1 min-w-[160px]">
         <Search className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-        <input className="input pl-9" placeholder="Search customers..." value={query} onChange={(e) => setQuery(e.target.value)} />
-      </div>
+        <input className="input pl-9" aria-label="Search customers" placeholder="Search customers..." value={query} onChange={(e) => setQuery(e.target.value)} />
+      </div></div>
 
-      {loading ? (
+      {issue ? <div className="card p-5 space-y-3" role="alert"><p>{issue}</p><button className="btn-secondary" onClick={reload}>Retry</button></div> : loading ? (
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {[...Array(6)].map((_, i) => <div key={i} className="card h-32 animate-pulse" />)}
         </div>
-      ) : filtered.length === 0 ? (
+      ) : items.length === 0 ? (
         <div className="card">
-          <EmptyState icon={<Users className="h-6 w-6" />} title="No customers yet" description="Add your first customer to start scheduling jobs."
-            action={canManage ? <button className="btn-primary" onClick={openNew}><Plus className="h-4 w-4" /> Add customer</button> : undefined} />
+          <EmptyState icon={<Users className="h-6 w-6" />} title={search?"No matching customers":"No customers yet"} description={search?"Try a different search or clear the filter.":"Add your first customer to start scheduling jobs."}
+            action={search?<button className="btn-secondary" onClick={()=>setQuery("")}>Clear search</button>:canManage ? <button className="btn-primary" onClick={openNew}><Plus className="h-4 w-4" /> Add customer</button> : undefined} />
         </div>
       ) : (
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          {filtered.map((c) => (
+          {items.map((c) => (
             <div key={c.id} className="card p-4 hover:shadow-md transition group">
               <div className="flex items-start justify-between gap-2">
                 <div className="w-10 h-10 rounded-full bg-brand-50 text-brand-700 grid place-items-center font-bold text-sm shrink-0">
                   {c.name[0]?.toUpperCase()}
                 </div>
                 {canManage&&<div className="flex gap-1">
-                  <button className="p-1.5 rounded hover:bg-slate-100" onClick={() => openEdit(c)}><Pencil className="h-3.5 w-3.5" /></button>
-                  <button className="p-1.5 rounded hover:bg-red-50 text-red-600" onClick={() => setDelTarget(c)}><Trash2 className="h-3.5 w-3.5" /></button>
+                  <button className="p-1.5 rounded hover:bg-slate-100" aria-label={"Edit "+c.name} onClick={() => openEdit(c)}><Pencil className="h-3.5 w-3.5" /></button>
+                  <button className="p-1.5 rounded hover:bg-red-50 text-red-600" aria-label={"Delete "+c.name} onClick={() => setDelTarget(c)}><Trash2 className="h-3.5 w-3.5" /></button>
                 </div>}
               </div>
               <p className="font-semibold mt-3 truncate">{c.name}</p>
@@ -130,6 +147,7 @@ export default function CustomersPage() {
         </div>
       )}
 
+      {!loading&&!issue&&count>pageSize&&<nav aria-label="Customer list pages" className="flex items-center justify-between gap-3"><button className="btn-secondary" disabled={page===0} onClick={()=>setPage(p=>p-1)}>Previous</button><span className="text-sm">{page*pageSize+1}–{Math.min(count,(page+1)*pageSize)} of {count}</span><button className="btn-secondary" disabled={(page+1)*pageSize>=count} onClick={()=>setPage(p=>p+1)}>Next</button></nav>}
       {canManage && <Modal open={modal} onClose={() => setModal(false)} title={editing ? "Edit customer" : "Add customer"}
         footer={<><button className="btn-secondary" onClick={() => setModal(false)}>Cancel</button>
           <button className="btn-primary" onClick={save} disabled={saving || !form.name}>{saving ? "Saving..." : editing ? "Save changes" : "Add customer"}</button></>}>
@@ -143,7 +161,7 @@ export default function CustomersPage() {
       </Modal>}
 
       {canManage && <Confirm open={!!delTarget} onClose={() => setDelTarget(null)} onConfirm={confirmDelete} loading={deleting}
-        title="Delete customer?" message={`This will delete "${delTarget?.name}" and all related jobs, quotes and invoices.`} />}
+        title="Delete customer?" message={`Delete "${delTarget?.name}" only if no related jobs, quotes or invoices exist.`} />}
     </div>
   );
 }
