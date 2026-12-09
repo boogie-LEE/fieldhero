@@ -1,0 +1,32 @@
+begin;
+do $qa$
+declare u uuid:=gen_random_uuid();v uuid:=gen_random_uuid();staff uuid:=gen_random_uuid();b uuid:=gen_random_uuid();o uuid:=gen_random_uuid();c uuid;q uuid:=gen_random_uuid();j uuid;i uuid;r jsonb;blocked boolean;
+begin
+ insert into auth.users(id,email,raw_user_meta_data) values(u,'fh-flow-'||u||'@example.invalid','{"full_name":"Fictional owner"}'),(v,'fh-flow-'||v||'@example.invalid','{"full_name":"Fictional other"}'),(staff,'fh-flow-'||staff||'@example.invalid','{"full_name":"Fictional staff"}');
+ insert into public.businesses(id,name,tax_rate) values(b,'FH flow QA A',0),(o,'FH flow QA B',0);
+ insert into public.business_members(business_id,user_id,role) values(b,u,'owner'),(o,v,'owner'),(b,staff,'employee');
+ perform set_config('request.jwt.claim.sub',u::text,true);perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);set local role authenticated;
+ r:=public.import_workspace_customers(b,'[{"name":"Fictional A","email":"qa@example.invalid","phone":"+27 81 000 0000"},{"name":"Fictional duplicate","phone":"0810000000"},{"name":"Fictional B","email":"b@example.invalid"}]');
+ if (r->>'inserted')::int<>2 or r->'skipped_rows'<>'[2]'::jsonb then raise exception 'Import duplicate failed: %',r;end if;
+ r:=public.import_workspace_customers(b,'[{"name":"Fictional A","email":"QA@example.invalid"}]');if (r->>'inserted')::int<>0 then raise exception 'Retry duplicated';end if;
+ blocked:=false;begin perform public.import_workspace_customers(b,'[{"name":"Must roll back"},{"name":""}]');exception when others then if sqlerrm not like 'Invalid customer%' then raise;end if;blocked:=true;end;if not blocked or exists(select 1 from public.customers where business_id=b and name='Must roll back') then raise exception 'Import atomicity failed';end if;
+ select id into c from public.customers where business_id=b and email='qa@example.invalid' and whatsapp_opt_in=false;if c is null then raise exception 'Consent default wrong';end if;
+ insert into public.quotes(id,business_id,user_id,customer_id,quote_number,line_items,subtotal,tax,total,status) values(q,b,u,c,'QA-FLOW','[{"description":"Agreed work","qty":2,"rate":500}]',1000,150,1150,'sent');
+ blocked:=false;begin perform public.quote_to_job(b,q);exception when others then if sqlerrm not like 'An accepted%' then raise;end if;blocked:=true;end;if not blocked then raise exception 'Unaccepted conversion';end if;
+ update public.quotes set status='accepted' where id=q;
+ j:=public.quote_to_job(b,q);if j is distinct from public.quote_to_job(b,q) then raise exception 'Duplicate job';end if;
+ if not exists(select 1 from public.jobs where id=j and customer_id=c and scheduled_date is null and assigned_employee_id is null and auto_invoice=false) then raise exception 'Incorrect job';end if;
+ blocked:=false;begin perform public.convert_accepted_quote(b,q);exception when others then if sqlerrm not like 'This quotation is linked%' then raise;end if;blocked:=true;end;if not blocked then raise exception 'Premature invoice';end if;
+ update public.jobs set status='completed',approval_status='approved' where id=j;
+ i:=public.generate_job_invoice(b,j);
+ if i is distinct from public.generate_job_invoice(b,j) or i is distinct from public.convert_accepted_quote(b,q) then raise exception 'Duplicate invoice';end if;
+ if not exists(select 1 from public.invoices where id=i and total=1150 and tax=150 and status='draft') then raise exception 'Agreed total not preserved';end if;
+ reset role;perform set_config('request.jwt.claim.sub',v::text,true);perform set_config('request.jwt.claims',jsonb_build_object('sub',v,'role','authenticated')::text,true);set local role authenticated;
+ blocked:=false;begin perform public.quote_to_job(b,q);exception when others then if sqlerrm not like 'Access denied%' then raise;end if;blocked:=true;end;if not blocked then raise exception 'Tenant conversion';end if;
+ blocked:=false;begin perform public.import_workspace_customers(b,'[{"name":"Unauthorized"}]');exception when others then if sqlerrm not like 'Access denied%' then raise;end if;blocked:=true;end;if not blocked then raise exception 'Tenant import';end if;
+ reset role;perform set_config('request.jwt.claim.sub',staff::text,true);perform set_config('request.jwt.claims',jsonb_build_object('sub',staff,'role','authenticated')::text,true);set local role authenticated;
+ blocked:=false;begin perform public.quote_to_job(b,q);exception when others then if sqlerrm not like 'Access denied%' then raise;end if;blocked:=true;end;if not blocked then raise exception 'Employee conversion';end if;
+ blocked:=false;begin perform public.import_workspace_customers(b,'[{"name":"Unauthorized"}]');exception when others then if sqlerrm not like 'Access denied%' then raise;end if;blocked:=true;end;if not blocked then raise exception 'Employee import';end if;
+ reset role;
+end $qa$;select 'PASS import, duplicate skip, atomic rejection, consent, quote-job, agreed invoice totals and access denial' as result;
+rollback;
