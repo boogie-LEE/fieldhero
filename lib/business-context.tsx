@@ -14,15 +14,15 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
   const {workspace,error}=useWorkspace();
   const [currency, setCurrency] = useState("ZAR");
   const [taxSettings, setTaxSettings] = useState<BusinessTaxSettings>({ rate: 0, label: "VAT" });
-  const [role, setRole] = useState("loading");
+  const role=workspace?.role||(error?"employee":"loading");
 
-  useEffect(()=>{if(workspace){setRole(workspace.role);setCurrency(workspace.currency);setTaxSettings({rate:workspace.taxRate,label:workspace.taxLabel})}else if(error)setRole("employee")},[workspace,error]);
+  useEffect(()=>{if(workspace){setCurrency(workspace.currency);setTaxSettings({rate:workspace.taxRate,label:workspace.taxLabel})}else{setCurrency("ZAR");setTaxSettings({rate:0,label:"VAT"})}},[workspace,error]);
 
   return (
     <BusinessRoleContext.Provider value={role}>
-    <BusinessCurrencyContext.Provider value={currency}>
+    <BusinessCurrencyContext.Provider value={workspace?currency:"ZAR"}>
       <SetBusinessCurrencyContext.Provider value={setCurrency}>
-        <BusinessTaxContext.Provider value={taxSettings}>
+        <BusinessTaxContext.Provider value={workspace?taxSettings:{rate:0,label:"VAT"}}>
           <SetBusinessTaxContext.Provider value={setTaxSettings}>
             {children}
           </SetBusinessTaxContext.Provider>
