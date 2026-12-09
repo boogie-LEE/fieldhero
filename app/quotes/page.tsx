@@ -119,6 +119,14 @@ export default function QuotesPage() {
       router.push("/invoices?invoice="+encodeURIComponent(String(r.data)));
     }catch(e){push(e instanceof Error?e.message:"Conversion failed","error")}finally{setConverting(null)}
   }
+  async function createJob(q:Quote){
+    if(!workspace||q.business_id!==workspace.id||converting||q.status!=="accepted")return;
+    if(q.job_id){router.push("/jobs?job="+encodeURIComponent(q.job_id));return;}
+    if(!window.confirm("Create an unscheduled job using this accepted quotation? Review the job before assigning staff."))return;
+    setConverting(q.id);
+    try{const r=await supabase.rpc("quote_to_job",{p_business:workspace.id,p_quote:q.id});if(r.error||!r.data)throw Error(r.error?.message||"Job unavailable");push("Review and schedule the linked job.");router.push("/jobs?job="+encodeURIComponent(String(r.data)));}
+    catch(e){push(e instanceof Error?e.message:"Job conversion failed","error")}finally{setConverting(null)}
+  }
   function revise(q:Quote){
     setEditing(null);
     setForm({...empty,customer_id:q.customer_id,quote_number:"Q-"+crypto.randomUUID().slice(0,8).toUpperCase(),line_items:q.line_items.map(x=>({...x})),tax:q.tax,notes:q.notes||"",valid_until:"",status:"draft"});
@@ -194,7 +202,7 @@ export default function QuotesPage() {
                   <div className="flex flex-wrap gap-1">
                     <button className="btn-secondary" onClick={async () => { const popup = window.open("", "_blank", "width=850,height=900"); if (!popup) { push("Allow popups to print this document", "error"); return; } popup.opener=null; const { data } = await supabase.from("businesses").select("name,email,phone,address,logo_url,bank_details").eq("id", q.business_id).maybeSingle(); if (!data) { popup.close(); push("Business details unavailable", "error"); return; } if (!printDocument({title:"Quotation", reference:q.quote_number || "", customer:c?.name || "", business:data.name, logo:data.logo_url||undefined, bankDetails:data.bank_details||undefined, contact:[data.email,data.phone].filter(Boolean).join(" · "), address:data.address || undefined, dueDate:q.valid_until || undefined, currency, items:q.line_items, subtotal:q.subtotal, tax:q.tax, total:q.total, notes:q.notes || undefined },popup)) push("Allow popups to print this document", "error"); }}>Print / PDF</button><button className="btn-secondary" onClick={async()=>{try{const {data,error}=await supabase.from("businesses").select("name,email,phone,address,logo_url,bank_details").eq("id",q.business_id).single();if(error||!data)throw Error("Business details unavailable");const {downloadDocumentPDF}=await import("@/lib/download-pdf");await downloadDocumentPDF({title:"Quotation",reference:q.quote_number||"",business:data.name,customer:c?.name||"",currency,contact:[data.email,data.phone].filter(Boolean).join(" · "),address:data.address||undefined,logo:data.logo_url||undefined,bankDetails:data.bank_details||undefined,items:q.line_items,subtotal:q.subtotal,tax:q.tax,total:q.total,notes:q.notes||undefined,dueDate:q.valid_until||undefined});push("PDF generated")}catch(e){push(e instanceof Error?e.message:"PDF download failed","error")}}}>Download PDF</button>
                       <button className="btn-secondary" onClick={() => emailQuote(q)}>Email</button>
-                    {q.status === "accepted" && <button className="btn-primary" disabled={!!converting} onClick={() => convertToInvoice(q)}>{converting===q.id?"Preparing…":"Review invoice"}</button>}
+                    {q.status==="accepted"&&<><button className="btn-primary" disabled={!!converting} onClick={()=>createJob(q)}>{converting===q.id?"Preparing…":q.job_id?"Open linked job":"Create job"}</button>{!q.job_id&&<button className="btn-secondary" disabled={!!converting} onClick={()=>convertToInvoice(q)}>Review invoice directly</button>}</>}
                     {q.status==="accepted"?<button className="btn-secondary" onClick={()=>revise(q)}>New revision</button>:<button aria-label="Edit quote" className="p-1.5 rounded hover:bg-slate-100" onClick={() => openEdit(q)}><Pencil className="h-3.5 w-3.5" /></button>}
                     {q.status!=="accepted"&&<button aria-label="Delete quote" className="p-1.5 rounded hover:bg-red-50 text-red-600" onClick={() => setDelTarget(q)}><Trash2 className="h-3.5 w-3.5" /></button>}
                   </div>

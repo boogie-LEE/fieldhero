@@ -128,7 +128,7 @@ export default function JobsPage() {
   }
 
   const [invoiceBusy,setInvoiceBusy]=useState<string|null>(null);
-  async function generateInvoice(j:Job){if(!businessId||invoiceBusy||!confirm("Generate a review-only invoice draft from recorded actual hours × agreed hourly rate, plus configured tax? Materials are not automatically charged."))return;setInvoiceBusy(j.id);try{const r=await supabase.rpc("generate_job_invoice",{p_business:businessId,p_job:j.id});if(r.error)throw r.error;router.push("/invoices?invoice="+encodeURIComponent(r.data))}catch(e){push((e as {message?:string}).message||"Unable to generate invoice","error")}finally{setInvoiceBusy(null)}}
+  async function generateInvoice(j:Job){if(!businessId||invoiceBusy||!confirm("Generate or open a review-only invoice draft? Linked accepted quotes use their agreed amounts; otherwise actual billable hours × hourly rate and configured tax. Review all charges before issuing."))return;setInvoiceBusy(j.id);try{const r=await supabase.rpc("generate_job_invoice",{p_business:businessId,p_job:j.id});if(r.error)throw r.error;router.push("/invoices?invoice="+encodeURIComponent(r.data))}catch(e){push((e as {message?:string}).message||"Unable to generate invoice","error")}finally{setInvoiceBusy(null)}}
   async function uploadPhoto(j: Job, which: "before" | "after", file: File) {
     if (!businessId) {
       push("Your business workspace is not ready. Apply the FieldHero database migration first.", "error");
@@ -306,7 +306,7 @@ export default function JobsPage() {
             <div><label className="label">Labor rate ({currency}/hr)</label><input className="input" type="number" step="0.01" value={form.labor_rate} onChange={(e) => setForm({ ...form, labor_rate: e.target.value })} /></div>
             <div><label className="label">Material cost ({currency})</label><input className="input" type="number" step="0.01" value={form.material_cost} onChange={(e) => setForm({ ...form, material_cost: e.target.value })} /></div>
           </div>
-          <label className="flex gap-2 text-sm items-start"><input type="checkbox" checked={!!form.auto_invoice} onChange={e=>setForm({...form,auto_invoice:e.target.checked})}/>Automatically generate an invoice draft after manager approval of completed work, using actual hours × agreed hourly rate plus business tax. Materials must be reviewed separately.</label><div><label className="label">Status</label>
+          <label className="flex gap-2 text-sm items-start"><input type="checkbox" checked={!!form.auto_invoice} onChange={e=>setForm({...form,auto_invoice:e.target.checked})}/>Automatically generate an invoice draft after manager approval when positive actual hours and hourly rate are recorded. Linked accepted quotes use agreed quotation amounts; other jobs use actual hours × rate plus tax. Review all charges separately.</label><div><label className="label">Status</label>
             <select className="input" value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}>
               {["scheduled", "in-progress", "completed", "cancelled"].map((s) => <option key={s} value={s}>{s}</option>)}
             </select></div>

@@ -9,7 +9,7 @@ export async function updateSession(request: NextRequest) {
     const url=request.nextUrl.clone();url.pathname="/play-access";url.search="";return NextResponse.redirect(url);
   }
   // Webhook authenticates its own signed requests; public SEO files contain no private data.
-  if (["/api/payments/webhook","/robots.txt","/sitemap.xml","/offline.html","/offline-notebook.js","/offline-workspace.html","/offline-workspace.js","/offline-assistant.html","/offline-assistant.js","/sw.js","/manifest.webmanifest","/.well-known/assetlinks.json","/customer-portal","/api/customer-portal"].includes(request.nextUrl.pathname)) return NextResponse.next();
+  if (["/api/payments/webhook","/robots.txt","/sitemap.xml","/customer-import-template.csv","/offline.html","/offline-notebook.js","/offline-workspace.html","/offline-workspace.js","/offline-assistant.html","/offline-assistant.js","/sw.js","/manifest.webmanifest","/.well-known/assetlinks.json","/customer-portal","/api/customer-portal"].includes(request.nextUrl.pathname)) return NextResponse.next();
   if (["/","/pricing","/demo","/privacy","/terms","/paia","/account-deletion","/play-access","/.well-known/fieldhero-play.json","/install","/download","/download/android-status","/download/qr","/social-preview","/pwa-icons/192","/pwa-icons/512","/pwa-icons/maskable"].includes(request.nextUrl.pathname)) return NextResponse.next();
   if (request.nextUrl.pathname === "/industries" || /^\/industries\/(plumbing|electrical|cleaning|maintenance)$/.test(request.nextUrl.pathname)) return NextResponse.next();
   const path = request.nextUrl.pathname;

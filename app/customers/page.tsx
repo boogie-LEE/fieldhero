@@ -5,6 +5,7 @@ import {useWorkspace} from "@/lib/use-workspace";
 import {whatsappLink} from "@/lib/whatsapp";
 import { Modal } from "@/components/ui/Modal";
 import {useRecordDraft} from "@/components/RecordDrafts";
+import CustomerImport from "@/components/CustomerImport";
 import { Confirm } from "@/components/ui/Confirm";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { useToast } from "@/components/ui/Toast";
@@ -109,9 +110,9 @@ export default function CustomersPage() {
           <h1 className="text-2xl font-bold tracking-tight">Customers</h1>
           <p className="text-sm text-slate-500 mt-1">{issue?"Unavailable":loading?"Loading…":count+" "+(search?"matches":"customers")}</p>
         </div>
-        {canManage&&<button className="btn-primary self-start sm:self-auto" onClick={openNew}>
+        {canManage&&<div className="flex flex-wrap gap-2"><CustomerImport onImported={()=>{setRecordFilter("");setQuery("");setPage(0);reload()}}/><button className="btn-primary self-start sm:self-auto" onClick={openNew}>
           <Plus className="h-4 w-4" /> Add customer
-        </button>}
+        </button></div>}
       </div>
 
       <div className="flex flex-wrap gap-2"><select aria-label="Search customer field" className="input !w-auto" value={field} onChange={e=>{setField(e.target.value as typeof field);setPage(0)}}><option value="name">Name</option><option value="email">Email</option><option value="phone">Phone</option><option value="address">Address</option></select><div className="relative flex-1 min-w-[160px]">
