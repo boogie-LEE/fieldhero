@@ -24,6 +24,7 @@ export default function SignupPage() {
     e.preventDefault();
     if (loading) return;
 
+    if(form.full_name.trim().length<2||form.business_name.trim().length<2){setError("Enter your full name and business name.");return;}
     setLoading(true);
     setError("");
     setMessage("");
@@ -51,7 +52,7 @@ export default function SignupPage() {
       }
 
       setMessage(
-        "Your account request was accepted. Check your email and confirm your address before signing in. If no email arrives, check your spam folder and your Supabase Auth email settings."
+        "Your account request was accepted. Check your email and confirm your address before signing in. If no email arrives, check your spam folder, then contact FieldHero support."
       );
     } catch (err) {
       setError(getAuthErrorMessage(err));
@@ -106,6 +107,8 @@ export default function SignupPage() {
                 className="input"
                 type="email"
                 autoComplete="email"
+                autoCapitalize="none"
+                spellCheck={false}
                 required
                 value={form.email}
                 onChange={(e) => setForm({ ...form, email: e.target.value })}
@@ -123,7 +126,7 @@ export default function SignupPage() {
                 value={form.password}
                 onChange={(e) => setForm({ ...form, password: e.target.value })}
               />
-              <p className="text-xs text-slate-500 mt-1">Use at least 8 characters.</p>
+              <p className="text-xs text-slate-500 mt-1">Use at least 8 characters and a unique password. Never reuse your email password.</p>
             </div>
             {error && <p role="alert" className="text-sm text-red-700 bg-red-50 rounded-lg px-3 py-2">{error}</p>}
             {message && <p role="status" className="text-sm text-emerald-700 bg-emerald-50 rounded-lg px-3 py-2">{message}</p>}

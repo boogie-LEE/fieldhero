@@ -4,7 +4,6 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { money } from "@/lib/utils";
-import { useBusinessRole } from "@/lib/business-context";
 import {useWorkspace} from "@/lib/use-workspace";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { Briefcase, Users, Receipt, TrendingUp, ArrowRight } from "lucide-react";
@@ -18,85 +17,45 @@ type DashboardStats = {
 
 export default function DashboardPage() {
   const supabase = useMemo(() => createClient(), []);
-  const role = useBusinessRole();
   const {workspace,error:workspaceError}=useWorkspace();
-  const manager=["owner","admin","manager"].includes(role);
-  const [loading, setLoading] = useState(true);
+  const manager=!!workspace&&["owner","admin","manager"].includes(workspace.role);
+  const identity=workspace?`${workspace.userId}:${workspace.id}:${workspace.role}`:"";
+  const [loadedIdentity,setLoadedIdentity]=useState("");
+  const [busy, setBusy] = useState(true);
+  const loading=busy||!identity||loadedIdentity!==identity;
   const [error, setError] = useState("");
-  const [currency, setCurrency] = useState("ZAR");
+  const currency=workspace?.currency||"ZAR";
   const [stats, setStats] = useState<DashboardStats>({
     jobs: 0,
     customers: 0,
     revenue: 0,
     outstanding: 0,
   });
-  const [recentJobs, setRecentJobs] = useState<any[]>([]);
+  const [recentJobs, setRecentJobs] = useState<{id:string;title:string;status:string;scheduled_date:string|null;estimated_hours:number|null;labor_rate:number|null}[]>([]);
 
   useEffect(() => {
     let mounted = true;
 
     async function loadDashboard() {
-      if(!workspace||role==="loading")return;
-      setLoading(true);
-      setError("");
-
-      const [jobsResult, customersResult, invoicesResult, businessResult] =
-        await Promise.all([
-          supabase
-            .from("jobs")
-            .select("*").eq("business_id",workspace.id)
-            .order("created_at", { ascending: false }),
-          supabase.from("customers").select("id", { count: "exact", head: true }).eq("business_id",workspace.id),
-          manager?supabase.from("invoices").select("total, amount_paid, status").eq("business_id",workspace.id):Promise.resolve({data:[],error:null}),
-          supabase.from("businesses").select("currency_code").eq("id",workspace.id).maybeSingle(),
-        ]);
-
-      if (!mounted) return;
-
-      const failure =
-        jobsResult.error ||
-        customersResult.error ||
-        invoicesResult.error ||
-        businessResult.error;
-
-      if (failure) {
-        setError(failure.message);
-        setLoading(false);
-        return;
-      }
-
-      const jobs = jobsResult.data || [];
-      const invoices = (invoicesResult.data || []).filter(invoice=>!["draft","cancelled","void"].includes(String(invoice.status).toLowerCase()));
-      const activeJobs = jobs.filter((job) =>
-        ["scheduled", "in-progress"].includes(String(job.status).toLowerCase())
-      );
-
-      const revenue = invoices.reduce(
-        (sum, invoice) => sum + Math.max(0, Number(invoice.amount_paid || 0)),
-        0
-      );
-      const outstanding = invoices.reduce(
-        (sum, invoice) =>
-          sum + Math.max(0, Number(invoice.total || 0) - Number(invoice.amount_paid || 0)),
-        0
-      );
-
-      setCurrency(businessResult.data?.currency_code || "ZAR");
-      setStats({
-        jobs: activeJobs.length,
-        customers: customersResult.count || 0,
-        revenue,
-        outstanding,
-      });
-      setRecentJobs(jobs.slice(0, 5));
-      setLoading(false);
+      if(!workspace||!identity)return;
+      setBusy(true);setError("");setLoadedIdentity("");
+      try{
+        const result=await supabase.rpc("workspace_dashboard_summary",{p_business:workspace.id});
+        if(!mounted)return;
+        if(result.error||!result.data)throw Error("Unable to load workspace summary.");
+        const summary=result.data;
+        setStats({jobs:Number(summary.jobs||0),customers:Number(summary.customers||0),revenue:Number(summary.revenue||0),outstanding:Number(summary.outstanding||0)});
+        setRecentJobs(Array.isArray(summary.recentJobs)?summary.recentJobs:[]);
+        setLoadedIdentity(identity);
+      }catch(e){if(mounted){setError(e instanceof Error?e.message:"Dashboard unavailable.");setRecentJobs([]);}}
+      finally{if(mounted)setBusy(false)}
     }
 
     loadDashboard();
     return () => {
       mounted = false;
     };
-  }, [supabase,workspace,role,manager]);
+  }, [supabase,workspace,identity]);
 
   const cards = [
     { href:"/jobs?view=active", label: "Active jobs", value: stats.jobs, icon: Briefcase, color: "text-blue-600 bg-blue-50" },
@@ -122,7 +81,7 @@ export default function DashboardPage() {
       <div className="fh-metric-grid">
         {visibleCards.map(card=><Link href={card.href} key={card.label} className="card fh-metric"><span className={`fh-metric-icon ${card.color}`}><card.icon size={19}/></span><div className="min-w-0 flex-1"><p className="text-xs text-slate-500">{card.label}</p><p className="fh-metric-value">{loading?"—":card.value}</p></div><ArrowRight size={16} className="shrink-0 text-slate-400"/></Link>)}
       </div>
-      {manager&&<section className="card p-3 sm:p-4"><h2 className="font-semibold mb-3">Quick actions</h2><div className="flex flex-wrap gap-2"><Link href="/customers?new=1" className="btn-secondary">Add customer</Link><Link href="/jobs?new=1" className="btn-primary">New job</Link><Link href="/schedule" className="btn-secondary">Schedule team</Link><Link href="/employees" className="btn-secondary">Manage employees</Link></div></section>}
+      {manager&&<section className="card p-3 sm:p-4"><h2 className="font-semibold mb-3">Quick actions</h2><div className="flex flex-wrap gap-2"><Link href="/customers?new=1" className="btn-secondary">Add customer</Link><Link href="/jobs?new=1" className="btn-primary">New job</Link><Link href="/schedule" className="btn-secondary">Schedule team</Link><Link href="/employees" className="btn-secondary">Manage employees</Link><Link href="/onboarding" className="btn-secondary">Getting started</Link></div></section>}
       <div className="card">
         <div className="flex items-center justify-between p-3 sm:p-5 border-b border-slate-100">
           <h2 className="font-semibold">Recent jobs</h2>
@@ -130,7 +89,7 @@ export default function DashboardPage() {
             View all <ArrowRight className="h-3.5 w-3.5" />
           </Link>
         </div>
-        {loading ? (
+        {(error||workspaceError) ? <p className="p-5 text-sm text-slate-500">Unable to load recent jobs. Refresh after checking your connection.</p> : loading ? (
           <div className="p-5 space-y-3">
             {[...Array(3)].map((_, index) => (
               <div key={index} className="h-12 bg-slate-50 rounded animate-pulse" />
@@ -139,7 +98,7 @@ export default function DashboardPage() {
         ) : recentJobs.length === 0 ? (
           <div className="p-5 sm:p-10 text-center">
             <p className="text-sm text-slate-500">No jobs yet.</p>
-            <Link href="/jobs" className="btn-primary mt-3 inline-flex">Create your first job</Link>
+            <Link href="/jobs" className="btn-primary mt-3 inline-flex">{manager?"Create your first job":"View assigned jobs"}</Link>
           </div>
         ) : (
           <ul className="divide-y divide-slate-100">
