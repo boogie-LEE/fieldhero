@@ -3,14 +3,14 @@ const http=require("node:http");
 const owner="10000000-0000-4000-8000-000000000001",staff="10000000-0000-4000-8000-000000000002",business="20000000-0000-4000-8000-000000000001",customer="30000000-0000-4000-8000-000000000001",job="40000000-0000-4000-8000-000000000001";
 const counts={};const b64=x=>Buffer.from(JSON.stringify(x)).toString("base64url");
 const user=id=>({id,aud:"authenticated",role:"authenticated",email:id===owner?"owner@example.invalid":"staff@example.invalid",app_metadata:{provider:"email",providers:["email"]},user_metadata:{},created_at:"2026-12-01T08:00:00Z",email_confirmed_at:"2026-12-01T08:00:00Z",confirmed_at:"2026-12-01T08:00:00Z",updated_at:"2026-12-01T08:00:00Z",identities:[]});
-const session=id=>{const exp=Math.floor(Date.now()/1000)+3600;return {access_token:b64({alg:"HS256",typ:"JWT"})+"."+b64({sub:id,role:"authenticated",aud:"authenticated",exp,iat:exp-3600,session_id:"50000000-0000-4000-8000-000000000001"})+".fictional",token_type:"bearer",expires_in:3600,expires_at:exp,refresh_token:"fixture-"+id,user:user(id)}};
+const session=id=>{const exp=Math.floor(Date.now()/1000)+3600;return {access_token:b64({alg:"HS256",typ:"JWT"})+"."+b64({sub:id,role:"authenticated",aud:"authenticated",exp,iat:exp-3600,session_id:"50000000-0000-4000-8000-000000000001"})+"."+Buffer.from("fictional-ci-signature").toString("base64url"),token_type:"bearer",expires_in:3600,expires_at:exp,refresh_token:"fixture-"+id,user:user(id)}};
 const customers=[{id:customer,business_id:business,user_id:owner,name:"Fictional Navigation Customer",email:"customer@example.invalid",created_at:"2026-12-01T08:00:00Z",whatsapp_opt_in:false}];
 const jobs=[{id:job,business_id:business,user_id:owner,customer_id:customer,title:"Fictional Navigation Job",status:"scheduled",approval_status:"pending",estimated_hours:2,actual_hours:0,labor_rate:500,material_cost:0,created_at:"2026-12-01T08:00:00Z"}];
 const quote={id:"60000000-0000-4000-8000-000000000001",business_id:business,user_id:owner,customer_id:customer,quote_number:"QA-QUOTE-001",line_items:[{description:"Sample",qty:1,rate:100}],subtotal:100,tax:0,total:100,status:"draft",created_at:"2026-12-01T08:00:00Z"};
 const invoice={...quote,id:"70000000-0000-4000-8000-000000000001",invoice_number:"QA-INVOICE-001",amount_paid:0,status:"unpaid"};
 const server=http.createServer(async(req,res)=>{
  const u=new URL(req.url,"http://127.0.0.1:54321");
- res.setHeader("access-control-allow-origin","http://127.0.0.1:3000");res.setHeader("access-control-allow-methods","GET,POST,HEAD,PATCH,DELETE,OPTIONS");res.setHeader("access-control-allow-headers","*");res.setHeader("access-control-expose-headers","content-range,content-type");res.setHeader("content-type","application/json");
+ res.setHeader("access-control-allow-origin","http://127.0.0.1:3000");res.setHeader("access-control-allow-methods","GET,POST,HEAD,PATCH,DELETE,OPTIONS");res.setHeader("access-control-allow-headers",req.headers["access-control-request-headers"]||"authorization,apikey,content-type,x-client-info");res.setHeader("access-control-expose-headers","content-range,content-type");res.setHeader("content-type","application/json");
  const send=(x,status=200)=>{res.statusCode=status;res.end(JSON.stringify(x))};
  if(req.method==="OPTIONS"){res.statusCode=204;return res.end();}
  if(u.pathname==="/__counts")return send(counts);

@@ -53,12 +53,13 @@ const nav = [
   { href: "/settings", label: "Business settings", icon: Settings },
 ];
 
-const primaryPages=["/onboarding","/dashboard","/customers","/jobs","/schedule","/employees","/invoices","/quotes"];
+const primaryPages=["/dashboard","/jobs","/schedule","/customers","/quotes","/invoices"];
 const navGroups=[
- {label:"Work & scheduling",pages:["/home","/checklists","/inventory","/scanner","/signatures","/portal-management"]},
- {label:"Team & communication",pages:["/employee-performance","/live-gps","/whatsapp-notifications","/timesheets","/leave","/messages","/announcements","/notifications"]},
+ {label:"Work tools",pages:["/home","/checklists","/inventory","/scanner","/signatures","/portal-management"]},
+ {label:"Team & communication",pages:["/employees","/employee-performance","/live-gps","/whatsapp-notifications","/timesheets","/leave","/messages","/announcements","/notifications"]},
  {label:"Finance & insights",pages:["/finance","/reports","/analytics","/payments","/subscriptions"]},
- {label:"Tools & settings",pages:["/assistant","/settings","/security","/data-export","/support","/admin"]},
+ {label:"Tools & settings",pages:["/assistant","/settings","/security","/data-export","/admin"]},
+ {label:"Help & setup",pages:["/onboarding","/support"]},
 ];
 
 const ShellContext=createContext(false);
@@ -79,6 +80,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
   const supabase = useMemo(()=>createClient(),[]);
   const [open, setOpen] = useState(false);
   const [search,setSearch]=useState("");
+  const [createOpen,setCreateOpen]=useState(false);
   const [expanded,setExpanded]=useState<Record<string,boolean>>({});
   const [desktop,setDesktop]=useState(false);
   const sidebarRef=useRef<HTMLElement>(null);
@@ -104,7 +106,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
   const [adminState,setAdminState]=useState({identity:"",allowed:false});
   const platformAdmin=!!identity&&adminState.identity===identity&&adminState.allowed;
 
-  useEffect(() => { setOpen(false);setSearch(""); }, [path]);
+  useEffect(() => { setOpen(false);setSearch("");setCreateOpen(false); }, [path]);
   const mobileOpen=open&&!desktop;
   const visibleNav=nav.filter(n=>!playMode||!["/payments","/subscriptions","/admin"].includes(n.href)).filter(n=>n.label.toLowerCase().includes(search.trim().toLowerCase())).filter(n=>n.href!=="/admin"||platformAdmin).filter(n=>!["/payments","/subscriptions","/data-export"].includes(n.href)||["owner","admin"].includes(memberRole)).filter(n=>["owner","admin","manager"].includes(memberRole)||["/messages","/checklists","/leave","/scanner","/support","/onboarding","/security","/announcements","/notifications","/schedule","/timesheets","/live-gps","/home","/dashboard","/jobs","/customers"].includes(n.href)||(n.href==="/admin"&&platformAdmin));
   const isActive=(href:string)=>path===href||path.startsWith(href+"/");
@@ -164,7 +166,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
             </button>
           </div>
           <nav aria-label="Workspace pages" className="fh-sidebar-scroll flex-1 min-h-0 p-3 overflow-y-auto"><input className="input mb-3" aria-label="Filter navigation" placeholder="Find a page..." value={search} onChange={e=>setSearch(e.target.value)}/>
-            <p className="px-3 py-2 text-xs font-semibold text-slate-500">Start here</p>
+            <p className="px-3 py-2 text-xs font-semibold text-slate-500">Daily work</p>
             {navLinks(primaryPages)}
             {navGroups.map(group=>{const links=navLinks(group.pages);if(!links.length)return null;const show=!!search.trim()||(expanded[group.label]??group.pages.some(isActive));return <section key={group.label} className="fh-nav-group"><button type="button" className="fh-nav-group-trigger" aria-expanded={show} onClick={()=>{if(search.trim())setSearch("");setExpanded(old=>({...old,[group.label]:!show}))}}>{group.label}<ChevronDown size={16} className={show?"rotate-180":""}/></button>{show&&<div className="space-y-0.5">{links}</div>}</section>})}
             {!visibleNav.length&&<p className="p-3 text-sm text-slate-500">No matching pages.</p>}
@@ -201,7 +203,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
               <Menu className="h-5 w-5" />
             </button>
             <div className="flex-1 min-w-0"><p className="hidden sm:block text-[11px] text-slate-500 leading-tight">Workspace</p><p className="font-semibold truncate leading-tight" title={workspace?.name||"FieldHero"}>{workspace?.name||"FieldHero"}</p></div><Link href="/notifications" className="fh-header-action relative" aria-label={announcementUnread?`Notification centre, ${announcementUnread} unread announcements`:"Notification centre"}><Bell size={20}/>{announcementUnread>0&&<span className="absolute -top-1 -right-1 rounded-full bg-red-600 text-white text-[10px] min-w-5 h-5 px-1 grid place-items-center">{announcementUnread>99?"99+":announcementUnread}</span>}</Link>
-            <div className="relative shrink-0" ref={profileRef}>
+            {allowed&&["owner","admin","manager"].includes(memberRole)&&<details className="relative shrink-0" open={createOpen} onToggle={e=>setCreateOpen(e.currentTarget.open)}><summary className="btn-primary cursor-pointer list-none" aria-label="Create record">+ <span className="hidden sm:inline">Create</span></summary><div className="absolute right-0 top-full mt-2 w-48 rounded-xl border bg-white shadow-xl p-2 space-y-1">{[["/customers?new=1","Customer"],["/jobs?new=1","Job"],["/quotes?new=1","Quote"],["/invoices?new=1","Invoice"]].map(([href,label])=><Link key={href} href={href} onClick={()=>setCreateOpen(false)} className="block p-3 rounded-lg hover:bg-slate-100">{label}</Link>)}</div></details>}<div className="relative shrink-0" ref={profileRef}>
               <button type="button" className="fh-profile-trigger" aria-label="Account menu" aria-expanded={profileOpen} aria-controls="fh-profile-menu" onClick={()=>setProfileOpen(v=>!v)}><span className="fh-profile-avatar">{email?email[0].toUpperCase():<UserRound size={23}/>}</span><ChevronDown size={15} className="hidden sm:block"/></button>
               {profileOpen&&<div id="fh-profile-menu" className="absolute right-0 top-full mt-3 w-64 max-w-[calc(100vw-24px)] rounded-2xl bg-white border border-slate-200 shadow-xl p-3 space-y-2">
                 <div className="px-3 py-2 border-b border-slate-200"><p className="text-xs text-slate-500">Signed in</p><p className="text-sm font-semibold break-all">{email||"Account"}</p><p className="text-xs capitalize text-slate-500 mt-1">{memberRole==="loading"?"":memberRole}</p></div>

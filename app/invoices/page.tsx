@@ -63,11 +63,12 @@ export default function InvoicesPage() {
   }
   useEffect(() => { if(workspace)void load(); }, [workspace]);
 
+  useEffect(()=>{if(!loading&&customers.length&&new URLSearchParams(window.location.search).get("new")==="1"&&!modal)openNew()},[loading,customers.length]);
   function openNew() {
     setEditing(null);
     const due = new Date(); due.setDate(due.getDate() + 14);
     setForm({
-      ...empty, invoice_number: `INV-${Date.now().toString().slice(-6)}`,
+      ...empty, invoice_number: "INV-"+crypto.randomUUID().slice(0,8).toUpperCase(),
       customer_id: customers[0]?.id || "", line_items: [{ description: "", qty: 1, rate: 0 }],
       due_date: due.toISOString().slice(0, 10),
     });

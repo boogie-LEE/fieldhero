@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import {useWorkspace} from "@/lib/use-workspace";
 import Link from "next/link";
+import {useRouter} from "next/navigation";
 import { Modal } from "@/components/ui/Modal";
 import { Confirm } from "@/components/ui/Confirm";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -18,6 +19,7 @@ const empty = { customer_id: "", quote_number: "", line_items: [] as LineItem[],
 
 export default function QuotesPage() {
   const {db:supabase,workspace}=useWorkspace();
+  const router=useRouter();
   const { push } = useToast();
   const currency = useBusinessCurrency();
   const role = useBusinessRole();
@@ -44,10 +46,11 @@ export default function QuotesPage() {
     setLoading(false);
   }
   useEffect(() => { if(workspace?.id)void load(); }, [workspace?.id]);
+  useEffect(()=>{if(!loading&&customers.length&&new URLSearchParams(window.location.search).get("new")==="1"&&!modal)openNew()},[loading,customers.length]);
 
   function openNew() {
     setEditing(null);
-    setForm({ ...empty, quote_number: `Q-${Date.now().toString().slice(-6)}`, customer_id: customers[0]?.id || "", line_items: [{ description: "", qty: 1, rate: 0 }] });
+    setForm({ ...empty, quote_number: "Q-"+crypto.randomUUID().slice(0,8).toUpperCase(), customer_id: customers[0]?.id || "", line_items: [{ description: "", qty: 1, rate: 0 }] });
     setModal(true);
   }
   function openEdit(q: Quote) {
@@ -100,19 +103,21 @@ export default function QuotesPage() {
     setSaving(false);
   }
 
+  const [converting,setConverting]=useState<string|null>(null);
   async function convertToInvoice(q: Quote) {
-    if(!workspace||q.business_id!==workspace.id)return;
-    if (q.status !== "accepted") { push("Accept the quote before invoicing.", "error"); return; }
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return;
-    const due = new Date(); due.setDate(due.getDate() + 14);
-    const { error } = await supabase.from("invoices").insert({
-      user_id: user.id, business_id: q.business_id, customer_id: q.customer_id,
-      job_id: q.job_id || null, invoice_number: "INV-Q-" + q.id,
-      line_items: q.line_items, subtotal: q.subtotal, tax: q.tax, total: q.total,
-      amount_paid: 0, status: "unpaid", due_date: due.toISOString().slice(0, 10)
-    });
-    if (error) push(error.message, "error"); else push("Invoice created. Open Invoices to review it.");
+    if(!workspace||q.business_id!==workspace.id||converting||q.status!=="accepted")return;
+    setConverting(q.id);
+    try{
+      const r=await supabase.rpc("convert_accepted_quote",{p_business:workspace.id,p_quote:q.id});
+      if(r.error||!r.data)throw Error(r.error?.message||"Invoice unavailable");
+      push("Review the invoice before issuing it.");
+      router.push("/invoices?invoice="+encodeURIComponent(String(r.data)));
+    }catch(e){push(e instanceof Error?e.message:"Conversion failed","error")}finally{setConverting(null)}
+  }
+  function revise(q:Quote){
+    setEditing(null);
+    setForm({...empty,customer_id:q.customer_id,quote_number:"Q-"+crypto.randomUUID().slice(0,8).toUpperCase(),line_items:q.line_items.map(x=>({...x})),tax:q.tax,notes:q.notes||"",valid_until:"",status:"draft"});
+    setModal(true);
   }
 
   function emailQuote(q: Quote) {
@@ -183,9 +188,9 @@ export default function QuotesPage() {
                   <div className="flex flex-wrap gap-1">
                     <button className="btn-secondary" onClick={async () => { const popup = window.open("", "_blank", "width=850,height=900"); if (!popup) { push("Allow popups to print this document", "error"); return; } popup.opener=null; const { data } = await supabase.from("businesses").select("name,email,phone,address,logo_url,bank_details").eq("id", q.business_id).maybeSingle(); if (!data) { popup.close(); push("Business details unavailable", "error"); return; } if (!printDocument({title:"Quotation", reference:q.quote_number || "", customer:c?.name || "", business:data.name, logo:data.logo_url||undefined, bankDetails:data.bank_details||undefined, contact:[data.email,data.phone].filter(Boolean).join(" · "), address:data.address || undefined, dueDate:q.valid_until || undefined, currency, items:q.line_items, subtotal:q.subtotal, tax:q.tax, total:q.total, notes:q.notes || undefined },popup)) push("Allow popups to print this document", "error"); }}>Print / PDF</button><button className="btn-secondary" onClick={async()=>{try{const {data,error}=await supabase.from("businesses").select("name,email,phone,address,logo_url,bank_details").eq("id",q.business_id).single();if(error||!data)throw Error("Business details unavailable");const {downloadDocumentPDF}=await import("@/lib/download-pdf");await downloadDocumentPDF({title:"Quotation",reference:q.quote_number||"",business:data.name,customer:c?.name||"",currency,contact:[data.email,data.phone].filter(Boolean).join(" · "),address:data.address||undefined,logo:data.logo_url||undefined,bankDetails:data.bank_details||undefined,items:q.line_items,subtotal:q.subtotal,tax:q.tax,total:q.total,notes:q.notes||undefined,dueDate:q.valid_until||undefined});push("PDF generated")}catch(e){push(e instanceof Error?e.message:"PDF download failed","error")}}}>Download PDF</button>
                       <button className="btn-secondary" onClick={() => emailQuote(q)}>Email</button>
-                    {q.status === "accepted" && <button className="btn-primary" onClick={() => convertToInvoice(q)}>Create invoice</button>}
-                    <button className="p-1.5 rounded hover:bg-slate-100" onClick={() => openEdit(q)}><Pencil className="h-3.5 w-3.5" /></button>
-                    <button className="p-1.5 rounded hover:bg-red-50 text-red-600" onClick={() => setDelTarget(q)}><Trash2 className="h-3.5 w-3.5" /></button>
+                    {q.status === "accepted" && <button className="btn-primary" disabled={!!converting} onClick={() => convertToInvoice(q)}>{converting===q.id?"Preparing…":"Review invoice"}</button>}
+                    {q.status==="accepted"?<button className="btn-secondary" onClick={()=>revise(q)}>New revision</button>:<button aria-label="Edit quote" className="p-1.5 rounded hover:bg-slate-100" onClick={() => openEdit(q)}><Pencil className="h-3.5 w-3.5" /></button>}
+                    {q.status!=="accepted"&&<button aria-label="Delete quote" className="p-1.5 rounded hover:bg-red-50 text-red-600" onClick={() => setDelTarget(q)}><Trash2 className="h-3.5 w-3.5" /></button>}
                   </div>
                 </li>
               );
