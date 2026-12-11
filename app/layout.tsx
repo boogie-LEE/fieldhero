@@ -8,6 +8,7 @@ export const metadata: Metadata = {
   title: "FieldHero | Field Service Management Software South Africa",
   description: "Manage customers, schedule field employees, track jobs, create quotations and invoices, and monitor outstanding payments with FieldHero. Built for South African service businesses.",
   applicationName:"FieldHero",
+  robots: process.env.NEXT_PUBLIC_FIELDHERO_PLAY_MODE==="1" ? {index:false,follow:false} : {index:true,follow:true},
   icons:{icon:"/fieldhero-icon.svg?v=3",apple:{url:"/pwa-icons/180?v=3",sizes:"180x180",type:"image/png"}},
   openGraph:{type:"website",siteName:"FieldHero",locale:"en_ZA",title:"FieldHero | Field Service Management Software",description:"Customers, jobs, scheduling and invoices in one business workspace.",images:[{url:"/social-preview",width:1200,height:630,alt:"FieldHero — run your service business from one workspace"}]},
   twitter:{card:"summary_large_image",title:"FieldHero | Field Service Management",description:"Run your service business from one workspace.",images:["/social-preview"]},
