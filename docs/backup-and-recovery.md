@@ -12,3 +12,6 @@ Use isolated local or separately approved Supabase test environment. Block outbo
 
 ## Negative recovery tests
 The fictional CI workflow also exercises truncated encrypted archive rejection, prevention of overwriting an existing backup and refusal to restore into an existing directory. Archive verification rejects unsafe or duplicate cross-platform paths. This demonstrates integrity checks only, not a production backup or authenticity of an archive from an untrusted sender; verify the backup origin and keep an independently protected manifest/record of the archive hash.
+
+## 11 December hardening
+The Windows script rejects missing or empty SQL dumps, then decrypts and verifies all archive hashes on the encrypted working volume before reporting success. It prints the encrypted archive SHA-256 for the private backup register. This requires access to the recovery key on the trusted machine; do not share the key, hashes or data publicly. A successful archive check does not prove PostgreSQL/Supabase restore. Record separate database restore evidence and the verified offsite copy. If verification fails, quarantine the archive and do not count it as a valid recovery point.

@@ -1,0 +1,8 @@
+# FieldHero iOS App Store release — preparation
+Status: planning only; no signed iOS application or Apple submission.
+- Enroll in Apple Developer Program as individual while sole proprietor; personal legal name appears as seller. Organization enrollment requires eligible legal entity and D-U-N-S verification.
+- Proposed free business companion app: sign-in and existing workspace access, no Paystack checkout, purchase links or subscription purchase prompts in iOS. Confirm applicability of Apple guideline 3.1.3(c)/(f); if not eligible, implement StoreKit billing or revise model before submission. Do not assume approval. Reuse server-enforced tenant entitlements; use a distinct restricted deployment/config, never query-param switches.
+- Build meaningful iOS functionality beyond a website wrapper (native navigation, safe areas, accessible controls, job workflows, appropriate device features, offline behavior); use supported Xcode SDK and signing. Test on physical iPhone and iPad.
+- Provide in-app account deletion initiation, privacy disclosures, GPS purpose strings and permission handling, secure session storage, privacy manifest where applicable, review demo account and review notes. No real customer data in review account.
+- Prepare App Store Connect listing, screenshots, 1024px opaque icon, support and privacy URLs; TestFlight before App Review. Release only after approval.
+- Apple sources: https://developer.apple.com/programs/enroll/ ; https://developer.apple.com/app-store/review/guidelines/ ; https://developer.apple.com/help/app-review/guideline-reference/5-1-1-account-deletion/

@@ -1,4 +1,5 @@
 import {createClient} from "npm:@supabase/supabase-js@2.105.0";
+import {hasRecurringConsent,RECURRING_CONSENT_VERSION} from "./consent.mjs";
 const origin="https://fieldhero-drab.vercel.app";
 const headers={"Access-Control-Allow-Origin":origin,"Access-Control-Allow-Headers":"authorization,x-client-info,apikey,content-type","Access-Control-Allow-Methods":"POST,OPTIONS","Cache-Control":"no-store","Content-Type":"application/json"};
 const reply=(v:unknown,status=200)=>new Response(JSON.stringify(v),{status,headers});
@@ -107,13 +108,14 @@ Deno.serve(async req=>{
  return reply({ready,pending:pending.data?.user_id===user.id?{reference:pending.data.reference,plan:pending.data.plan}:null,pendingElsewhere:!!pending.data&&pending.data.user_id!==user.id,linked:!!link.data});
  }
  if(d.action==="initialize"){
+ if(!hasRecurringConsent(d))return reply({error:"Explicit consent to the current recurring billing disclosure is required"},400);
  const plan:unknown=d.plan;if(!isPlan(plan))return reply({error:"Invalid plan"},400);
  await validatePlan(plan);
  const r=await client.rpc("reserve_subscription_checkout",{p_user:user.id,p_business:d.business,p_plan:plan,p_provider_plan:planCode(plan),p_reference:"fh-sub-"+crypto.randomUUID()});
  if(r.error)return reply({error:r.error.message},409);
  const reserved=r.data;
  if(reserved.existing){if(reserved.url)return reply({url:checkoutURL(reserved.url)});return reply({error:"A previous checkout needs reconciliation. Contact support before trying again."},409)}
- const t=await gateway("/transaction/initialize",{email,amount:plans[plan],currency:"ZAR",reference:reserved.reference,plan:planCode(plan),channels:["card"],callback_url:origin+"/subscriptions",metadata:JSON.stringify({purpose:"fieldhero_subscription",business_id:d.business,user_id:user.id})});
+ const t=await gateway("/transaction/initialize",{email,amount:plans[plan],currency:"ZAR",reference:reserved.reference,plan:planCode(plan),channels:["card"],callback_url:origin+"/subscriptions",metadata:JSON.stringify({purpose:"fieldhero_subscription",business_id:d.business,user_id:user.id,recurring_consent_version:RECURRING_CONSENT_VERSION,recurring_consent_at:new Date().toISOString()})});
  if(t.reference!==reserved.reference)throw Error("Checkout reference mismatch");
  const url=checkoutURL(t.authorization_url);
  const saved=await client.from("subscription_checkout_attempts").update({checkout_url:url}).eq("reference",reserved.reference).eq("state","pending");if(saved.error)throw saved.error;
