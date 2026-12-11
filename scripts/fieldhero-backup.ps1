@@ -29,7 +29,7 @@ try{
  Invoke-Checked "supabase" @("db","dump","--linked","-f",(Join-Path $staging "roles.sql"),"--role-only")
  Invoke-Checked "supabase" @("db","dump","--linked","-f",(Join-Path $staging "schema.sql"))
  Invoke-Checked "supabase" @("db","dump","--linked","-f",(Join-Path $staging "data.sql"),"--use-copy","--data-only","-x","storage.buckets_vectors","-x","storage.vector_indexes")
- foreach($name in @("roles.sql","schema.sql","data.sql")){if(!(Test-Path (Join-Path $staging $name))){throw "Missing database dump: $name"}}
+ foreach($name in @("roles.sql","schema.sql","data.sql")){if(!(Test-Path -LiteralPath (Join-Path $staging $name) -PathType Leaf) -or (Get-Item -LiteralPath (Join-Path $staging $name)).Length -le 0){throw "Missing or empty database dump: $name"}}
  $endpoint="https://$ref.supabase.co/storage/v1/s3"
  $s3=@("--profile","fieldhero-backup","--region","eu-west-3","--endpoint-url",$endpoint)
  $buckets=& aws @s3 s3api list-buckets --query "Buckets[].Name" --output json
@@ -52,7 +52,11 @@ try{
  $before | Set-Content -Encoding utf8 (Join-Path $staging "storage-inventory.json")
  "Project: $ref; UTC: $stamp; database dumps and file bytes; settings and provider secrets separate." | Set-Content (Join-Path $staging "backup-info.txt")
  Invoke-Checked "python" @((Join-Path $PSScriptRoot "backup-archive.py"),"pack",$staging,$archive,$RecipientFingerprint)
- Write-Host "Backup encrypted locally. Run archive verification into a NEW directory on the encrypted volume and test recovery in isolation before marking complete."
+ $verified=Join-Path $staging "verified-archive"
+ Invoke-Checked "python" @((Join-Path $PSScriptRoot "backup-archive.py"),"verify",$archive,$verified)
+ $checksum=(Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash
+ Write-Host "Encrypted archive verified. SHA256: $checksum"
+ Write-Host "Keep a second independently secured encrypted copy and verify its hash. A separate isolated database restore is still required."
 }finally{
  Pop-Location
  if(Test-Path $staging){Remove-Item -LiteralPath $staging -Recurse -Force}

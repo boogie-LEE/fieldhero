@@ -1,0 +1,8 @@
+# No-cost launch checkpoint — 11 December 2026
+Production baseline c6b11aab: GitHub build and Play public smoke completed successfully; this does not prove physical-device workflows or live billing.
+Security: review current advisor findings (25 no-policy entries, 1 anonymous definer, 79 authenticated definer, leaked-password detection disabled). Private/deny-by-default tables and intentionally exposed functions require individual authorization tests, not blanket grants or revokes. Review the existing Dec 11 security audit. No permission changes in this PR. Owner must configure server-side Auth password minimum and approve recovery destination; synthetic tests only.
+Performance: keep memoized job lookup improvements and run browser fixture timings; do not claim live network improvement. SEO: preserve main changes, verify private noindex and public sitemap. Recurring series are finite unassigned jobs, not an automatic scheduler; do not retry after uncertain response without reconciliation.
+Mobile: store build uses exact restricted origin and blocks external handoff; physical devices, signing, secure auth, app store review, native functionality outstanding.
+Testing: anonymous Apple icon/1024 PNG signature and dimension checks, signup password regression, canonical/noindex tests and existing local synthetic payment tests. No actual Paystack merchant test or live charge. Billing contract implementation remains separately gated in PR #5.
+Marketing and onboarding: permission-based fictional demo script and first-job instructions. No campaign sent, no personal records collected, no paid advertising.
+Release: review this branch, require green build, isolated tenant test and manual checks. No production merge implied.

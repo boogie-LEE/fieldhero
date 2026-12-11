@@ -25,6 +25,7 @@ export default function SignupPage() {
     if (loading) return;
 
     if(form.full_name.trim().length<2||form.business_name.trim().length<2){setError("Enter your full name and business name.");return;}
+    if(form.password.length<12){setError("Choose a unique password with at least 12 characters.");return;}
     setLoading(true);
     setError("");
     setMessage("");
@@ -122,15 +123,15 @@ export default function SignupPage() {
                 type="password"
                 autoComplete="new-password"
                 required
-                minLength={8}
+                minLength={12}
                 value={form.password}
                 onChange={(e) => setForm({ ...form, password: e.target.value })}
               />
-              <p className="text-xs text-slate-500 mt-1">Use at least 8 characters and a unique password. Never reuse your email password.</p>
+              <p className="text-xs text-slate-500 mt-1">Use at least 12 characters and a unique password. A password manager can generate one. Never reuse your email password.</p>
             </div>
             {error && <p role="alert" className="text-sm text-red-700 bg-red-50 rounded-lg px-3 py-2">{error}</p>}
             {message && <p role="status" className="text-sm text-emerald-700 bg-emerald-50 rounded-lg px-3 py-2">{message}</p>}
-            <p className="text-xs text-slate-500">Read our <Link href="/privacy" className="underline">privacy notice</Link> and <Link href="/terms" className="underline">draft terms</Link> before registering.</p><button type="submit" className="btn-primary w-full" disabled={loading}>
+            <p className="text-sm text-slate-600">After registration: confirm your email, add your first customer, then create and schedule a job. Use fictional records while testing.</p><p className="text-xs text-slate-500">Read our <Link href="/privacy" className="underline">privacy notice</Link> and <Link href="/terms" className="underline">draft terms</Link> before registering.</p><button type="submit" className="btn-primary w-full" disabled={loading}>
               {loading ? "Creating workspace..." : "Create business account"}
             </button>
           </form>
