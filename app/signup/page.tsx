@@ -131,7 +131,7 @@ export default function SignupPage() {
             </div>
             {error && <p role="alert" className="text-sm text-red-700 bg-red-50 rounded-lg px-3 py-2">{error}</p>}
             {message && <p role="status" className="text-sm text-emerald-700 bg-emerald-50 rounded-lg px-3 py-2">{message}</p>}
-            <p className="text-xs text-slate-500">Read our <Link href="/privacy" className="underline">privacy notice</Link> and <Link href="/terms" className="underline">draft terms</Link> before registering.</p><button type="submit" className="btn-primary w-full" disabled={loading}>
+            <p className="text-sm text-slate-600">After registration: confirm your email, add your first customer, then create and schedule a job. Use fictional records while testing.</p><p className="text-xs text-slate-500">Read our <Link href="/privacy" className="underline">privacy notice</Link> and <Link href="/terms" className="underline">draft terms</Link> before registering.</p><button type="submit" className="btn-primary w-full" disabled={loading}>
               {loading ? "Creating workspace..." : "Create business account"}
             </button>
           </form>
