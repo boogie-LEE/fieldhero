@@ -4,6 +4,7 @@ import {playMode,playBlockedPath} from "@/lib/play-mode";
 
 export async function updateSession(request: NextRequest) {
   const pathname=request.nextUrl.pathname;
+  if(pathname==="/hq"||pathname.startsWith("/hq/")||(!playMode&&(pathname==="/admin"||pathname.startsWith("/admin/"))))return new NextResponse("Not found",{status:404,headers:{"Cache-Control":"no-store","X-Robots-Tag":"noindex, nofollow"}});
   if(playMode && playBlockedPath(pathname)){
     if(!["GET","HEAD"].includes(request.method))return new NextResponse("Unavailable on this application", {status:403});
     const url=request.nextUrl.clone();url.pathname="/play-access";url.search="";return NextResponse.redirect(url);
