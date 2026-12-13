@@ -7,6 +7,7 @@ revoke all on function public.is_platform_admin_member() from public,anon,authen
 grant execute on function public.is_platform_admin_member() to authenticated;
 create or replace function public.is_platform_admin() returns boolean language sql stable security definer set search_path='' as $$
  select public.is_platform_admin_member() and coalesce(auth.jwt()->>'aal','')='aal2'
+ and exists(select 1 from auth.sessions s where s.id::text=auth.jwt()->>'session_id' and s.user_id=auth.uid())
 $$;
 revoke all on function public.is_platform_admin() from public,anon,authenticated;
 grant execute on function public.is_platform_admin() to authenticated;
