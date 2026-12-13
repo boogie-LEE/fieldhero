@@ -26,8 +26,8 @@ export function WorkspaceProvider({children}:{children:React.ReactNode}){
  const value=useWorkspaceState(true);
  return <WorkspaceContext.Provider value={value}>{children}</WorkspaceContext.Provider>;
 }
-export function useWorkspace(){
+export function useWorkspace(enabled=true){
  const shared=useContext(WorkspaceContext);
- const fallback=useWorkspaceState(!shared);
+ const fallback=useWorkspaceState(enabled&&!shared);
  return shared??fallback;
 }

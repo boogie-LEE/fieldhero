@@ -39,7 +39,6 @@ const nav = [
   {href:"/live-gps",label:"Live shift GPS",icon:Calendar},
   { href: "/timesheets", label: "Employee timesheets", icon: Calendar },
   { href: "/inventory", label: "Inventory", icon: Package },
-  { href: "/admin", label: "Platform administration", icon: ShieldCheck },
   { href: "/home", label: "Home", icon: Home },
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/customers", label: "Customers", icon: Users },
@@ -62,7 +61,7 @@ const navGroups=[
  {label:"Work tools",pages:["/home","/checklists","/inventory","/scanner","/signatures","/portal-management"]},
  {label:"Team & communication",pages:["/employees","/employee-performance","/live-gps","/whatsapp-notifications","/timesheets","/leave","/messages","/announcements","/notifications"]},
  {label:"Finance & insights",pages:["/finance","/reports","/analytics","/payments","/subscriptions"]},
- {label:"Tools & settings",pages:["/assistant","/settings","/security","/data-export","/admin"]},
+ {label:"Tools & settings",pages:["/assistant","/settings","/security","/data-export"]},
  {label:"Help & setup",pages:["/onboarding","/support"]},
 ];
 
@@ -79,7 +78,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const router = useRouter();
   const feature=featureForPage(path);
-  const billingExempt=["/subscriptions","/security","/payments","/admin","/data-export","/support"].includes(path);
+  const billingExempt=["/subscriptions","/security","/payments","/data-export","/support"].includes(path);
   const allowed=!!billing?.active&&(feature==="core"||(feature==="pro"&&billing.pro)||(feature==="enterprise"&&billing.enterprise));
   const supabase = useMemo(()=>createClient(),[]);
   const [open, setOpen] = useState(false);
@@ -107,14 +106,12 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
   useEffect(()=>{if(!profileOpen)return;const click=(e:PointerEvent)=>{if(e.target instanceof Node&&!profileRef.current?.contains(e.target))setProfileOpen(false)};const key=(e:KeyboardEvent)=>{if(e.key==="Escape")setProfileOpen(false)};document.addEventListener("pointerdown",click);document.addEventListener("keydown",key);return()=>{document.removeEventListener("pointerdown",click);document.removeEventListener("keydown",key)}},[profileOpen]);
   const memberRole=workspace?.role||"loading";
   const identity=workspace?workspace.userId+":"+workspace.id+":"+workspace.role:"";
-  const [adminState,setAdminState]=useState({identity:"",allowed:false});
-  const platformAdmin=!!identity&&adminState.identity===identity&&adminState.allowed;
 
   useEffect(() => { setOpen(false);setSearch("");setCreateOpen(false); }, [path]);
   const mobileOpen=open&&!desktop;
-  const visibleNav=nav.filter(n=>!playMode||!["/payments","/subscriptions","/admin"].includes(n.href)).filter(n=>n.label.toLowerCase().includes(search.trim().toLowerCase())).filter(n=>n.href!=="/admin"||platformAdmin).filter(n=>!["/payments","/subscriptions","/data-export"].includes(n.href)||["owner","admin"].includes(memberRole)).filter(n=>["owner","admin","manager"].includes(memberRole)||["/messages","/checklists","/leave","/scanner","/support","/onboarding","/security","/announcements","/notifications","/schedule","/timesheets","/live-gps","/home","/dashboard","/jobs","/customers","/search"].includes(n.href)||(n.href==="/admin"&&platformAdmin));
+  const visibleNav=nav.filter(n=>!playMode||!["/payments","/subscriptions"].includes(n.href)).filter(n=>n.label.toLowerCase().includes(search.trim().toLowerCase())).filter(n=>!["/payments","/subscriptions","/data-export"].includes(n.href)||["owner","admin"].includes(memberRole)).filter(n=>["owner","admin","manager"].includes(memberRole)||["/messages","/checklists","/leave","/scanner","/support","/onboarding","/security","/announcements","/notifications","/schedule","/timesheets","/live-gps","/home","/dashboard","/jobs","/customers","/search"].includes(n.href));
   const isActive=(href:string)=>path===href||path.startsWith(href+"/");
-  function navLinks(pages:string[]){return pages.map(href=>visibleNav.find(n=>n.href===href)).filter((n):n is (typeof nav)[number]=>!!n).map(n=><Link key={n.href} href={n.href} prefetch={primaryPages.includes(n.href)?undefined:false} onMouseEnter={()=>{if(!primaryPages.includes(n.href))router.prefetch(n.href)}} onFocus={()=>{if(!primaryPages.includes(n.href))router.prefetch(n.href)}} onClick={()=>setOpen(false)} aria-current={isActive(n.href)?"page":undefined} className={"fieldhero-nav flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium "+(isActive(n.href)?"bg-brand-50 text-brand-700":"text-slate-600 hover:bg-slate-100")}><n.icon className="h-[18px] w-[18px]"/><span className="min-w-0 flex-1">{n.label}</span><PendingLink/>{billing&&!["/subscriptions","/security","/payments","/admin","/data-export","/support"].includes(n.href)&&(!billing.active||(featureForPage(n.href)==="pro"&&!billing.pro)||(featureForPage(n.href)==="enterprise"&&!billing.enterprise))&&<span className="text-[10px] text-slate-500">Locked</span>}</Link>)}
+  function navLinks(pages:string[]){return pages.map(href=>visibleNav.find(n=>n.href===href)).filter((n):n is (typeof nav)[number]=>!!n).map(n=><Link key={n.href} href={n.href} prefetch={primaryPages.includes(n.href)?undefined:false} onMouseEnter={()=>{if(!primaryPages.includes(n.href))router.prefetch(n.href)}} onFocus={()=>{if(!primaryPages.includes(n.href))router.prefetch(n.href)}} onClick={()=>setOpen(false)} aria-current={isActive(n.href)?"page":undefined} className={"fieldhero-nav flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium "+(isActive(n.href)?"bg-brand-50 text-brand-700":"text-slate-600 hover:bg-slate-100")}><n.icon className="h-[18px] w-[18px]"/><span className="min-w-0 flex-1">{n.label}</span><PendingLink/>{billing&&!["/subscriptions","/security","/payments","/data-export","/support"].includes(n.href)&&(!billing.active||(featureForPage(n.href)==="pro"&&!billing.pro)||(featureForPage(n.href)==="enterprise"&&!billing.enterprise))&&<span className="text-[10px] text-slate-500">Locked</span>}</Link>)}
 
   function openNavigation(){opener.current=document.activeElement instanceof HTMLElement?document.activeElement:null;setProfileOpen(false);setOpen(true)}
   useEffect(() => {
@@ -135,7 +132,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
     return ()=>{cancelAnimationFrame(frame);document.body.style.overflow=before;window.removeEventListener("keydown",close);if(opener.current?.isConnected)opener.current.focus();opener.current=null};
   }, [mobileOpen]);
   useEffect(() => {
-    if(!identity)return;let active=true;void supabase.rpc("is_platform_admin").then(admin=>{if(active)setAdminState({identity,allowed:!admin.error&&admin.data===true})});void supabase.rpc("record_workspace_activity").then(()=>{});return()=>{active=false};
+    if(!identity)return;void supabase.rpc("record_workspace_activity").then(()=>{});
   }, [supabase,identity]);
 
   async function logout() {
@@ -213,7 +210,6 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
                 <div className="px-3 py-2 border-b border-slate-200"><p className="text-xs text-slate-500">Signed in</p><p className="text-sm font-semibold break-all">{email||"Account"}</p><p className="text-xs capitalize text-slate-500 mt-1">{memberRole==="loading"?"":memberRole}</p></div>
                 <label className="block px-3 py-2 text-xs text-slate-500">Appearance<select className="input w-full" aria-label="Appearance" value={theme} onChange={e=>{const value=e.target.value;if(value==="system"||value==="light"||value==="dark"){setTheme(value);try{localStorage.setItem("fh-theme",value);}catch{}}}}><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>{!playMode&&<details className="px-3 py-2 text-sm"><summary className="cursor-pointer font-medium">Install FieldHero</summary><p className="mt-2 text-xs text-slate-500">Use your browser menu to install the app or add it to your home screen. Open the installed app to use more screen space.</p></details>}<Link href="/security" className="flex items-center gap-3 px-3 py-3 rounded-xl hover:bg-slate-50"><ShieldCheck size={18}/> Security centre</Link>
                 {["owner","admin","manager"].includes(memberRole)&&<Link href="/settings" className="flex items-center gap-3 px-3 py-3 rounded-xl hover:bg-slate-50"><Settings size={18}/> Business settings</Link>}
-                {!playMode&&platformAdmin&&<Link href="/admin" className="flex items-center gap-3 px-3 py-3 rounded-xl hover:bg-slate-50"><LayoutDashboard size={18}/> Platform administration</Link>}
                 <button type="button" className="w-full flex items-center gap-3 px-3 py-3 rounded-xl text-red-600" onClick={logout}><LogOut size={18}/> Sign out</button>
               </div>}
             </div>

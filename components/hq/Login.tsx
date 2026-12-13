@@ -1,0 +1,8 @@
+"use client";
+import {useState} from "react";
+import {createClient} from "@/lib/supabase/client";
+export default function FounderLogin(){
+ const [email,setEmail]=useState(""),[password,setPassword]=useState(""),[error,setError]=useState(""),[busy,setBusy]=useState(false);
+ async function submit(e:React.FormEvent){e.preventDefault();if(busy)return;setBusy(true);setError("");try{const r=await createClient().auth.signInWithPassword({email:email.trim().toLowerCase(),password});if(r.error||!r.data.session)throw Error();window.location.replace("/hq/mfa")}catch{setError("Unable to sign in. Check your authorized account and try again.");setBusy(false)}}
+ return <main className="min-h-screen grid place-items-center p-5 bg-slate-950"><section className="card p-6 sm:p-9 w-full max-w-md space-y-4"><img src="/fieldhero-icon.svg" width={56} height={56} alt=""/><h1 className="text-2xl font-bold">FieldHero HQ</h1><p>Private founder sign-in. No registration, trial or subscription.</p><form className="space-y-4" onSubmit={submit}><label className="label">Email<input className="input" type="email" autoComplete="username" required value={email} onChange={e=>setEmail(e.target.value)}/></label><label className="label">Password<input className="input" type="password" autoComplete="current-password" required value={password} onChange={e=>setPassword(e.target.value)}/></label>{error&&<p role="alert">{error}</p>}<button className="btn-primary w-full" disabled={busy}>{busy?"Signing in...":"Founder sign in"}</button></form><p className="text-xs text-slate-500">Authenticator verification is required. For recovery use your privately controlled Supabase operator process.</p></section></main>
+}

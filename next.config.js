@@ -2,8 +2,8 @@
 const nextConfig = {
   poweredByHeader: false,
   async headers() {
-    return [{source:"/:path*",headers:[
-      ...(process.env.NEXT_PUBLIC_FIELDHERO_PLAY_MODE==="1"?[{key:"X-Robots-Tag",value:"noindex, nofollow"}]:[]),
+    return [{source:"/hq/:rest*",headers:[{key:"Cache-Control",value:"private, no-store, max-age=0"},{key:"X-Robots-Tag",value:"noindex, nofollow"}]},{source:"/:path*",headers:[
+      ...((process.env.FIELDHERO_HQ_MODE==="1"||process.env.NEXT_PUBLIC_FIELDHERO_PLAY_MODE==="1")?[{key:"X-Robots-Tag",value:"noindex, nofollow"}]:[]),
       {key:"X-Content-Type-Options",value:"nosniff"},
       {key:"X-Frame-Options",value:"DENY"},
       {key:"Referrer-Policy",value:"strict-origin-when-cross-origin"},
