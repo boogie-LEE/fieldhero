@@ -17,3 +17,5 @@ test("online navigation uses network and does not cache authenticated content",a
 test("offline navigation falls back to offline workspace",async()=>{const h=harness();h.fail();assert.equal(await h.request("/jobs"),h.fallback);assert.deepEqual(h.calls[1],["match","/offline-workspace.html"])});
 test("API calls, writes and other origins bypass service worker",()=>{const h=harness();assert.equal(h.request("/api/offline"),undefined);assert.equal(h.request("/api/offline","POST","cors"),undefined);assert.equal(h.request("https://paystack.com/pay/example"),undefined);assert.equal(h.request("/jobs","POST"),undefined);assert.deepEqual(h.calls,[])});
 test("offline workspace script is served from precache",async()=>{const h=harness();h.fail();assert.equal(await h.request("/offline-workspace.js","GET","no-cors"),h.fallback);assert.deepEqual(h.calls,[["match","/offline-workspace.js"]])});
+
+test("retired admin and HQ paths never fall back to private offline workspace",()=>{const h=harness();for(const p of ["/admin","/admin/legacy","/hq","/hq/login","/hq/operations"])assert.equal(h.request(p),undefined);assert.deepEqual(h.calls,[])});

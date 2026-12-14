@@ -3,13 +3,20 @@
 param(
  [Parameter(Mandatory=$true)][string]$EncryptedBackupDirectory,
  [Parameter(Mandatory=$true)][string]$RecipientFingerprint,
+ [Parameter(Mandatory=$true)][string]$IndependentCopyDirectory,
+ [switch]$ConfirmIndependentEncryptedCopy,
  [switch]$ConfirmEncryptedVolume,
  [switch]$ConfirmCoordinatedBackupWindow
 )
 $ErrorActionPreference="Stop"
-if(!$ConfirmEncryptedVolume -or !$ConfirmCoordinatedBackupWindow){throw "Confirm encrypted volume and a coordinated no-write backup window first."}
+if(!$ConfirmEncryptedVolume -or !$ConfirmCoordinatedBackupWindow -or !$ConfirmIndependentEncryptedCopy){throw "Confirm encrypted working volume, independent encrypted copy destination and coordinated no-write window first."}
 $root=(Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $dest=(Resolve-Path $EncryptedBackupDirectory).Path
+$copyDest=(Resolve-Path $IndependentCopyDirectory).Path
+$sep=[IO.Path]::DirectorySeparatorChar
+$first=$dest.TrimEnd([char[]]@('\','/'));$second=$copyDest.TrimEnd([char[]]@('\','/'))
+if($first.Equals($second,[StringComparison]::OrdinalIgnoreCase) -or $first.StartsWith($second+$sep,[StringComparison]::OrdinalIgnoreCase) -or $second.StartsWith($first+$sep,[StringComparison]::OrdinalIgnoreCase)){throw "Independent copy cannot be the same or a nested directory."}
+if($copyDest.StartsWith($root,[StringComparison]::OrdinalIgnoreCase)){throw "Independent copy must be outside repository."}
 if($dest.StartsWith($root,[System.StringComparison]::OrdinalIgnoreCase)){throw "Backup destination must be outside the repository."}
 if($RecipientFingerprint -notmatch '^[a-fA-F0-9]{40,64}$'){throw "Supply only your verified public GPG fingerprint."}
 foreach($cmd in @("supabase","aws","python","gpg")){if(!(Get-Command $cmd -ErrorAction SilentlyContinue)){throw "Install $cmd first."}}
@@ -56,7 +63,11 @@ try{
  Invoke-Checked "python" @((Join-Path $PSScriptRoot "backup-archive.py"),"verify",$archive,$verified)
  $checksum=(Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash
  Write-Host "Encrypted archive verified. SHA256: $checksum"
- Write-Host "Keep a second independently secured encrypted copy and verify its hash. A separate isolated database restore is still required."
+ $copyPath=Join-Path $copyDest ([IO.Path]::GetFileName($archive))
+ # Never overwrite an existing recovery point; copy only the encrypted archive.
+ [IO.File]::Copy($archive,$copyPath,$false)
+ if((Get-FileHash -LiteralPath $copyPath -Algorithm SHA256).Hash -ne $checksum){throw "Independent copy hash mismatch. Quarantine failed copy; do not record backup evidence."}
+ Write-Host "Two encrypted copies have matching SHA256. A separate isolated database restore is still required."
 }finally{
  Pop-Location
  if(Test-Path $staging){Remove-Item -LiteralPath $staging -Recurse -Force}

@@ -24,3 +24,6 @@ Before invitations, ask the business owner for permission to demonstrate. During
 
 ## Pilot demonstration scorecard (13 December)
 Use a private, permission-based register; no business contacts in the repository. Measure: owner demo completed, fictional customer created, quote prepared, job scheduled, approved work converted to draft invoice, payment balance understood, support found. Score each task pass/blocked/not attempted; capture time-to-first-job and one anonymised improvement. First-week target five demos, three completed fictional workflows and zero data exposure incidents. Do not count trial signup as paid conversion. Publish testimonial only with explicit permission; no unsupported claims or advertising spend.
+
+## 14 December launch evidence worksheet
+Use aggregate counts only: permission-based introductions, accepted demos, completed fictional workflows, time to first job, onboarding issues, eligible trials, verified paying subscriptions (only after release), and support requests. Keep actual contacts and consent records private. Before any real-data pilot: legal, provider, backup and tenant gates satisfied. Before store distribution: device acceptance and actual approval. No spend or external messages from this development pass.
