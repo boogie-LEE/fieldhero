@@ -62,7 +62,7 @@ export async function POST(req:NextRequest){
  const tax=Math.round(subtotal*Number(business.data.tax_rate||0))/100;
  const due=new Date(Date.now()+14*86400000).toISOString().slice(0,10);
  const common={...payload,customer_id:d.customerId,line_items:[{description:name,qty:1,rate:subtotal}],subtotal,tax,total:Math.round((subtotal+tax)*100)/100};
- payload=d.kind==="quote"?{...common,quote_number:"Q-OFF-"+d.id,notes:str(d.notes,2000),status:"draft",valid_until:due}:{...common,invoice_number:"INV-OFF-"+d.id,status:"unpaid",amount_paid:0,due_date:due};
+ payload=d.kind==="quote"?{...common,quote_number:"Q-OFF-"+d.id,notes:str(d.notes,2000),status:"draft",valid_until:due}:{...common,invoice_number:"INV-OFF-"+d.id,status:"draft",amount_paid:0,due_date:due};
  }
  }
  const saved=await db.from(table).insert(payload).select("id").single();

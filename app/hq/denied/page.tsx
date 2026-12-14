@@ -1,0 +1,2 @@
+import {notFound} from "next/navigation";import HQSignOut from "@/components/hq/SignOut";
+export default function Page(){if(process.env.FIELDHERO_HQ_MODE!=="1")notFound();return <main className="min-h-screen grid place-items-center p-5"><section className="card p-6 space-y-4"><h1 className="text-xl font-bold">Founder access unavailable</h1><p>This account is not authorized or the security setup is incomplete.</p><HQSignOut/></section></main>}

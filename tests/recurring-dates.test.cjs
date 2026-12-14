@@ -1,0 +1,5 @@
+const {test}=require("node:test");const assert=require("node:assert/strict");const fs=require("node:fs");const ts=require("typescript");const Module=require("node:module");
+const filename=require("node:path").resolve("lib/recurring-dates.ts");const m=new Module(filename,module);m._compile(ts.transpileModule(fs.readFileSync(filename,"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,filename);const {recurringDates:r}=m.exports;
+test("repeat dates cross month/year boundaries",()=>{assert.deepEqual(r("2026-12-31","daily",3),["2026-12-31","2027-01-01","2027-01-02"]);assert.deepEqual(r("2026-12-24","weekly",3),["2026-12-24","2026-12-31","2027-01-07"])});
+test("monthly preserves anchor and clamps short months",()=>{assert.deepEqual(r("2028-01-31","monthly",4),["2028-01-31","2028-02-29","2028-03-31","2028-04-30"])});
+test("reject invalid dates and series sizes",()=>{for(const a of [["2026-02-30","daily",2],["","daily",2],["2026-12-11","daily",13],["2026-12-11","weekly",1],["2026-12-11","monthly",2.5],["2026-12-11","other",2]])assert.throws(()=>r(...a))});
