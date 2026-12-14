@@ -1,2 +1,4 @@
 const {test}=require("node:test");const assert=require("node:assert/strict");const fs=require("node:fs");const s=fs.readFileSync("corporate-site/index.html","utf8");
 test("corporate preview contains divisions, explicit status and no data capture",()=>{for(const name of ["VEYLON Software","VEYLON Digital","VEYLON Labs","2026/377501/07","noindex,nofollow","Not a commercial offer","formal software transfer"])assert(s.includes(name));assert.doesNotMatch(s,/<(?:script|form|iframe|input)\b/i);assert.doesNotMatch(s,/(?:src|href)=["']https?:/i);assert.doesNotMatch(s,/mailto:/i);});
+
+test('brand assets and keyboard accessible website structure exist',()=>{for(const p of ['mark-dark.svg','mark-light.svg','mark-mono.svg','wordmark-dark.svg','wordmark-light.svg'])assert.match(fs.readFileSync('corporate-site/brand/'+p,'utf8'),/<svg/);for(const a of ['id="principles"','id="contact"','prefers-reduced-motion',':focus-visible','<details>'])assert(s.includes(a));});
