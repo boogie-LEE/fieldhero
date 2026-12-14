@@ -1,0 +1,10 @@
+"use client";
+import {useState} from "react";
+const money=(n:number)=>new Intl.NumberFormat("en-ZA",{style:"currency",currency:"ZAR"}).format(n);
+export default function CorporateBudget(){
+ const [income,setIncome]=useState("0"),[hosting,setHosting]=useState("0"),[legal,setLegal]=useState("0"),[marketing,setMarketing]=useState("0"),[other,setOther]=useState("0");
+ const valid=(s:string)=>s.trim()!==""&&Number.isFinite(Number(s))&&Number(s)>=0&&Number(s)<=100000000;
+ const values=[income,hosting,legal,marketing,other],ok=values.every(valid);
+ const cost=ok?Number(hosting)+Number(legal)+Number(marketing)+Number(other):0;
+ return <section className="card p-5 space-y-4" aria-labelledby="budget-heading"><div><h2 id="budget-heading" className="text-xl font-bold">Company budget planner</h2><p className="text-sm text-slate-500">Planning only. Figures are entered by you and are not saved, imported from bank accounts or treated as actual accounting records.</p></div><div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">{[["Projected monthly income",income,setIncome],["Hosting and software",hosting,setHosting],["Legal and compliance",legal,setLegal],["Marketing",marketing,setMarketing],["Other expenses",other,setOther]].map(([name,value,set])=><label key={String(name)} className="label">{String(name)} (ZAR)<input className="input" type="number" min="0" max="100000000" step="0.01" value={String(value)} onChange={e=>(set as (v:string)=>void)(e.target.value)}/></label>)}</div>{ok?<div className="grid sm:grid-cols-2 gap-3"><div className="rounded-lg bg-slate-100 p-4"><p className="text-sm text-slate-600">Projected expenses</p><strong className="text-xl">{money(cost)}</strong></div><div className="rounded-lg bg-slate-100 p-4"><p className="text-sm text-slate-600">Projected operating surplus / shortfall</p><strong className="text-xl">{money(Number(income)-cost)}</strong></div></div>:<p role="alert">Enter valid non-negative amounts.</p>}<p className="text-xs text-slate-500">Before tax, financing and any costs not entered. No payment or accounting entry is created.</p></section>
+}
