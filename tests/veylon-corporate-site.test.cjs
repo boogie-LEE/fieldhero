@@ -1,0 +1,2 @@
+const {test}=require("node:test");const assert=require("node:assert/strict");const fs=require("node:fs");const s=fs.readFileSync("corporate-site/index.html","utf8");
+test("corporate preview contains divisions, explicit status and no data capture",()=>{for(const name of ["VEYLON Software","VEYLON Digital","VEYLON Labs","2026/377501/07","noindex,nofollow","Not a commercial offer","formal software transfer"])assert(s.includes(name));assert.doesNotMatch(s,/<(?:script|form|iframe|input)\b/i);assert.doesNotMatch(s,/(?:src|href)=["']https?:/i);assert.doesNotMatch(s,/mailto:/i);});
