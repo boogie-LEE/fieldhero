@@ -1,5 +1,5 @@
 // Local CI-only fake API. Never expose it publicly or use real credentials.
-const http=require("node:http");
+const http=require("node:http");const {randomUUID}=require("node:crypto");
 const owner="10000000-0000-4000-8000-000000000001",staff="10000000-0000-4000-8000-000000000002",business="20000000-0000-4000-8000-000000000001",customer="30000000-0000-4000-8000-000000000001",job="40000000-0000-4000-8000-000000000001";
 const counts={};const b64=x=>Buffer.from(JSON.stringify(x)).toString("base64url");
 const user=id=>({id,aud:"authenticated",role:"authenticated",email:id===owner?"owner@example.invalid":"staff@example.invalid",app_metadata:{provider:"email",providers:["email"]},user_metadata:{},created_at:"2026-12-01T08:00:00Z",email_confirmed_at:"2026-12-01T08:00:00Z",confirmed_at:"2026-12-01T08:00:00Z",updated_at:"2026-12-01T08:00:00Z",identities:[]});
@@ -29,6 +29,7 @@ const server=http.createServer(async(req,res)=>{
  if(path.endsWith("/rpc/subscription_owner_overview"))return send({status:"active",period_end:"2027-01-01T00:00:00Z",failure_at:null,change:null,linked:false});
  if(path.endsWith("/rpc/is_platform_admin"))return send(false);
  if(path.includes("/rpc/"))return send(null);
+ if(path==="/rest/v1/jobs"&&req.method==="POST"){if(!manager||!Array.isArray(body)||body.length<2||body.length>12||body.some(x=>x.business_id!==business||x.user_id!==owner||x.customer_id!==customer||x.assigned_employee_id!==null||x.actual_hours!==0||x.status!=="scheduled"||x.auto_invoice!==false))return send({message:"Invalid fictional repeat series"},403);const created=body.map(x=>({...x,id:randomUUID(),created_at:new Date().toISOString(),approval_status:"pending"}));jobs.push(...created);return send(created,201);}
  let rows=[];
  if(path.endsWith("/business_members"))rows=[{business_id:business,role}];
  else if(path.endsWith("/businesses"))rows=[{id:business,name:"Fictional Navigation Workspace",currency_code:"ZAR",tax_rate:0,tax_label:"VAT"}];

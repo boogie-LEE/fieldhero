@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useRef, useMemo } from "react";
 import Link from "next/link";
 import {useRouter} from "next/navigation";
 import {useWorkspace} from "@/lib/use-workspace";
@@ -12,6 +12,7 @@ import { useToast } from "@/components/ui/Toast";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { money, formatDate } from "@/lib/utils";
 import { Briefcase, Plus, Pencil, Trash2, Camera, MapPin, Calendar as CalIcon, CheckCircle2, XCircle, DollarSign, Upload } from "lucide-react";
+import {recurringDates,type RepeatCadence} from "@/lib/recurring-dates";
 import type { Job, Customer, Employee } from "@/lib/types";
 import { useBusinessRole } from "@/lib/business-context";
 import { useBusinessCurrency } from "@/lib/business-context";
@@ -38,11 +39,22 @@ export default function JobsPage() {
   const [form, setForm] = useState<any>(empty);
   const draft=useRecordDraft("job",modal&&!editing,form);
   const [saving, setSaving] = useState(false);
+  const saveLock=useRef(false);
+  const requestSequence=useRef(0);
+  const [online,setOnline]=useState(true);
+  useEffect(()=>{const update=()=>setOnline(navigator.onLine);update();window.addEventListener("online",update);window.addEventListener("offline",update);return()=>{window.removeEventListener("online",update);window.removeEventListener("offline",update)}},[]);
+  const [repeat,setRepeat]=useState<"once"|RepeatCadence>("once");
+  const [repeatCount,setRepeatCount]=useState(4);
+  const dates=useMemo(()=>{try{return repeat==="once"?[]:recurringDates(form.scheduled_date,repeat,repeatCount)}catch{return []}},[form.scheduled_date,repeat,repeatCount]);
+  const customerById=useMemo(()=>new Map(customers.map(c=>[c.id,c])),[customers]);
+  const employeeById=useMemo(()=>new Map(employees.map(e=>[e.id,e])),[employees]);
   const [delTarget, setDelTarget] = useState<Job | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [staffFilter,setStaffFilter]=useState(""),[filter, setFilter] = useState("all"),[customerFilter,setCustomerFilter]=useState(""),[jobFilter,setJobFilter]=useState(""),[search,setSearch]=useState("");
   useEffect(()=>{const q=new URLSearchParams(window.location.search);setCustomerFilter(q.get("customer")||"");setJobFilter(q.get("job")||"");setStaffFilter(q.get("employee")||"");if(q.get("view")==="active")setFilter("active")},[]);
   const businessId=workspace?.id||null;
+  const scope=workspace?`${workspace.userId}:${workspace.id}:${role}`:"";
+  const liveScope=useRef(scope);liveScope.current=scope;
   const [photoUrls, setPhotoUrls] = useState<Record<string, { before?: string; after?: string }>>({});
 
   const [photoOpen,setPhotoOpen]=useState<Record<string,boolean>>({});
@@ -50,11 +62,13 @@ export default function JobsPage() {
   async function load() {
     const workspaceId=workspace?.id;
     if(!workspaceId)return;
+    const request=++requestSequence.current;
     const [j,c,e]=await Promise.all([
       (jobFilter?supabase.from("jobs").select("*").eq("business_id",workspaceId).eq("id",jobFilter):supabase.from("jobs").select("*").eq("business_id",workspaceId)).order("created_at",{ascending:false}),
       supabase.from("customers").select("id,user_id,business_id,name,email,phone,address,whatsapp_opt_in,created_at").eq("business_id",workspaceId).order("name"),
       supabase.from("employees").select("id,user_id,business_id,name,role,hourly_rate,active,created_at").eq("business_id",workspaceId).order("name")
     ]);
+    if(request!==requestSequence.current||liveScope.current!==scope)return;
     const jobs = j.data || [];
     setPhotoUrls({});setPhotoOpen({});
     setItems(jobs);
@@ -64,23 +78,29 @@ export default function JobsPage() {
     if(c.error||e.error)push(c.error?.message||e.error?.message||"Related records unavailable","error");
     setLoading(false);
   }
-  useEffect(() => { if(workspace?.id)void load(); }, [workspace?.id,jobFilter]);
+  useEffect(() => { setLoading(true);setItems([]);setCustomers([]);setEmployees([]);setModal(false);setEditing(null);setPhotoUrls({});setPhotoOpen({});if(workspace?.id)void load();return()=>{requestSequence.current++}; }, [scope,jobFilter]);
 
   useEffect(()=>{const create=()=>{if(canManage&&customers.length>0)openNew();else push("Add a customer or check your workspace permissions first.","error")};window.addEventListener("fh-create-record",create);return()=>window.removeEventListener("fh-create-record",create)},[canManage,customers,customerFilter,push]);
-  function openNew() { setEditing(null); setForm(draft.restore({ ...empty, customer_id: customerFilter||customers[0]?.id||"" })); setModal(true); }
+  function openNew() { setRepeat("once");setRepeatCount(4);setEditing(null); setForm(draft.restore({ ...empty, customer_id: customerFilter||customers[0]?.id||"" })); setModal(true); }
   useEffect(()=>{if(!loading&&canManage&&customers.length&&new URLSearchParams(window.location.search).get("new")==="1")openNew()},[loading,canManage,customerFilter]);
   function openEdit(j: Job) {
-    setEditing(j);
+    setRepeat("once");setEditing(j);
     setForm({ ...empty, ...j, customer_id: j.customer_id, assigned_employee_id: j.assigned_employee_id || "" });
     setModal(true);
   }
 
   async function save() {
-    if(!businessId){push("Workspace unavailable","error");return;}
+    if(saveLock.current)return;
+    if(!navigator.onLine){push("You are offline. Keep your draft and reconnect before saving.","error");return;}
+    if(!businessId||!canManage){push("Workspace or permissions unavailable","error");return;}
+    if(!editing&&repeat!=="once"&&(!dates.length||form.assigned_employee_id||form.status!=="scheduled"||Number(form.actual_hours)!==0)){push("Repeat jobs require a valid date, unassigned employee, scheduled status and zero actual hours.","error");return;}
+    if(!editing&&repeat!=="once"&&!confirm("Create "+dates.length+" separate unassigned jobs on these dates? Review staffing in Schedule afterwards."))return;
+    saveLock.current=true;
+    try {
     if (!form.customer_id) { push("Select a customer", "error"); return; }
     setSaving(true);
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user) { setSaving(false); return; }
+    if (!user||user.id!==workspace?.userId||liveScope.current!==scope) { push("Your session or workspace changed. Reopen the job before saving.","error"); return; }
     const payload = {
       title:form.title,description:form.description||null,status:form.status,customer_id:form.customer_id,address:form.address||null,scheduled_time:form.scheduled_time||null,auto_invoice:!!form.auto_invoice,
       estimated_hours: Number(form.estimated_hours) || 0,
@@ -91,15 +111,23 @@ export default function JobsPage() {
       scheduled_date: form.scheduled_date || null,
     };
     if (editing) {
-      const { error } = await supabase.from("jobs").update(payload).eq("id", editing.id);
+      const { error } = await supabase.from("jobs").update(payload).eq("business_id",businessId).eq("id", editing.id).select("id").single();
+      if(liveScope.current!==scope)return;
       if (error) push(error.message, "error");
       else { await load(); push("Job updated"); setModal(false); }
+    } else if(repeat!=="once"){
+      const {data,error}=await supabase.from("jobs").insert(dates.map(date=>({...payload,scheduled_date:date,assigned_employee_id:null,actual_hours:0,status:"scheduled",auto_invoice:false,user_id:user.id,business_id:businessId}))).select();
+      if(liveScope.current!==scope)return;
+      if(error||data?.length!==dates.length){push("Could not confirm creation. Check Jobs before retrying"+(error?": "+error.message:"."),"error");}
+      else {setItems(p=>[...(data||[]),...p]);draft.clear();push(dates.length+" scheduled jobs created");setModal(false);setRepeat("once");}
     } else {
       const { data, error } = await supabase.from("jobs").insert({ ...payload, user_id: user.id,business_id:businessId }).select().single();
+      if(liveScope.current!==scope)return;
       if (error) push(error.message, "error");
       else { setItems((p) => [data, ...p]); draft.clear();push("Job created"); setModal(false); }
     }
-    setSaving(false);
+    } catch {push("Could not confirm the save. Check Jobs before retrying.","error");}
+    finally {saveLock.current=false;setSaving(false);}
   }
 
   async function confirmDelete() {
@@ -182,11 +210,11 @@ export default function JobsPage() {
     push(`${which === "before" ? "Before" : "After"} photo uploaded`);
   }
 
-  const filtered = items.filter(j=>(!customerFilter||j.customer_id===customerFilter)&&(!jobFilter||j.id===jobFilter)&&(!staffFilter||j.assigned_employee_id===staffFilter)&&(filter==="all"||(filter==="active"?["scheduled","in-progress"].includes(j.status):j.status===filter))&&(!search.trim()||[j.title,j.description,customers.find(c=>c.id===j.customer_id)?.name,employees.find(e=>e.id===j.assigned_employee_id)?.name].some(x=>x?.toLowerCase().includes(search.toLowerCase()))));
+  const filtered = items.filter(j=>(!customerFilter||j.customer_id===customerFilter)&&(!jobFilter||j.id===jobFilter)&&(!staffFilter||j.assigned_employee_id===staffFilter)&&(filter==="all"||(filter==="active"?["scheduled","in-progress"].includes(j.status):j.status===filter))&&(!search.trim()||[j.title,j.description,customerById.get(j.customer_id)?.name,j.assigned_employee_id?employeeById.get(j.assigned_employee_id)?.name:undefined].some(x=>x?.toLowerCase().includes(search.toLowerCase()))));
 
   const profit = (j: Job) => {
     const revenue = Number(j.estimated_hours) * Number(j.labor_rate);
-    const assignedEmployee = employees.find((employee) => employee.id === j.assigned_employee_id);
+    const assignedEmployee = j.assigned_employee_id?employeeById.get(j.assigned_employee_id):undefined;
     const laborCost = Number(j.actual_hours) * Number(assignedEmployee?.hourly_rate || 0);
     return revenue - laborCost - Number(j.material_cost || 0);
   };
@@ -230,8 +258,8 @@ export default function JobsPage() {
       ) : (
         <div className="grid gap-3">
           {filtered.map((j) => {
-            const cust = customers.find((c) => c.id === j.customer_id);
-            const emp = employees.find((e) => e.id === j.assigned_employee_id);
+            const cust = customerById.get(j.customer_id);
+            const emp = j.assigned_employee_id?employeeById.get(j.assigned_employee_id):undefined;
             return (
               <div key={j.id} className="card p-4">
                 <div className="flex flex-col sm:flex-row sm:items-start gap-3">
@@ -281,18 +309,19 @@ export default function JobsPage() {
 
       {canManage && <Modal open={modal} onClose={() => setModal(false)} title={editing ? "Edit job" : "New job"}
         footer={<>{!editing&&<button className="btn-secondary" disabled={saving} onClick={()=>{draft.clear();setModal(false)}}>Discard draft</button>}<button className="btn-secondary" onClick={() => setModal(false)}>{editing?"Cancel":"Keep draft & close"}</button>
-          <button className="btn-primary" onClick={save} disabled={saving || !form.title || !form.customer_id}>{saving ? "Saving..." : "Save"}</button></>}>
+          <button className="btn-primary" onClick={save} disabled={!online || saving || !form.title || !form.customer_id || (!editing&&repeat!=="once"&&!dates.length)}>{saving ? "Saving..." : "Save"}</button></>}>
         <div className="space-y-3">
-          <div><label className="label">Title *</label><input className="input" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></div>
+          <div>{!online&&<p role="status" className="text-sm text-amber-600">Offline: keep this draft open or close without saving. Reconnect before submitting.</p>}<label className="label" htmlFor="job-title">Title *</label><input id="job-title" className="input" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></div>
           <div><label className="label">Customer *</label>
             <select className="input" value={form.customer_id} onChange={(e) => setForm({ ...form, customer_id: e.target.value })}>
               <option value="">Select customer</option>
               {customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select></div>
           <div className="grid grid-cols-2 gap-3">
-            <div><label className="label">Date</label><input className="input" type="date" value={form.scheduled_date || ""} onChange={(e) => setForm({ ...form, scheduled_date: e.target.value })} /></div>
+            <div><label className="label" htmlFor="job-date">Date</label><input id="job-date" className="input" type="date" value={form.scheduled_date || ""} onChange={(e) => setForm({ ...form, scheduled_date: e.target.value })} /></div>
             <div><label className="label">Time</label><input className="input" type="time" value={form.scheduled_time || ""} onChange={(e) => setForm({ ...form, scheduled_time: e.target.value })} /></div>
           </div>
+          {!editing&&<fieldset className="rounded-lg border border-slate-200 p-3 space-y-2"><legend className="label">Repeat job (optional)</legend><select aria-label="Repeat frequency" className="input" value={repeat} onChange={e=>{const value=e.target.value as "once"|RepeatCadence;setRepeat(value);if(value!=="once")setForm((old:any)=>({...old,assigned_employee_id:"",status:"scheduled",actual_hours:0,auto_invoice:false}))}}><option value="once">One job</option><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option></select>{repeat!=="once"&&<><label className="label">Number of jobs (including first)<input aria-label="Number of jobs" className="input" type="number" min={2} max={12} value={repeatCount} onChange={e=>setRepeatCount(Number(e.target.value))}/></label><p className="text-sm text-slate-500">Creates a fixed series now, unassigned, with automatic invoicing disabled. Assign each job after checking availability. {dates.length?dates.join(" · "):"Choose a valid date and 2–12 jobs."}</p></>}</fieldset>}
           <div><label className="label">Assigned employee</label>
             <select className="input" value={form.assigned_employee_id} onChange={(e) => setForm({ ...form, assigned_employee_id: e.target.value })}>
               <option value="">Unassigned</option>

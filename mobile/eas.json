@@ -9,6 +9,18 @@
     "production": {
       "android": {
         "buildType": "app-bundle"
+      },
+      "env": {
+        "EXPO_PUBLIC_FIELDHERO_STORE_BUILD": "1"
+      }
+    },
+    "store-preview": {
+      "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_FIELDHERO_STORE_BUILD": "1"
+      },
+      "android": {
+        "buildType": "apk"
       }
     }
   }

@@ -4,7 +4,11 @@ import {playMode,playBlockedPath} from "@/lib/play-mode";
 
 export async function updateSession(request: NextRequest) {
   const pathname=request.nextUrl.pathname;
-  if(pathname==="/hq"||pathname.startsWith("/hq/")||(!playMode&&(pathname==="/admin"||pathname.startsWith("/admin/"))))return new NextResponse("Not found",{status:404,headers:{"Cache-Control":"no-store","X-Robots-Tag":"noindex, nofollow"}});
+  const hq=process.env.FIELDHERO_HQ_MODE==="1";
+  const hqPath=pathname==="/hq"||pathname.startsWith("/hq/");
+  if(hq&&playMode)return new NextResponse("Not found",{status:404});
+  if(hq){if(pathname==="/"){const url=request.nextUrl.clone();url.pathname="/hq";url.search="";return NextResponse.redirect(url)}if(!hqPath&&pathname!=="/robots.txt")return new NextResponse("Not found",{status:404});}
+  else if(hqPath||(!playMode&&(pathname==="/admin"||pathname.startsWith("/admin/"))))return new NextResponse("Not found",{status:404,headers:{"Cache-Control":"no-store","X-Robots-Tag":"noindex, nofollow"}});
   if(playMode && playBlockedPath(pathname)){
     if(!["GET","HEAD"].includes(request.method))return new NextResponse("Unavailable on this application", {status:403});
     const url=request.nextUrl.clone();url.pathname="/play-access";url.search="";return NextResponse.redirect(url);
@@ -16,7 +20,7 @@ export async function updateSession(request: NextRequest) {
   const path = request.nextUrl.pathname;
   const isLoginOrSignup = path === "/login" || path === "/signup";
   const isPublicAuthRoute =
-    isLoginOrSignup ||
+    isLoginOrSignup || (hq && path==="/hq/login") ||
     path === "/privacy" || path === "/terms" || path === "/pricing" || path === "/demo" ||
     path === "/forgot-password" ||
     path === "/accept-invite" ||
@@ -61,7 +65,7 @@ export async function updateSession(request: NextRequest) {
   } catch (error) {
     console.error("FieldHero could not contact Supabase during session refresh");
     if(isPublicAuthRoute) return response;
-    const url=request.nextUrl.clone();url.pathname="/login";url.search="";
+    const url=request.nextUrl.clone();url.pathname=hq?"/hq/login":"/login";url.search="";
     if(path.startsWith("/api/") || !["GET","HEAD"].includes(request.method)) return NextResponse.json({error:"Authentication unavailable"},{status:503});
     return NextResponse.redirect(url);
   }
@@ -69,7 +73,7 @@ export async function updateSession(request: NextRequest) {
   if (!user && !isPublicAuthRoute && path !== "/") {
     if(path.startsWith("/api/") || !["GET","HEAD"].includes(request.method)) return NextResponse.json({error:"Authentication required"},{status:401});
     const url = request.nextUrl.clone();
-    url.pathname = "/login";
+    url.pathname = hq?"/hq/login":"/login";
     url.search = "";
     return NextResponse.redirect(url);
   }

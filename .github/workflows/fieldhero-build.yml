@@ -105,3 +105,23 @@ jobs:
           path: play-origin-preview/
           if-no-files-found: error
           retention-days: 30
+
+  founder-hq:
+    runs-on: ubuntu-24.04
+    env:
+      FIELDHERO_HQ_MODE: '1'
+      NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: build-check-placeholder
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install --no-audit --no-fund
+      - run: npm run build
+      - run: |
+          npm run start -- --hostname 127.0.0.1 --port 3000 > /tmp/hq-start.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for attempt in {1..40}; do curl -fsS http://127.0.0.1:3000/hq/login >/dev/null && break; sleep 1; done
+          node tests/hq-boundary.cjs
