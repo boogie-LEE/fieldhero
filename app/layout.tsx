@@ -3,7 +3,8 @@ import "./globals.css";
 import InstallApp from "@/components/InstallApp";
 import WorkspaceBoundary from "@/components/WorkspaceBoundary";
 
-export const metadata: Metadata = {
+const hq=process.env.FIELDHERO_HQ_MODE==="1";
+export const metadata: Metadata = hq ? {title:"VEYLON HQ | Private company management",description:"Private founder administration",applicationName:"VEYLON HQ",robots:{index:false,follow:false},icons:{icon:"/veylon-mark.svg"}} : {
   metadataBase:new URL("https://fieldhero-drab.vercel.app"),
   title: "FieldHero | Field Service Management Software South Africa",
   description: "Manage customers, schedule field employees, track jobs, create quotations and invoices, and monitor outstanding payments with FieldHero. Built for South African service businesses.",

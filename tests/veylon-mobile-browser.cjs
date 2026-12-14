@@ -25,7 +25,7 @@ const url=pathToFileURL(path.resolve("corporate-site/index.html")).href;
     const faq=page.locator(".faq summary").first();await faq.click();assert(await page.locator(".faq details").first().locator("p").isVisible());
     f=await fit();assert(f.scroll<=f.client+1,engine+" "+width+" FAQ overflow");
     const failedAssets=await page.locator("img").evaluateAll(imgs=>imgs.filter(i=>!i.complete||i.naturalWidth===0).length);assert.equal(failedAssets,0);
-    console.log(engine,width+"x"+height,"PASS");await page.close();
+    for(const name of ["about.html","services.html","products.html","contact.html","af.html","zu.html"]){await page.goto(new URL(name,url).href);assert(await page.locator("h1").isVisible());const dims=await fit();assert(dims.scroll<=dims.client+1,engine+" "+width+" "+name+" overflow");}console.log(engine,width+"x"+height,"PASS");await page.close();
    }
   }finally{await browser.close()}
  }
