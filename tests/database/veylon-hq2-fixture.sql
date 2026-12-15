@@ -20,11 +20,18 @@ insert into auth.sessions values('20000000-0000-4000-8000-000000000001','1000000
 begin;
 set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","aal":"aal2","session_id":"20000000-0000-4000-8000-000000000001"}',true);
-do $$declare rid uuid; rev integer; begin
+do $$declare rid uuid; rev integer; summary jsonb; begin
  if not public.is_platform_admin() then raise exception 'Fixture founder authorization failed';end if;
  insert into public.veylon_company_records(category,title,status,due_on,amount_cents) values('income','Fictional income','recorded','2026-12-14',12345) returning id into rid;
  update public.veylon_company_records set title='Fictional corrected' where id=rid and revision=1 returning revision into rev;
  if rev<>2 then raise exception 'Revision did not advance';end if;
+ summary:=public.veylon_finance_summary(date '2026-12-01');
+ if summary->>'income_cents'<>'12345' or summary->>'expense_cents'<>'0' then raise exception 'Incorrect financial summary';end if;
+ begin
+  insert into public.veylon_company_records(id,category,title,status,due_on,amount_cents) values(rid,'income','Duplicate retry','recorded','2026-12-14',12345);
+  raise exception 'Duplicate request accepted';
+ exception when unique_violation then null;end;
+ begin perform public.veylon_finance_summary(date '2026-12-14');raise exception 'Invalid month accepted';exception when invalid_parameter_value then null;end;
  update public.veylon_company_records set title='Stale change' where id=rid and revision=1;
  if found then raise exception 'Stale write succeeded';end if;
  begin
@@ -50,6 +57,7 @@ set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","aal":"aal1","session_id":"20000000-0000-4000-8000-000000000001"}',true);
 do $$begin
  if exists(select 1 from public.veylon_company_records) then raise exception 'AAL1 read';end if;
+ begin perform public.veylon_finance_summary(date '2026-12-01');raise exception 'AAL1 summary';exception when insufficient_privilege then null;end;
  begin insert into public.veylon_company_records(category,title,status) values('goal','Denied','open');raise exception 'AAL1 insert';exception when insufficient_privilege then null;end;
  update public.veylon_company_records set title='Denied';if found then raise exception 'AAL1 update';end if;
 end$$;
