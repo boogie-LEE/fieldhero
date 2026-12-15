@@ -1,0 +1,3 @@
+import Link from "next/link";import {requireFounder} from "@/lib/hq/authorize";import CompanyRecords from "@/components/hq/CompanyRecords";import HQSignOut from "@/components/hq/SignOut";
+export const dynamic="force-dynamic";export const metadata={title:"VEYLON HQ | Corporate register",robots:{index:false,follow:false}};
+export default async function Page(){await requireFounder(true);return <main className="min-h-screen bg-slate-50 p-3 sm:p-8"><div className="max-w-6xl mx-auto space-y-4"><header className="card p-4 flex flex-wrap justify-between gap-3 items-center"><Link href="/hq/company" className="btn-secondary">← Company overview</Link><HQSignOut/></header><h1 className="text-2xl sm:text-4xl font-bold">VEYLON corporate register</h1><CompanyRecords/></div></main>}

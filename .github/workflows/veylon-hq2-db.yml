@@ -1,0 +1,30 @@
+name: VEYLON isolated corporate database checks
+on:
+  pull_request:
+    branches: [main]
+    paths: ['docs/veylon/hq2-schema-review.sql','tests/database/veylon-hq2-fixture.sql','.github/workflows/veylon-hq2-db.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  database:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: fictional_test_password
+          POSTGRES_DB: veylon_fixture
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Execute fictional-only PostgreSQL authorization tests
+        env:
+          PGPASSWORD: fictional_test_password
+        run: psql -h localhost -U postgres -d veylon_fixture -v ON_ERROR_STOP=1 -f tests/database/veylon-hq2-fixture.sql
