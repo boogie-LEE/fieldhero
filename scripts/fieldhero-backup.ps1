@@ -6,7 +6,8 @@ param(
  [Parameter(Mandatory=$true)][string]$IndependentCopyDirectory,
  [switch]$ConfirmIndependentEncryptedCopy,
  [switch]$ConfirmEncryptedVolume,
- [switch]$ConfirmCoordinatedBackupWindow
+ [switch]$ConfirmCoordinatedBackupWindow,
+ [switch]$PreflightOnly
 )
 $ErrorActionPreference="Stop"
 if(!$ConfirmEncryptedVolume -or !$ConfirmCoordinatedBackupWindow -or !$ConfirmIndependentEncryptedCopy){throw "Confirm encrypted working volume, independent encrypted copy destination and coordinated no-write window first."}
@@ -19,10 +20,20 @@ if($first.Equals($second,[StringComparison]::OrdinalIgnoreCase) -or $first.Start
 if($copyDest.StartsWith($root,[StringComparison]::OrdinalIgnoreCase)){throw "Independent copy must be outside repository."}
 if($dest.StartsWith($root,[System.StringComparison]::OrdinalIgnoreCase)){throw "Backup destination must be outside the repository."}
 if($RecipientFingerprint -notmatch '^[a-fA-F0-9]{40,64}$'){throw "Supply only your verified public GPG fingerprint."}
-foreach($cmd in @("supabase","aws","python","gpg")){if(!(Get-Command $cmd -ErrorAction SilentlyContinue)){throw "Install $cmd first."}}
+foreach($cmd in @("supabase","aws","python","gpg","docker")){if(!(Get-Command $cmd -ErrorAction SilentlyContinue)){throw "Install $cmd first."}}
 $ref="wohuhobdkzvbfmmkdbfl"
 $linked=Join-Path $root "supabase/.temp/project-ref"
 if(!(Test-Path $linked) -or (Get-Content $linked -Raw).Trim() -ne $ref){throw "Link the CLI to the FieldHero project first; verify the project reference."}
+# Check the public key and matching local secret key without printing key metadata.
+& gpg --batch --list-keys $RecipientFingerprint 2>$null | Out-Null
+if($LASTEXITCODE -ne 0){throw "The verified GPG public key is not available."}
+& gpg --batch --list-secret-keys $RecipientFingerprint 2>$null | Out-Null
+if($LASTEXITCODE -ne 0){throw "Local recovery key is unavailable. Verify controlled recovery before exporting."}
+if($PreflightOnly){
+ Write-Host "Local prerequisites passed. No database dump, file export, archive or recovery attestation created."
+ Write-Host "Manually verify encrypted volumes, physical independence, secure key recovery and the no-write window. Preflight is not a backup."
+ return
+}
 function Invoke-Checked([string]$Program,[string[]]$Arguments){
  & $Program @Arguments
  if($LASTEXITCODE -ne 0){throw "$Program failed. Do not treat this run as a backup."}
@@ -53,6 +64,15 @@ try{
  $objects=@($objectInfo.Contents | Where-Object {$_ -ne $null})
  $local=@(Get-ChildItem -LiteralPath $files -Recurse -File)
  if($objects.Count -ne $local.Count){throw "File count mismatch."}
+ # Require exact key/size correspondence, not merely matching aggregate bytes.
+ $seen=[Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+ foreach($obj in $objects){
+  $key=[string]$obj.Key
+  $parts=$key.Split('/')
+  if([string]::IsNullOrWhiteSpace($key) -or $key -match '[\\:\x00-\x1f]' -or $parts.Count -eq 0 -or @($parts | Where-Object {$_ -eq '' -or $_ -eq '.' -or $_ -eq '..' -or $_.EndsWith('.') -or $_.EndsWith(' ')}).Count -gt 0 -or !$seen.Add($key)){throw "Storage contains an unsafe or colliding key; use a reviewed object-by-object recovery method."}
+  $localPath=Join-Path $files ($key.Replace('/',[IO.Path]::DirectorySeparatorChar))
+  if(!(Test-Path -LiteralPath $localPath -PathType Leaf) -or (Get-Item -LiteralPath $localPath).Length -ne [long]$obj.Size){throw "Individual object missing or byte length mismatch."}
+ }
  $expectedBytes=($objects | Measure-Object -Property Size -Sum).Sum
  $actualBytes=($local | Measure-Object -Property Length -Sum).Sum
  if([long]$expectedBytes -ne [long]$actualBytes){throw "File size mismatch."}
