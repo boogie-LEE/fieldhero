@@ -47,7 +47,7 @@ create trigger veylon_insert_audit after insert on public.veylon_company_records
 create trigger veylon_update_audit before update on public.veylon_company_records for each row execute function fieldhero_private.veylon_record_audit();
 -- Aggregate across the full founder-visible register, not the UI's first 1000 rows.
 create function public.veylon_finance_summary(p_month date) returns jsonb
-language plpgsql stable security invoker set search_path='' as $
+language plpgsql stable security invoker set search_path='' as $finance$
 declare result jsonb; start_on date; end_on date;
 begin
  if not public.is_platform_admin() then raise exception 'Access denied' using errcode='42501'; end if;
@@ -64,7 +64,7 @@ begin
  ) into result from public.veylon_company_records where due_on>=start_on and due_on<end_on;
  return result;
 end
-$;
+$finance$;
 revoke all on function public.veylon_finance_summary(date) from public,anon,authenticated;
 grant execute on function public.veylon_finance_summary(date) to authenticated;
 commit;
