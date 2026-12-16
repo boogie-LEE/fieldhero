@@ -147,7 +147,8 @@ body{line-height:1.55}
 
 /* Keep the visible border on a normal box. Native iOS dates can add
    their padding outside a percentage width and a fixed height. */
-.fieldhero-page .report-date-field {
+.input.report-date-field {
+  position: relative;
   box-sizing: border-box;
   display: flex;
   align-items: center;
@@ -157,13 +158,14 @@ body{line-height:1.55}
   padding: 0;
   overflow: hidden;
 }
-.fieldhero-page .report-date-field:focus-within {
+.input.report-date-field:focus-within {
   outline: 2px solid #2563eb;
   outline-offset: 2px;
 }
-.fieldhero-page .report-date-field input[type="date"] {
-  flex: 1 1 0%;
-  width: 0;
+.input.report-date-field input[type="date"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
   min-width: 0;
   max-width: 100%;
   height: 100%;
@@ -180,6 +182,6 @@ body{line-height:1.55}
   text-align: center;
   margin: 0;
 }
-@media (min-width: 640px) {
-  .fieldhero-page .report-date-field { padding-inline: 10px; }
+@media (max-width: 639px) {
+  .input.report-date-field input[type="date"] { -webkit-appearance: none; appearance: none; }
 }
