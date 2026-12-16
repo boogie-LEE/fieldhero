@@ -1,5 +1,6 @@
 import {NextRequest,NextResponse} from "next/server";
 import {createClient} from "@/lib/supabase/server";
+import {offlineLeaseEnd} from "@/lib/offline-lease";
 export const dynamic="force-dynamic";
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const managers=["owner","admin","manager"];
@@ -14,7 +15,7 @@ export async function GET(req:NextRequest){
  if(m.error||!m.data)return reply({error:"Workspace unavailable"},403);
  const businessId=m.data.business_id,role=m.data.role,manage=managers.includes(role);
  const billing=await db.rpc("workspace_billing_status",{p_business:businessId});if(billing.error||!billing.data?.enterprise)return reply({error:"Enterprise or an active trial is required for offline access"},403);
- const expires=Math.min(Date.now()+8*3600000,Date.parse(billing.data.period_end||billing.data.trial_ends_at));if(!Number.isFinite(expires)||expires<=Date.now())return reply({error:"Offline access period has ended"},403);
+ const expires=offlineLeaseEnd(billing.data,role);if(expires===null)return reply({error:"Offline access period has ended"},403);
  const [business,customers,jobs,quotes,invoices]=await Promise.all([
  db.from("businesses").select("name,currency_code,tax_rate").eq("id",businessId).single(),
  db.from("customers").select("id,name").eq("business_id",businessId).order("name").limit(1000),
