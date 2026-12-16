@@ -1,0 +1,18 @@
+name: Isolated recovery rehearsal
+on:
+  pull_request:
+    paths:
+      - tests/recovery-rehearsal.sh
+      - .github/workflows/recovery-rehearsal.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  recovery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: bash tests/recovery-rehearsal.sh
