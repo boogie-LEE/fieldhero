@@ -10,6 +10,7 @@ const url=pathToFileURL(path.resolve("corporate-site/index.html")).href;
    for(const [width,height] of [[320,568],[360,800],[375,667],[390,844],[393,852],[412,915],[430,932],[844,390],[768,1024],[1440,900]]){
     const phone=width<=900;const page=await browser.newPage({viewport:{width,height},isMobile:phone,hasTouch:phone,deviceScaleFactor:phone?2:1,reducedMotion:"reduce"});
     await page.goto(url);
+    await page.emulateMedia({colorScheme:"dark"});assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).colorScheme),"dark");await page.emulateMedia({colorScheme:"light"});assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).colorScheme),"light");await page.keyboard.press("Tab");assert.equal(await page.evaluate(()=>document.activeElement?.textContent?.trim()),"Skip to content");await page.keyboard.press("Enter");assert.equal(await page.evaluate(()=>document.activeElement?.id),"top");
     assert(await page.locator("h1").isVisible(),engine+" "+width+" heading");
     const fit=()=>page.evaluate(()=>({scroll:document.documentElement.scrollWidth,client:document.documentElement.clientWidth,inner:innerWidth}));
     let f=await fit();assert(f.scroll<=f.client+1,engine+" "+width+" horizontal overflow "+JSON.stringify(f));
@@ -25,7 +26,7 @@ const url=pathToFileURL(path.resolve("corporate-site/index.html")).href;
     const faq=page.locator(".faq summary").first();await faq.click();assert(await page.locator(".faq details").first().locator("p").isVisible());
     f=await fit();assert(f.scroll<=f.client+1,engine+" "+width+" FAQ overflow");
     const failedAssets=await page.locator("img").evaluateAll(imgs=>imgs.filter(i=>!i.complete||i.naturalWidth===0).length);assert.equal(failedAssets,0);
-    console.log(engine,width+"x"+height,"PASS");await page.close();
+    for(const name of ["about.html","services.html","products.html","contact.html","privacy.html","af.html","zu.html"]){await page.goto(new URL(name,url).href);assert(await page.locator("h1").isVisible());const dims=await fit();assert(dims.scroll<=dims.client+1,engine+" "+width+" "+name+" overflow");}console.log(engine,width+"x"+height,"PASS");await page.close();
    }
   }finally{await browser.close()}
  }
