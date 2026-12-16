@@ -1,6 +1,7 @@
 // Local CI-only fake API. Never expose it publicly or use real credentials.
 const http=require("node:http");const {randomUUID}=require("node:crypto");
 const owner="10000000-0000-4000-8000-000000000001",staff="10000000-0000-4000-8000-000000000002",business="20000000-0000-4000-8000-000000000001",customer="30000000-0000-4000-8000-000000000001",job="40000000-0000-4000-8000-000000000001";
+let authUnavailable=false;
 const counts={};const b64=x=>Buffer.from(JSON.stringify(x)).toString("base64url");
 const user=id=>({id,aud:"authenticated",role:"authenticated",email:id===owner?"owner@example.invalid":"staff@example.invalid",app_metadata:{provider:"email",providers:["email"]},user_metadata:{},created_at:"2026-12-01T08:00:00Z",email_confirmed_at:"2026-12-01T08:00:00Z",confirmed_at:"2026-12-01T08:00:00Z",updated_at:"2026-12-01T08:00:00Z",identities:[]});
 const session=id=>{const exp=Math.floor(Date.now()/1000)+3600;return {access_token:b64({alg:"HS256",typ:"JWT"})+"."+b64({sub:id,role:"authenticated",aud:"authenticated",exp,iat:exp-3600,session_id:"50000000-0000-4000-8000-000000000001"})+"."+Buffer.from("fictional-ci-signature").toString("base64url"),token_type:"bearer",expires_in:3600,expires_at:exp,refresh_token:"fixture-"+id,user:user(id)}};
@@ -14,10 +15,12 @@ const server=http.createServer(async(req,res)=>{
  const send=(x,status=200)=>{res.statusCode=status;res.end(JSON.stringify(x))};
  if(req.method==="OPTIONS"){res.statusCode=204;return res.end();}
  if(u.pathname==="/__counts")return send(counts);
+ if(u.pathname==="/__auth_outage"&&req.method==="POST"){authUnavailable=u.searchParams.get("enabled")==="1";return send({authUnavailable});}
  const path=u.pathname;counts[path]=(counts[path]||0)+1;
  const chunks=[];for await(const c of req)chunks.push(c);let body={};try{body=JSON.parse(Buffer.concat(chunks).toString()||"{}")}catch{}
  let id;try{id=JSON.parse(Buffer.from((req.headers.authorization||"").split(".")[1],"base64url").toString()).sub}catch{}
  if(path==="/auth/v1/token"){const target=body.email==="staff@example.invalid"?staff:owner;return send(session(target));}
+ if(path==="/auth/v1/user"&&authUnavailable)return send({message:"Fictional auth unavailable"},503);
  if(path==="/auth/v1/user")return id===owner||id===staff?send(user(id)):send({msg:"Invalid fixture session"},401);
  if(path==="/auth/v1/logout"){res.statusCode=204;return res.end();}
  if(![owner,staff].includes(id))return send({message:"Fixture authentication required"},401);
@@ -34,6 +37,11 @@ const server=http.createServer(async(req,res)=>{
  if(path.endsWith("/rpc/is_platform_admin"))return send(false);
  if(path.includes("/rpc/"))return send(null);
  if(path==="/rest/v1/jobs"&&req.method==="POST"){if(!manager||!Array.isArray(body)||body.length<2||body.length>12||body.some(x=>x.business_id!==business||x.user_id!==owner||x.customer_id!==customer||x.assigned_employee_id!==null||x.actual_hours!==0||x.status!=="scheduled"||x.auto_invoice!==false))return send({message:"Invalid fictional repeat series"},403);const created=body.map(x=>({...x,id:randomUUID(),created_at:new Date().toISOString(),approval_status:"pending"}));jobs.push(...created);return send(created,201);}
+ if(path==="/rest/v1/invoices"&&req.method==="PATCH"){
+   if(!manager||u.searchParams.get("business_id")!=="eq."+business||u.searchParams.get("id")!=="eq."+invoice.id||u.searchParams.get("total")!=="eq.100"||u.searchParams.get("amount_paid")!=="eq.0")return send({message:"Unscoped or stale fictional invoice update"},400);
+   // Simulate RLS/concurrent deletion: successful request, zero rows affected.
+   return send(String(req.headers.accept).includes("vnd.pgrst.object+json")?null:[]);
+ }
  let rows=[];
  if(path.endsWith("/business_members"))rows=[{business_id:business,role}];
  else if(path.endsWith("/businesses"))rows=[{id:business,name:"Fictional Navigation Workspace",currency_code:"ZAR",tax_rate:0,tax_label:"VAT"}];

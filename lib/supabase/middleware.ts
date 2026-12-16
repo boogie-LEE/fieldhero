@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import {playMode,playBlockedPath} from "@/lib/play-mode";
+import {classifySessionError} from "@/lib/supabase/session-errors";
 
 export async function updateSession(request: NextRequest) {
   const pathname=request.nextUrl.pathname;
@@ -39,50 +40,59 @@ export async function updateSession(request: NextRequest) {
   }
 
   let response = NextResponse.next({ request });
+  // Keep every cookie mutation, including chunked refresh tokens and expirations,
+  // when the middleware must create a redirect or JSON response.
+  function withSessionCookies(next:NextResponse) {
+    for(const cookie of response.cookies.getAll())next.cookies.set(cookie);
+    return next;
+  }
   const supabase = createServerClient(supabaseUrl, supabaseKey, {
     cookies: {
-      get(name: string) {
-        return request.cookies.get(name)?.value;
-      },
-      set(name: string, value: string, options: any) {
-        request.cookies.set({ name, value, ...options });
-        response = NextResponse.next({ request });
-        response.cookies.set({ name, value, ...options });
-      },
-      remove(name: string, options: any) {
-        request.cookies.set({ name, value: "", ...options });
-        response = NextResponse.next({ request });
-        response.cookies.set({ name, value: "", ...options });
+      getAll() { return request.cookies.getAll(); },
+      setAll(cookiesToSet) {
+        cookiesToSet.forEach(({name,value})=>request.cookies.set(name,value));
+        const next=withSessionCookies(NextResponse.next({request}));
+        cookiesToSet.forEach(({name,value,options})=>next.cookies.set(name,value,options));
+        response=next;
       },
     },
   });
+  const apiOrWrite=path.startsWith("/api/")||!["GET","HEAD"].includes(request.method);
+  function unavailable(){
+    if(isPublicAuthRoute)return response;
+    return withSessionCookies(apiOrWrite
+      ?NextResponse.json({error:"Authentication unavailable. Please retry."},{status:503,headers:{"Cache-Control":"no-store"}})
+      :new NextResponse("Authentication temporarily unavailable. Refresh to try again.",{status:503,headers:{"Cache-Control":"no-store","Retry-After":"10"}}));
+  }
 
   let user = null;
   try {
     const { data, error } = await supabase.auth.getUser();
-    if (error) console.error("FieldHero session refresh failed:", error.message);
-    user = data.user;
-  } catch (error) {
+    const state=classifySessionError(error);
+    if(state==="unavailable"){
+      // Avoid logging provider error text that may contain sensitive request details.
+      console.error("FieldHero authentication temporarily unavailable");
+      return unavailable();
+    }
+    user = state==="ok"?data.user:null;
+  } catch {
     console.error("FieldHero could not contact Supabase during session refresh");
-    if(isPublicAuthRoute) return response;
-    const url=request.nextUrl.clone();url.pathname=hq?"/hq/login":"/login";url.search="";
-    if(path.startsWith("/api/") || !["GET","HEAD"].includes(request.method)) return NextResponse.json({error:"Authentication unavailable"},{status:503});
-    return NextResponse.redirect(url);
+    return unavailable();
   }
 
   if (!user && !isPublicAuthRoute && path !== "/") {
-    if(path.startsWith("/api/") || !["GET","HEAD"].includes(request.method)) return NextResponse.json({error:"Authentication required"},{status:401});
+    if(apiOrWrite)return withSessionCookies(NextResponse.json({error:"Authentication required"},{status:401,headers:{"Cache-Control":"no-store"}}));
     const url = request.nextUrl.clone();
     url.pathname = hq?"/hq/login":"/login";
     url.search = "";
-    return NextResponse.redirect(url);
+    return withSessionCookies(NextResponse.redirect(url));
   }
 
   if (user && isLoginOrSignup) {
     const url = request.nextUrl.clone();
     url.pathname = "/dashboard";
     url.search = "";
-    return NextResponse.redirect(url);
+    return withSessionCookies(NextResponse.redirect(url));
   }
 
   return response;

@@ -8,21 +8,12 @@ export const createClient = async () => {
 
   return createServerClient(url, key, {
     cookies: {
-      get(name: string) {
-        return cookieStore.get(name)?.value;
-      },
-      set(name: string, value: string, options: any) {
+      getAll() { return cookieStore.getAll(); },
+      setAll(cookiesToSet) {
         try {
-          cookieStore.set({ name, value, ...options });
+          cookiesToSet.forEach(({name,value,options})=>cookieStore.set(name,value,options));
         } catch {
-          // Server Components cannot always mutate cookies. Middleware refreshes them.
-        }
-      },
-      remove(name: string, options: any) {
-        try {
-          cookieStore.set({ name, value: "", ...options });
-        } catch {
-          // Server Components cannot always mutate cookies. Middleware refreshes them.
+          // Server Components cannot mutate cookies. Middleware refreshes them.
         }
       },
     },

@@ -131,35 +131,39 @@ export default function JobsPage() {
   }
 
   async function confirmDelete() {
-    if (!delTarget) return;
+    if(!delTarget||!businessId||!canManage||deleting||liveScope.current!==scope)return;
     setDeleting(true);
-    const { error } = await supabase.from("jobs").delete().eq("id", delTarget.id);
-    if (error) push(error.message, "error");
+    const {data,error}=await supabase.from("jobs").delete().eq("business_id",businessId).eq("id",delTarget.id).select("id").maybeSingle();
+    if(liveScope.current!==scope){setDeleting(false);return;}
+    if(error||!data)push(error?.message||"Job changed or access unavailable. Refresh and try again.","error");
     else { setItems((p) => p.filter((x) => x.id !== delTarget.id)); push("Job deleted"); }
     setDeleting(false);
     setDelTarget(null);
   }
 
   async function updateStatus(j: Job, status: string) {
-    setItems((p) => p.map((x) => (x.id === j.id ? { ...x, status } : x)));
+    if(!businessId||j.business_id!==businessId||liveScope.current!==scope||(!canManage&&role!=="employee"))return;
     const result = role === "employee"
       ? await supabase.rpc("employee_update_job_status", { target_job_id: j.id, new_status: status })
-      : await supabase.from("jobs").update({ status }).eq("id", j.id);
-    if (result.error) { push(result.error.message, "error"); load(); } else push(`Marked ${status}`);
+      : await supabase.from("jobs").update({status}).eq("business_id",businessId).eq("id",j.id).eq("status",j.status).select("id").maybeSingle();
+    if(liveScope.current!==scope)return;
+    if(result.error||(role!=="employee"&&!result.data)){push(result.error?.message||"Job changed or access unavailable. Refresh and try again.","error");await load();return;}
+    await load();push(`Marked ${status}`);
   }
 
   async function setApproval(j: Job, status: "approved" | "rejected") {
+    if(!businessId||!canManage||j.business_id!==businessId||liveScope.current!==scope)return;
     if(status==="approved"&&(j.status!=="completed"||!confirm("Approve the completed work? If automatic invoicing is enabled, a review-only invoice draft may be generated.")))return;
-    setItems((p) => p.map((x) => (x.id === j.id ? { ...x, approval_status: status } : x)));
-    const { error } = await supabase.from("jobs").update({ approval_status: status }).eq("id", j.id);
-    if (error) { push(error.message, "error"); load(); } else {push(`Approval: ${status}`);await load();}
+    const {data,error}=await supabase.from("jobs").update({approval_status:status}).eq("business_id",businessId).eq("id",j.id).eq("status",j.status).select("id").maybeSingle();
+    if(liveScope.current!==scope)return;
+    if(error||!data){push(error?.message||"Job changed or access unavailable. Refresh and try again.","error");await load();}else{push(`Approval: ${status}`);await load();}
   }
 
   const [invoiceBusy,setInvoiceBusy]=useState<string|null>(null);
   async function generateInvoice(j:Job){if(!businessId||invoiceBusy||!confirm("Generate or open a review-only invoice draft? Linked accepted quotes use their agreed amounts; otherwise actual billable hours × hourly rate and configured tax. Review all charges before issuing."))return;setInvoiceBusy(j.id);try{const r=await supabase.rpc("generate_job_invoice",{p_business:businessId,p_job:j.id});if(r.error)throw r.error;router.push("/invoices?invoice="+encodeURIComponent(r.data))}catch(e){push((e as {message?:string}).message||"Unable to generate invoice","error")}finally{setInvoiceBusy(null)}}
   async function uploadPhoto(j: Job, which: "before" | "after", file: File) {
-    if (!businessId) {
-      push("Your business workspace is not ready. Apply the FieldHero database migration first.", "error");
+    if(!businessId||j.business_id!==businessId||liveScope.current!==scope||(!canManage&&role!=="employee")){
+      push("Your workspace or permissions are unavailable.","error");
       return;
     }
     if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
@@ -194,12 +198,13 @@ export default function JobsPage() {
           photo_kind: which,
           object_path: path,
         })
-      : await supabase.from("jobs").update({ [field]: path }).eq("id", j.id);
-    if (result.error) {
+      : await supabase.from("jobs").update({[field]:path}).eq("business_id",businessId).eq("id",j.id).select("id").maybeSingle();
+    if(result.error||(role!=="employee"&&!result.data)){
       await supabase.storage.from("job-photos").remove([path]);
-      push(result.error.message, "error");
+      push(result.error?.message||"Could not confirm the photo was linked.","error");
       return;
     }
+    if(liveScope.current!==scope)return;
     setPhotoUrls((previous) => ({
       ...previous,
       [j.id]: { ...previous[j.id], [which]: signed.signedUrl },

@@ -1,9 +1,8 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef, useMemo } from "react";
 import {useWorkspace} from "@/lib/use-workspace";
 import Link from "next/link";
 import {whatsappLink} from "@/lib/whatsapp";
-import { createClient } from "@/lib/supabase/client";
 import { Modal } from "@/components/ui/Modal";
 import {useRecordDraft} from "@/components/RecordDrafts";
 import { Confirm } from "@/components/ui/Confirm";
@@ -28,18 +27,22 @@ function invoiceStatus(total: number, amountPaid: number, dueDate?: string | nul
 }
 
 export default function InvoicesPage() {
-  const supabase = createClient();
   const { push } = useToast();
   const currency = useBusinessCurrency();
   const role = useBusinessRole();
-  const {workspace}=useWorkspace();
+  const {db:supabase,workspace}=useWorkspace();
   const [view,setView]=useState("all"),[customerFilter,setCustomerFilter]=useState(""),[invoiceFilter,setInvoiceFilter]=useState("");
   useEffect(()=>{const q=new URLSearchParams(window.location.search);const v=q.get("view");setView(["outstanding","received","overdue","draft"].includes(v||"")?v!:"all");setCustomerFilter(q.get("customer")||"");setInvoiceFilter(q.get("invoice")||"")},[]);
   const taxSettings = useBusinessTax();
   const [loading, setLoading] = useState(true);
+  const [loadError,setLoadError]=useState("");
+  const scope=workspace?`${workspace.userId}:${workspace.id}:${role}`:"";
+  const liveScope=useRef(scope);liveScope.current=scope;
+  const requestSequence=useRef(0),saveLock=useRef(false);
   const [customerError,setCustomerError]=useState("");
   const [items, setItems] = useState<Invoice[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
+  const customerById=useMemo(()=>new Map(customers.map(c=>[c.id,c])),[customers]);
   const [modal, setModal] = useState(false);
   const [editing, setEditing] = useState<Invoice | null>(null);
   const [form, setForm] = useState<any>(empty);
@@ -49,21 +52,24 @@ export default function InvoicesPage() {
   const [deleting, setDeleting] = useState(false);
 
   async function load() {
-    if(!workspace)return;
+    if(!workspace||liveScope.current!==scope)return;
+    const sequence=++requestSequence.current;
+    setLoading(true);setLoadError("");
     const [i, c] = await Promise.all([
       (invoiceFilter?supabase.from("invoices").select("*").eq("business_id",workspace.id).eq("id",invoiceFilter):supabase.from("invoices").select("*").eq("business_id",workspace.id)).order("created_at", { ascending: false }),
       supabase.from("customers").select("id,user_id,business_id,name,email,phone,whatsapp_opt_in,created_at").eq("business_id",workspace.id).order("name"),
     ]);
+    if(sequence!==requestSequence.current||liveScope.current!==scope)return;
+    if(i.error){setLoadError("Unable to load invoices. Please retry.");setLoading(false);return;}
     setItems((i.data || []).map((invoice) => ({
       ...invoice,
       status: ["draft","cancelled","void"].includes(invoice.status)?invoice.status:invoiceStatus(Number(invoice.total || 0), Number(invoice.amount_paid || 0), invoice.due_date),
     })));
     setCustomers(c.data || []);
     setCustomerError(c.error?.message || "");
-    if(i.error) push(i.error.message,"error");
     setLoading(false);
   }
-  useEffect(() => { if(workspace)void load(); }, [workspace,invoiceFilter]);
+  useEffect(() => {setItems([]);setCustomers([]);setModal(false);setEditing(null);setDelTarget(null);setLoading(true);if(workspace)void load();return()=>{requestSequence.current++};}, [scope,invoiceFilter]);
 
   useEffect(()=>{if(!loading&&customers.length&&new URLSearchParams(window.location.search).get("new")==="1"&&!modal)openNew()},[loading,customers.length]);
   useEffect(()=>{const create=()=>{if(["owner","admin","manager"].includes(role)&&customers.length>0)openNew();else push("Add a customer or check your workspace permissions first.","error")};window.addEventListener("fh-create-record",create);return()=>window.removeEventListener("fh-create-record",create)},[role,customers,push]);
@@ -87,6 +93,8 @@ export default function InvoicesPage() {
   function total() { return subtotal() + Number(form.tax || 0); }
 
   async function save() {
+    if(saveLock.current||!workspace||!["owner","admin","manager"].includes(workspace.role)||liveScope.current!==scope)return;
+    if(editing&&["void","cancelled"].includes(editing.status)){push("Cancelled or void invoices cannot be edited.","error");return;}
     if (!form.customer_id) { push("Select a customer", "error"); return; }
     const lineItems = (form.line_items || []) as LineItem[];
     if (lineItems.length === 0 || lineItems.some((item) =>
@@ -110,9 +118,10 @@ export default function InvoicesPage() {
       return;
     }
 
-    setSaving(true);
+    saveLock.current=true;setSaving(true);
+    try {
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user) { setSaving(false); return; }
+    if (!user||user.id!==workspace.userId||liveScope.current!==scope) { push("Session or workspace changed. Reopen the record.","error");return; }
     const dueDate = form.due_date || null;
     const status = editing?.status==="draft"?"draft":invoiceStatus(calculatedTotal, amountPaid, dueDate);
     if(status==="draft"&&amountPaid!==0){push("Issue the draft before recording payment.","error");setSaving(false);return;}
@@ -129,26 +138,33 @@ export default function InvoicesPage() {
       paid_at: status === "paid" ? (editing?.paid_at || new Date().toISOString()) : null,
     };
     if (editing) {
-      const { error } = await supabase.from("invoices").update(payload).eq("id", editing.id);
-      if (error) push(error.message, "error");
+      let query=supabase.from("invoices").update(payload).eq("business_id",workspace.id).eq("id",editing.id).eq("total",editing.total).eq("amount_paid",editing.amount_paid);
+      query=editing.status==="draft"?query.eq("status","draft"):query.in("status",["unpaid","overdue","partial","paid"]);
+      const {data,error}=await query.select("id").maybeSingle();
+      if(liveScope.current!==scope)return;
+      if (error||!data) push(error?.message||"Record changed or access unavailable. Refresh and try again.", "error");
       else { setItems((p) => p.map((x) => (x.id === editing.id ? { ...x, ...payload } : x))); push("Invoice updated"); setModal(false); }
     } else {
       const { data, error } = await supabase.from("invoices").insert({ ...payload, user_id: user.id, business_id:workspace?.id }).select().single();
-      if (error) push(error.message, "error");
+      if(liveScope.current!==scope)return;
+      if (error||!data) push(error?.message||"Could not confirm creation. Check your records before retrying.", "error");
       else { setItems((p) => [data, ...p]); draft.clear();push("Invoice created"); setModal(false); }
     }
-    setSaving(false);
+    }catch{push("Could not confirm the save. Check your records before retrying.","error");}
+    finally{saveLock.current=false;setSaving(false);}
   }
 
   async function markPaid(i: Invoice) {
+    if(!workspace||!["owner","admin","manager"].includes(workspace.role)||i.business_id!==workspace.id||liveScope.current!==scope)return;
     const paidAt = new Date().toISOString();
-    setItems((p) => p.map((x) => (x.id === i.id ? { ...x, status: "paid", amount_paid: x.total, paid_at: paidAt } : x)));
-    const { error } = await supabase.from("invoices").update({ status: "paid", amount_paid: i.total, paid_at: paidAt }).eq("id", i.id);
-    if (error) { push(error.message, "error"); load(); } else push("Marked as paid");
+    const {data,error}=await supabase.from("invoices").update({status:"paid",amount_paid:i.total,paid_at:paidAt}).eq("business_id",workspace.id).eq("id",i.id).eq("total",i.total).eq("amount_paid",i.amount_paid).in("status",["unpaid","overdue","partial"]).select("id").maybeSingle();
+    if(liveScope.current!==scope)return;
+    if(error||!data){push(error?.message||"Invoice changed or access unavailable. Refresh and try again.","error");await load();return;}
+    setItems(p=>p.map(x=>x.id===i.id?{...x,status:"paid",amount_paid:i.total,paid_at:paidAt}:x));push("Marked as paid");
   }
 
   function reminder(i: Invoice) {
-    const c = customers.find((x) => x.id === i.customer_id);
+    const c = customerById.get(i.customer_id);
     const subject = encodeURIComponent(`Payment reminder: ${i.invoice_number}`);
     const body = encodeURIComponent(
       `Hi ${c?.name || "there"},\n\nThis is a friendly reminder that invoice ${i.invoice_number} for ${money(Math.max(0,Number(i.total)-Number(i.amount_paid||0)), currency)} remains outstanding, with a due date of ${formatDate(i.due_date)}.\n\nPlease let us know if you have any questions.\n\nThank you!`
@@ -158,17 +174,18 @@ export default function InvoicesPage() {
   }
 
   async function confirmDelete() {
-    if (!delTarget) return;
+    if(!delTarget||!workspace||!["owner","admin","manager"].includes(workspace.role)||deleting||liveScope.current!==scope)return;
     setDeleting(true);
-    const { error } = await supabase.from("invoices").delete().eq("id", delTarget.id);
-    if (error) push(error.message, "error");
+    const {data,error}=await supabase.from("invoices").delete().eq("business_id",workspace.id).eq("id",delTarget.id).eq("total",delTarget.total).eq("amount_paid",delTarget.amount_paid).select("id").maybeSingle();
+    if(liveScope.current!==scope){setDeleting(false);return;}
+    if(error||!data)push(error?.message||"Record changed or access unavailable. Refresh and try again.","error");
     else { setItems((p) => p.filter((x) => x.id !== delTarget.id)); push("Invoice deleted"); }
     setDeleting(false);
     setDelTarget(null);
   }
 
   const visible=items.filter(i=>(!customerFilter||i.customer_id===customerFilter)&&(!invoiceFilter||i.id===invoiceFilter)&&(view==="all"||(view==="draft"?i.status==="draft":!["draft","void","cancelled"].includes(i.status)&&(view==="received"?Number(i.amount_paid)>0:view==="overdue"?Number(i.total)>Number(i.amount_paid)&&!!i.due_date&&i.due_date<`${new Date().getFullYear()}-${String(new Date().getMonth()+1).padStart(2,"0")}-${String(new Date().getDate()).padStart(2,"0")}`:Number(i.total)>Number(i.amount_paid)))));
-  async function issueDraft(i:Invoice){if(!window.confirm("Issue this reviewed invoice? This records an outstanding balance but does not send a message."))return;const status=invoiceStatus(Number(i.total),0,i.due_date);const r=await supabase.from("invoices").update({status}).eq("id",i.id).eq("status","draft").select("id").maybeSingle();if(r.error||!r.data)push(r.error?.message||"Draft changed; refresh","error");else{push("Invoice issued");await load()}}
+  async function issueDraft(i:Invoice){if(!workspace||!["owner","admin","manager"].includes(workspace.role)||i.business_id!==workspace.id||liveScope.current!==scope)return;if(!window.confirm("Issue this reviewed invoice? This records an outstanding balance but does not send a message."))return;const status=invoiceStatus(Number(i.total),0,i.due_date);const r=await supabase.from("invoices").update({status}).eq("business_id",workspace.id).eq("id",i.id).eq("total",i.total).eq("amount_paid",0).eq("status","draft").select("id").maybeSingle();if(liveScope.current!==scope)return;if(r.error||!r.data)push(r.error?.message||"Draft changed; refresh","error");else{push("Invoice issued");await load()}}
   if (role === "loading") {
     return <div className="card h-40 animate-pulse" />;
   }
@@ -196,7 +213,7 @@ export default function InvoicesPage() {
 
       <div className="flex flex-wrap gap-2" aria-label="Invoice filters">{[["all","All"],["outstanding","Outstanding"],["received","With payments"],["overdue","Overdue"],["draft","Drafts"]].map(([id,label])=><button type="button" key={id} aria-pressed={view===id} className={view===id?"btn-primary":"btn-secondary"} onClick={()=>setView(id)}>{label}</button>)}{(customerFilter||invoiceFilter)&&<button className="btn-secondary" onClick={()=>{setCustomerFilter("");setInvoiceFilter("");}}>Clear record filter</button>}</div>{view==="received"&&<p className="text-sm text-slate-500">Invoices with recorded payments, including partial payments. <Link href="/finance#payment-history" className="underline">Payment adjustment history (Pro)</Link></p>}
       {customerError && <div role="alert" className="card p-4 space-y-2"><p>Customers could not be loaded: {customerError}</p><button className="btn-secondary" onClick={load}>Retry</button></div>}
-      {loading ? (
+      {loadError ? (<div className="card space-y-3" role="alert"><p>{loadError}</p><button className="btn-secondary" onClick={()=>void load()}>Retry</button></div>) : loading ? (
         <div className="space-y-2">{[...Array(3)].map((_, i) => <div key={i} className="card h-20 animate-pulse" />)}</div>
       ) : visible.length === 0 ? (
         <div className="card">
@@ -207,7 +224,7 @@ export default function InvoicesPage() {
         <div>
           <ul className="grid grid-cols-1 xl:grid-cols-2 gap-4">
             {visible.map((i) => {
-              const c = customers.find((x) => x.id === i.customer_id);
+              const c = customerById.get(i.customer_id);
               return (
                 <li key={i.id} className="card p-4 sm:p-5">
                   <div className="flex flex-col gap-4">
@@ -232,7 +249,7 @@ export default function InvoicesPage() {
                           <button className="btn-secondary text-xs text-emerald-700" onClick={() => { if(window.confirm("Record this invoice as fully paid? Only confirm if payment has actually been received.")) void markPaid(i); }}><CheckCircle2 className="h-3.5 w-3.5" /> Paid</button>
                         </>
                       )}
-                      <button className="btn-secondary" onClick={() => openEdit(i)}><Pencil className="h-4 w-4" /> Edit</button>
+                      {!["void","cancelled"].includes(i.status)&&<button className="btn-secondary" onClick={() => openEdit(i)}><Pencil className="h-4 w-4" /> Edit</button>}
                       <button className="btn-secondary text-red-600" onClick={() => setDelTarget(i)}><Trash2 className="h-4 w-4" /> Delete</button>
                     </div>
                   </div>
@@ -250,7 +267,7 @@ export default function InvoicesPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div><label className="label">Invoice #</label><input className="input" value={form.invoice_number} onChange={(e) => setForm({ ...form, invoice_number: e.target.value })} /></div>
             <div><label className="label">Payment status</label>
-              <div className="input capitalize bg-slate-50">{invoiceStatus(total(), Number(form.amount_paid) || 0, form.due_date)}</div></div>
+              <div className="input capitalize bg-slate-50">{editing?.status==="draft"?"Draft — issue before recording payment":invoiceStatus(total(), Number(form.amount_paid) || 0, form.due_date)}</div></div>
           </div>
           <div><label className="label">Customer *</label>
             {customers.length===0 && <p className="text-sm mb-2">{customerError?"Customer loading failed. Close and retry.": "Create a customer before saving an invoice."} <a href="/customers" className="underline text-brand-600">Open customers</a></p>}
@@ -263,7 +280,7 @@ export default function InvoicesPage() {
               const lineSubtotal = v.reduce((sum, item) => sum + Number(item.qty) * Number(item.rate), 0);
               setForm({ ...form, line_items: v, tax: Number((lineSubtotal * taxSettings.rate / 100).toFixed(2)) });
             }} /></div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div><label className="label">{taxSettings.label} amount ({currency})</label><input className="input" type="number" step="0.01" value={form.tax} onChange={(e) => setForm({ ...form, tax: e.target.value })} /></div>
             <div><label className="label">Amount paid ({currency})</label><input className="input" type="number" step="0.01" value={form.amount_paid} onChange={(e) => setForm({ ...form, amount_paid: e.target.value })} /></div>
           </div>
