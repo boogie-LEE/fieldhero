@@ -1,5 +1,7 @@
 # FieldHero
 
+> **Active feature freeze (16 December 2026):** stabilisation, security, reliability and launch readiness only. See [the freeze policy and release gates](docs/feature-freeze.md) before proposing changes.
+
 FieldHero is a multi-tenant field-service business management application built with Next.js 14, TypeScript and Supabase.
 
 Each registered business receives a separate workspace. Business membership and PostgreSQL Row Level Security (RLS) protect customers, employees, jobs, quotes, invoices and job photographs.
