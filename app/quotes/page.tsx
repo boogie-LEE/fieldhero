@@ -30,7 +30,7 @@ export default function QuotesPage() {
   const scope=workspace?`${workspace.userId}:${workspace.id}:${role}`:"";
   const liveScope=useRef(scope);liveScope.current=scope;
   const requestSequence=useRef(0),saveLock=useRef(false);
-  const [recordFilter,setRecordFilter]=useState("");
+  const [recordFilter,setRecordFilter]=useState<string|null>(null);
   useEffect(()=>{setRecordFilter(new URLSearchParams(window.location.search).get("quote")||"")},[]);
   const [items, setItems] = useState<Quote[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
@@ -57,7 +57,7 @@ export default function QuotesPage() {
     setCustomers(c.data || []);
     setLoading(false);
   }
-  useEffect(() => {setItems([]);setCustomers([]);setModal(false);setEditing(null);setDelTarget(null);setLoading(true);if(workspace)void load();return()=>{requestSequence.current++};}, [scope,recordFilter]);
+  useEffect(() => {setItems([]);setCustomers([]);setModal(false);setEditing(null);setDelTarget(null);setLoading(true);if(workspace && recordFilter!==null)void load();return()=>{requestSequence.current++};}, [scope,recordFilter]);
   useEffect(()=>{if(!loading&&customers.length&&new URLSearchParams(window.location.search).get("new")==="1"&&!modal)openNew()},[loading,customers.length]);
 
   useEffect(()=>{const create=()=>{if(["owner","admin","manager"].includes(role)&&customers.length>0)openNew();else push("Add a customer or check your workspace permissions first.","error")};window.addEventListener("fh-create-record",create);return()=>window.removeEventListener("fh-create-record",create)},[role,customers,push]);

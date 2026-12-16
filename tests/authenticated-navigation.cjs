@@ -59,6 +59,21 @@ const counts=async()=>fetch(fixture+"/__counts").then(r=>r.json());
  await page.context().setOffline(true);await dialog.getByText(/Offline: keep this draft/).waitFor();assert(await dialog.getByRole("button",{name:"Save",exact:true}).isDisabled());await page.context().setOffline(false);await page.waitForFunction(()=>navigator.onLine);await page.waitForFunction(()=>!Array.from(document.querySelectorAll('[role="dialog"] button')).find(x=>x.textContent==="Save")?.disabled);
  page.once("dialog",d=>d.accept());await dialog.getByRole("button",{name:"Save",exact:true}).click();await page.getByText("2 scheduled jobs created",{exact:true}).waitFor();assert.equal(await page.getByText("Fictional repeat preview",{exact:true}).count(),2);
  console.log("Fictional repeat job series, month-end preview, offline save gate and bulk insert passed.");
+ // A direct record link must not load every invoice or quote before the target.
+ for(const [kind,prefix,number] of [["quote","6","QA-QUOTE-001"],["invoice","7","QA-INVOICE-001"]]){
+   const id=prefix+"0000000-0000-4000-8000-000000000001";
+   const reads=[];
+   const observe=req=>{
+     const url=new URL(req.url());
+     if(req.method()==="GET" && url.pathname==="/rest/v1/"+kind+"s" && url.searchParams.get("select")==="*")reads.push(url.searchParams.get("id"));
+   };
+   page.on("request",observe);
+   await page.goto(base+"/"+kind+"s?"+kind+"="+id);
+   await page.getByText(number,{exact:true}).waitFor();
+   page.off("request",observe);
+   assert.deepEqual(reads,["eq."+id],"Expected one filtered "+kind+" read");
+   console.log(kind+" deep link fetched only the selected record.");
+ }
  await page.goto(base+"/invoices");await page.getByText("QA-INVOICE-001",{exact:true}).waitFor();
  page.once("dialog",d=>d.accept());await page.getByRole("button",{name:"Paid",exact:true}).click();
  await page.getByText("Invoice changed or access unavailable. Refresh and try again.",{exact:true}).waitFor();
