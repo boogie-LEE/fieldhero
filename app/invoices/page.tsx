@@ -31,7 +31,7 @@ export default function InvoicesPage() {
   const currency = useBusinessCurrency();
   const role = useBusinessRole();
   const {db:supabase,workspace}=useWorkspace();
-  const [view,setView]=useState("all"),[customerFilter,setCustomerFilter]=useState(""),[invoiceFilter,setInvoiceFilter]=useState("");
+  const [view,setView]=useState("all"),[customerFilter,setCustomerFilter]=useState(""),[invoiceFilter,setInvoiceFilter]=useState<string|null>(null);
   useEffect(()=>{const q=new URLSearchParams(window.location.search);const v=q.get("view");setView(["outstanding","received","overdue","draft"].includes(v||"")?v!:"all");setCustomerFilter(q.get("customer")||"");setInvoiceFilter(q.get("invoice")||"")},[]);
   const taxSettings = useBusinessTax();
   const [loading, setLoading] = useState(true);
@@ -69,7 +69,7 @@ export default function InvoicesPage() {
     setCustomerError(c.error?.message || "");
     setLoading(false);
   }
-  useEffect(() => {setItems([]);setCustomers([]);setModal(false);setEditing(null);setDelTarget(null);setLoading(true);if(workspace)void load();return()=>{requestSequence.current++};}, [scope,invoiceFilter]);
+  useEffect(() => {setItems([]);setCustomers([]);setModal(false);setEditing(null);setDelTarget(null);setLoading(true);if(workspace && invoiceFilter!==null)void load();return()=>{requestSequence.current++};}, [scope,invoiceFilter]);
 
   useEffect(()=>{if(!loading&&customers.length&&new URLSearchParams(window.location.search).get("new")==="1"&&!modal)openNew()},[loading,customers.length]);
   useEffect(()=>{const create=()=>{if(["owner","admin","manager"].includes(role)&&customers.length>0)openNew();else push("Add a customer or check your workspace permissions first.","error")};window.addEventListener("fh-create-record",create);return()=>window.removeEventListener("fh-create-record",create)},[role,customers,push]);
