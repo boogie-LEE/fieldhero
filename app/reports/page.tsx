@@ -60,11 +60,11 @@ export default function ReportsPage() {
     if(!workspace)return;
     const id=++requestId.current;
     if (!fromDate || !toDate || fromDate > toDate) {
-      setError("Choose a valid reporting date range."); setLoaded(false); setLoading(false); setCash(null); setSummary(null);
+      setError("Choose a valid reporting date range."); setLoaded(false); setLoading(false); setCash(null); setSummary(null); setInvoices([]); setQuotes([]); setJobs([]);
       return;
     }
     setLoading(true);
-    setLoaded(false); setCash(null); setSummary(null);
+    setLoaded(false); setCash(null); setSummary(null); setInvoices([]); setQuotes([]); setJobs([]);
     setError("");
 
     const start = new Date(`${fromDate}T00:00:00+02:00`).toISOString();
@@ -81,7 +81,7 @@ export default function ReportsPage() {
     ]);
     if(id!==requestId.current)return;
     if(!summaryResult.error&&summaryResult.data){const next=summaryResult.data as Record<string,number>;setSummary(next);setCash({received:Number(next.recorded_payments),expenses:Number(next.expenses)});}
-    const failure = invoiceResult.error || quoteResult.error || jobResult.error || summaryResult.error;
+    const failure = invoiceResult.error || quoteResult.error || jobResult.error || summaryResult.error || (!summaryResult.data?{message:"Financial summary unavailable. Please refresh."}:null);
     if (failure) {
       setError(failure.message);
       setLoading(false);
@@ -220,7 +220,7 @@ export default function ReportsPage() {
           <h2 className="font-semibold">Invoice activity</h2>
           <p className="text-xs text-slate-500 mt-1">{invoices.length} of {summary?.invoice_count??"—"} issued invoices shown</p>
         </div>
-        {invoices.length === 0 ? (
+        {!loaded ? <p className="p-6 text-sm text-slate-500">Load a valid report to view invoice activity.</p> : invoices.length === 0 ? (
           <p className="p-6 text-sm text-slate-500">No invoices in this date range.</p>
         ) : (
           <><div className="sm:hidden divide-y divide-slate-100">{invoices.map((row,index)=><article key={index} className="p-4 space-y-3"><div className="flex flex-wrap justify-between gap-2"><strong>{row.invoice_number}</strong><span className="capitalize">{row.status}</span></div><p className="text-sm text-slate-500">{formatDate(row.created_at)}</p>{[{label:"Total",value:row.total},{label:"Paid",value:row.amount_paid},{label:"Balance",value:Math.max(0,Number(row.total)-Number(row.amount_paid))}].map(x=><div key={x.label} className="flex justify-between gap-3"><span>{x.label}</span><strong>{money(x.value,currency)}</strong></div>)}</article>)}</div><div className="hidden sm:block overflow-x-auto">
