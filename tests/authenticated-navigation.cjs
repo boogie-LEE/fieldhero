@@ -38,6 +38,8 @@ const counts=async()=>fetch(fixture+"/__counts").then(r=>r.json());
  await page.context().setOffline(true);await dialog.getByText(/Offline: keep this draft/).waitFor();assert(await dialog.getByRole("button",{name:"Save",exact:true}).isDisabled());await page.context().setOffline(false);await page.waitForFunction(()=>navigator.onLine);await page.waitForFunction(()=>!Array.from(document.querySelectorAll('[role="dialog"] button')).find(x=>x.textContent==="Save")?.disabled);
  page.once("dialog",d=>d.accept());await dialog.getByRole("button",{name:"Save",exact:true}).click();await page.getByText("2 scheduled jobs created",{exact:true}).waitFor();assert.equal(await page.getByText("Fictional repeat preview",{exact:true}).count(),2);
  console.log("Fictional repeat job series, month-end preview, offline save gate and bulk insert passed.");
+ await page.goto(base+"/subscriptions");await page.getByRole("heading",{name:"Permanent owner testing access"}).waitFor({timeout:15000});assert.equal(await page.getByRole("button",{name:"Subscribe via Paystack"}).count(),0);assert.equal(await page.getByText("Your free trial has ended.",{exact:false}).count(),0);
+ console.log("Fictional founder entitlement displays permanent access without checkout or expiry.");
  await page.locator("#fh-sidebar").getByRole("button",{name:"Sign out",exact:true}).click();
  await page.waitForURL("**/login",{timeout:15000});assert.equal(await page.locator("#fh-sidebar").count(),0);
  await page.getByLabel("Email",{exact:true}).fill("staff@example.invalid");await page.getByLabel("Password",{exact:true}).fill("fictional-ci-password");

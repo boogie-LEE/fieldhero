@@ -23,10 +23,10 @@ const server=http.createServer(async(req,res)=>{
  if(![owner,staff].includes(id))return send({message:"Fixture authentication required"},401);
  await new Promise(r=>setTimeout(r,120));
  const manager=id===owner, role=manager?"owner":"employee";
- if(path.endsWith("/rpc/workspace_billing_status"))return send({status:"active",plan:"enterprise",paid_plan:"enterprise",period_end:"2027-01-01T00:00:00Z",trial_ends_at:null,active:true,employee_limit:null,staff_count:2,pro:true,enterprise:true});
+ if(path.endsWith("/rpc/workspace_billing_status"))return send({status:manager?"internal_testing":"active",internal_testing:manager,plan:"enterprise",paid_plan:manager?null:"enterprise",period_end:manager?null:"2027-01-01T00:00:00Z",trial_ends_at:null,active:true,employee_limit:null,staff_count:2,pro:true,enterprise:true});
  if(path.endsWith("/rpc/workspace_dashboard_summary"))return send({jobs:manager?1:0,customers:manager?1:0,revenue:0,outstanding:manager?100:0,recentJobs:manager?jobs:[]});
  if(path.endsWith("/rpc/announcement_inbox"))return send({items:[],unread:0});
- if(path.endsWith("/rpc/subscription_owner_overview"))return send({status:"active",period_end:"2027-01-01T00:00:00Z",failure_at:null,change:null,linked:false});
+ if(path.endsWith("/rpc/subscription_owner_overview"))return send({status:manager?"internal_testing":"active",period_end:manager?null:"2027-01-01T00:00:00Z",failure_at:null,change:null,linked:false});
  if(path.endsWith("/rpc/is_platform_admin"))return send(false);
  if(path.includes("/rpc/"))return send(null);
  if(path==="/rest/v1/jobs"&&req.method==="POST"){if(!manager||!Array.isArray(body)||body.length<2||body.length>12||body.some(x=>x.business_id!==business||x.user_id!==owner||x.customer_id!==customer||x.assigned_employee_id!==null||x.actual_hours!==0||x.status!=="scheduled"||x.auto_invoice!==false))return send({message:"Invalid fictional repeat series"},403);const created=body.map(x=>({...x,id:randomUUID(),created_at:new Date().toISOString(),approval_status:"pending"}));jobs.push(...created);return send(created,201);}
