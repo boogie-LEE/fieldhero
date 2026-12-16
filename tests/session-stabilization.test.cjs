@@ -9,7 +9,7 @@ test("ordinary absent and expired sessions are distinguished from outages",()=>{
 });
 test("middleware preserves cookie changes and fails closed",()=>{
  const code=fs.readFileSync("lib/supabase/middleware.ts","utf8");
- assert.match(code,/getAll\(\)/);assert.match(code,/setAll\(cookiesToSet\)/);assert.match(code,/response\.cookies\.getAll\(\)/);
+ assert.match(code,/getAll\(\)/);assert.match(code,/setAll\(cookiesToSet\s*:/);assert.match(code,/response\.cookies\.getAll\(\)/);
  assert.match(code,/withSessionCookies\(NextResponse\.redirect\(url\)\)/);assert.match(code,/status:503/);
  assert.match(code,/supabase\.auth\.getUser\(\)/);assert.doesNotMatch(code,/console\.error\([^\n]*error\.message/);
 });

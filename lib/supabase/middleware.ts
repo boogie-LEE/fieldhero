@@ -1,4 +1,4 @@
-import { createServerClient } from "@supabase/ssr";
+import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import {playMode,playBlockedPath} from "@/lib/play-mode";
 import {classifySessionError} from "@/lib/supabase/session-errors";
@@ -49,7 +49,7 @@ export async function updateSession(request: NextRequest) {
   const supabase = createServerClient(supabaseUrl, supabaseKey, {
     cookies: {
       getAll() { return request.cookies.getAll(); },
-      setAll(cookiesToSet) {
+      setAll(cookiesToSet: { name: string; value: string; options: CookieOptions }[]) {
         cookiesToSet.forEach(({name,value})=>request.cookies.set(name,value));
         const next=withSessionCookies(NextResponse.next({request}));
         cookiesToSet.forEach(({name,value,options})=>next.cookies.set(name,value,options));
