@@ -1,0 +1,25 @@
+name: FieldHero feature freeze
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize, edited, ready_for_review]
+
+permissions:
+  contents: read
+
+jobs:
+  freeze-scope:
+    name: Freeze scope and evidence
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out PR for metadata validation
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check declared freeze scope
+        run: node scripts/check-feature-freeze.cjs
