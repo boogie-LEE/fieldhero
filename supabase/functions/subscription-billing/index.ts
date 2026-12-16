@@ -1,4 +1,5 @@
 import {createClient} from "npm:@supabase/supabase-js@2.105.0";
+import {hasRecurringConsent,RECURRING_CONSENT_VERSION} from "./consent.mjs";
 const origin="https://fieldhero-drab.vercel.app";
 const headers={"Access-Control-Allow-Origin":origin,"Access-Control-Allow-Headers":"authorization,x-client-info,apikey,content-type","Access-Control-Allow-Methods":"POST,OPTIONS","Cache-Control":"no-store","Content-Type":"application/json"};
 const reply=(v:unknown,status=200)=>new Response(JSON.stringify(v),{status,headers});
@@ -107,13 +108,18 @@ Deno.serve(async req=>{
  return reply({ready,pending:pending.data?.user_id===user.id?{reference:pending.data.reference,plan:pending.data.plan}:null,pendingElsewhere:!!pending.data&&pending.data.user_id!==user.id,linked:!!link.data});
  }
  if(d.action==="initialize"){
+ if(!hasRecurringConsent(d))return reply({error:"Explicit consent to the current recurring billing disclosure is required"},400);
  const plan:unknown=d.plan;if(!isPlan(plan))return reply({error:"Invalid plan"},400);
  await validatePlan(plan);
  const r=await client.rpc("reserve_subscription_checkout",{p_user:user.id,p_business:d.business,p_plan:plan,p_provider_plan:planCode(plan),p_reference:"fh-sub-"+crypto.randomUUID()});
  if(r.error)return reply({error:r.error.message},409);
  const reserved=r.data;
  if(reserved.existing){if(reserved.url)return reply({url:checkoutURL(reserved.url)});return reply({error:"A previous checkout needs reconciliation. Contact support before trying again."},409)}
- const t=await gateway("/transaction/initialize",{email,amount:plans[plan],currency:"ZAR",reference:reserved.reference,plan:planCode(plan),channels:["card"],callback_url:origin+"/subscriptions",metadata:JSON.stringify({purpose:"fieldhero_subscription",business_id:d.business,user_id:user.id})});
+ // Persist the disclosure before initiating any provider checkout. Missing schema or failed write fails closed.
+ const consentAt=new Date().toISOString();
+ const evidence=await client.from("subscription_checkout_attempts").update({consent_version:RECURRING_CONSENT_VERSION,consent_at:consentAt}).eq("reference",reserved.reference).eq("business_id",d.business).eq("user_id",user.id).eq("state","pending").is("consent_at",null).select("reference").single();
+ if(evidence.error||evidence.data?.reference!==reserved.reference)throw Error("Checkout consent evidence could not be saved; contact support before retrying");
+ const t=await gateway("/transaction/initialize",{email,amount:plans[plan],currency:"ZAR",reference:reserved.reference,plan:planCode(plan),channels:["card"],callback_url:origin+"/subscriptions",metadata:JSON.stringify({purpose:"fieldhero_subscription",business_id:d.business,user_id:user.id,recurring_consent_version:RECURRING_CONSENT_VERSION,recurring_consent_at:consentAt})});
  if(t.reference!==reserved.reference)throw Error("Checkout reference mismatch");
  const url=checkoutURL(t.authorization_url);
  const saved=await client.from("subscription_checkout_attempts").update({checkout_url:url}).eq("reference",reserved.reference).eq("state","pending");if(saved.error)throw saved.error;
@@ -125,7 +131,8 @@ Deno.serve(async req=>{
  if(r.error||!r.data)return reply({error:"Checkout not found"},404);
  await verifyInitial(client,r.data);return reply({verified:true});
  }
- if(d.action==="change"||d.action==="refresh_link"){
+ if(d.action==="change"||d.action==="cancel"||d.action==="refresh_link"){
+ if(d.action==="cancel"&&d.confirm!==true)return reply({error:"Explicit cancellation confirmation required"},400);
  const r=await client.from("provider_subscription_links").select("*").eq("business_id",d.business).maybeSingle();
  if(r.error||!r.data)return reply({error:"No linked subscription"},404);
  const l=r.data;
@@ -136,7 +143,7 @@ Deno.serve(async req=>{
  await validatePlan(d.plan);
  }
  let s=await gateway("/subscription/"+encodeURIComponent(l.subscription_code));checkSubscription(s,l.subscription_code,l.customer_code,l.provider_plan,l.amount);
- if(d.action==="change"&&!["non-renewing","cancelled","complete"].includes(s.status)){
+ if((d.action==="change"||d.action==="cancel")&&!["non-renewing","cancelled","complete"].includes(s.status)){
  if(typeof s.email_token!=="string"||!s.email_token)throw Error("Provider cancellation token unavailable");
  await gateway("/subscription/disable",{code:l.subscription_code,token:s.email_token});
  s=await gateway("/subscription/"+encodeURIComponent(l.subscription_code));checkSubscription(s,l.subscription_code,l.customer_code,l.provider_plan,l.amount);
