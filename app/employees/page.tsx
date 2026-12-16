@@ -2,10 +2,9 @@
 import InvitationStatus from "@/components/InvitationStatus";
 import EmployeePermissions from "@/components/EmployeePermissions";
 import TeamAccess from "@/components/TeamAccess";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import Link from "next/link";
 import {useWorkspace} from "@/lib/use-workspace";
-import { createClient } from "@/lib/supabase/client";
 import { Modal } from "@/components/ui/Modal";
 import { Confirm } from "@/components/ui/Confirm";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -18,11 +17,13 @@ import { useBusinessCurrency, useBusinessRole } from "@/lib/business-context";
 const empty = { name: "", email: "", phone: "", role: "Technician", hourly_rate: 0, active: true, working_start:"08:00", working_end:"17:00" };
 
 export default function EmployeesPage() {
-  const supabase = createClient();
   const { push } = useToast();
   const currency = useBusinessCurrency();
   const role = useBusinessRole();
-  const {workspace}=useWorkspace();
+  const {db:supabase,workspace}=useWorkspace();
+  const scope=workspace?`${workspace.userId}:${workspace.id}:${role}`:"";const liveScope=useRef(scope);liveScope.current=scope;
+  const requestSequence=useRef(0),saveLock=useRef(false);
+  const [loadError,setLoadError]=useState("");
   const [loading, setLoading] = useState(true);
   const [items, setItems] = useState<Employee[]>([]);
   const [modal, setModal] = useState(false);
@@ -35,13 +36,8 @@ export default function EmployeesPage() {
   const [inviteRole, setInviteRole] = useState("employee");
   const [inviting, setInviting] = useState(false);
 
-  useEffect(() => {
-    if(!workspace)return;
-    supabase.from("employees").select("*").eq("business_id",workspace.id).order("created_at", { ascending: false }).then(({ data }) => {
-      setItems(data || []);
-      setLoading(false);
-    });
-  }, [workspace]);
+  async function load(){if(!workspace||liveScope.current!==scope)return;const sequence=++requestSequence.current;setLoading(true);setLoadError("");const {data,error}=await supabase.from("employees").select("*").eq("business_id",workspace.id).order("created_at",{ascending:false});if(sequence!==requestSequence.current||liveScope.current!==scope)return;if(error)setLoadError("Unable to load employees. Please retry.");else setItems(data||[]);setLoading(false);}
+  useEffect(()=>{setItems([]);setModal(false);setEditing(null);setDelTarget(null);setLoading(true);if(workspace)void load();return()=>{requestSequence.current++};},[scope]);
 
   async function sendInvite(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -67,29 +63,33 @@ export default function EmployeesPage() {
   }
 
   async function save() {
-    if(!workspace)return;
+    if(!workspace||saveLock.current||!["owner","admin","manager"].includes(workspace.role)||liveScope.current!==scope)return;
     if(!form.working_start||!form.working_end||form.working_start>=form.working_end){push("Working start must precede working end","error");return;}
-    setSaving(true);
+    saveLock.current=true;setSaving(true);
+    try{
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user) { setSaving(false); return; }
+    if(!user||user.id!==workspace.userId||liveScope.current!==scope){push("Session or workspace changed. Reopen the record.","error");return;}
     const payload = { ...form, hourly_rate: Number(form.hourly_rate) || 0 };
     if (editing) {
-      const { error } = await supabase.from("employees").update(payload).eq("id", editing.id);
-      if (error) push(error.message, "error");
+      const {data,error}=await supabase.from("employees").update(payload).eq("business_id",workspace.id).eq("id",editing.id).select("id").maybeSingle();
+      if(liveScope.current!==scope)return;
+      if(error||!data)push(error?.message||"Employee changed or access unavailable. Refresh and try again.","error");
       else { setItems((p) => p.map((x) => (x.id === editing.id ? { ...x, ...payload } : x))); push("Employee updated"); setModal(false); }
     } else {
       const { data, error } = await supabase.from("employees").insert({ ...payload, user_id: user.id,business_id:workspace.id }).select().single();
-      if (error) push(error.message, "error");
+      if(liveScope.current!==scope)return;
+      if(error||!data)push(error?.message||"Could not confirm creation. Check Employees before retrying.","error");
       else { setItems((p) => [data, ...p]); push("Employee added"); setModal(false); }
     }
-    setSaving(false);
+    }catch{push("Could not confirm the save. Check Employees before retrying.","error");}finally{saveLock.current=false;setSaving(false);}
   }
 
   async function confirmDelete() {
-    if (!delTarget) return;
+    if(!delTarget||!workspace||!["owner","admin","manager"].includes(workspace.role)||deleting||liveScope.current!==scope)return;
     setDeleting(true);
-    const { error } = await supabase.from("employees").delete().eq("id", delTarget.id);
-    if (error) push(error.message, "error");
+    const {data,error}=await supabase.from("employees").delete().eq("business_id",workspace.id).eq("id",delTarget.id).select("id").maybeSingle();
+    if(liveScope.current!==scope){setDeleting(false);return;}
+    if(error||!data)push(error?.message||"Employee changed or access unavailable. Refresh and try again.","error");
     else { setItems((p) => p.filter((x) => x.id !== delTarget.id)); push("Employee deleted"); }
     setDeleting(false);
     setDelTarget(null);
@@ -145,7 +145,7 @@ export default function EmployeesPage() {
       </form>
 
       <div className="flex flex-wrap gap-2"><Link href="/schedule" className="btn-secondary">Team schedule</Link><Link href="/employee-performance" className="btn-secondary">Performance dashboard</Link></div><details className="card p-4"><summary className="font-semibold cursor-pointer">Team accounts & permissions</summary><div className="mt-4 space-y-3"><InvitationStatus/><TeamAccess/><EmployeePermissions/></div></details>
-      {loading ? (
+      {loadError ? (<div className="card space-y-3" role="alert"><p>{loadError}</p><button className="btn-secondary" onClick={()=>void load()}>Retry</button></div>) : loading ? (
         <div className="space-y-2">{[...Array(4)].map((_, i) => <div key={i} className="card h-16 animate-pulse" />)}</div>
       ) : items.length === 0 ? (
         <div className="card">
