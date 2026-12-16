@@ -30,6 +30,27 @@ const counts=async()=>fetch(fixture+"/__counts").then(r=>r.json());
  await page.getByRole("button",{name:"Add customer",exact:true}).click();await page.getByLabel("Name *",{exact:true}).fill("Fictional unsaved customer");await page.getByRole("button",{name:"Keep draft & close",exact:true}).click();
  await page.locator("#fh-sidebar").getByRole("link",{name:"Dashboard",exact:true}).click();await page.getByText("Fictional Navigation Job",{exact:true}).waitFor();
  await page.locator("#fh-sidebar").getByRole("link",{name:"Customers",exact:true}).click();await page.getByText("Fictional Navigation Customer",{exact:true}).waitFor();await page.getByRole("button",{name:"Add customer",exact:true}).click();assert.equal(await page.getByLabel("Name *",{exact:true}).inputValue(),"Fictional unsaved customer");await page.getByRole("button",{name:"Discard draft",exact:true}).click();await page.getByRole("button",{name:"Add customer",exact:true}).click();assert.equal(await page.getByLabel("Name *",{exact:true}).inputValue(),"");await page.getByRole("button",{name:"Discard draft",exact:true}).click();
+ for(const kind of ["customer","employee"]){
+   const url=base+"/"+kind+"s",name="Fixture new "+kind;
+   await page.goto(url);
+   const button=label=>page.getByRole("button",{name:label,exact:true});
+   await button("Add "+kind).first().click();
+   const input=page.getByLabel("Name *",{exact:true});
+   await input.fill(name);
+   await button(kind==="customer"?"Add customer":"Save").last().click();
+   await button("Edit "+name).click();
+   const save=button(kind==="customer"?"Save changes":"Save");
+   await input.fill(name+" missing");
+   await save.click();
+   await page.getByText(kind==="customer"?/Could not confirm the save/:/Employee changed or access unavailable/).first().waitFor();
+   assert.equal(await input.inputValue(),name+" missing");
+   await input.fill(name+" edited");
+   await save.click();
+   await button("Edit "+name+" edited").waitFor();
+   await page.reload();
+   await button("Edit "+name+" edited").waitFor();
+   console.log(kind+" create, zero-row rejection, edit and reload passed.");
+ }
  await page.context().setOffline(true);await page.getByText("You\x27re offline. New records and changes may not save.",{exact:false}).waitFor();await page.context().setOffline(false);
  console.log("Fictional record search, targeted job link, session draft restoration/discard and offline indicator passed.");
  await page.locator("#fh-sidebar").getByRole("link",{name:"Jobs",exact:true}).click();await page.getByText("Fictional Navigation Job",{exact:true}).first().waitFor();

@@ -64,12 +64,13 @@ export default function EmployeesPage() {
 
   async function save() {
     if(!workspace||saveLock.current||!["owner","admin","manager"].includes(workspace.role)||liveScope.current!==scope)return;
+    if(!form.name.trim()){push("Enter an employee name","error");return;}
     if(!form.working_start||!form.working_end||form.working_start>=form.working_end){push("Working start must precede working end","error");return;}
     saveLock.current=true;setSaving(true);
     try{
     const { data: { user } } = await supabase.auth.getUser();
     if(!user||user.id!==workspace.userId||liveScope.current!==scope){push("Session or workspace changed. Reopen the record.","error");return;}
-    const payload = { ...form, hourly_rate: Number(form.hourly_rate) || 0 };
+    const payload = { ...form, name:form.name.trim(), hourly_rate: Number(form.hourly_rate) || 0 };
     if (editing) {
       const {data,error}=await supabase.from("employees").update(payload).eq("business_id",workspace.id).eq("id",editing.id).select("id").maybeSingle();
       if(liveScope.current!==scope)return;
@@ -169,7 +170,7 @@ export default function EmployeesPage() {
                   {e.phone && <span className="flex items-center gap-1"><Phone className="h-3 w-3" />{e.phone}</span>}
                 </div>
                 <div className="flex gap-1"><Link className="btn-secondary" href={"/jobs?employee="+encodeURIComponent(e.id)}>Jobs</Link>
-                  <button className="p-1.5 rounded hover:bg-slate-100" onClick={() => openEdit(e)}><Pencil className="h-3.5 w-3.5" /></button>
+                  <button className="p-1.5 rounded hover:bg-slate-100" aria-label={"Edit "+e.name} onClick={() => openEdit(e)}><Pencil className="h-3.5 w-3.5" /></button>
                   <button className="p-1.5 rounded hover:bg-red-50 text-red-600" onClick={() => setDelTarget(e)}><Trash2 className="h-3.5 w-3.5" /></button>
                 </div>
               </li>
@@ -182,7 +183,7 @@ export default function EmployeesPage() {
         footer={<><button className="btn-secondary" onClick={() => setModal(false)}>Cancel</button>
           <button className="btn-primary" onClick={save} disabled={saving || !form.name}>{saving ? "Saving..." : "Save"}</button></>}>
         <div className="space-y-3">
-          <div className="grid sm:grid-cols-2 gap-3"><label className="label">Working start<input className="input" type="time" value={form.working_start} onChange={e=>setForm({...form,working_start:e.target.value})}/></label><label className="label">Working end<input className="input" type="time" value={form.working_end} onChange={e=>setForm({...form,working_end:e.target.value})}/></label></div><div><label className="label">Name *</label><input className="input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
+          <div className="grid sm:grid-cols-2 gap-3"><label className="label">Working start<input className="input" type="time" value={form.working_start} onChange={e=>setForm({...form,working_start:e.target.value})}/></label><label className="label">Working end<input className="input" type="time" value={form.working_end} onChange={e=>setForm({...form,working_end:e.target.value})}/></label></div><div><label htmlFor="employee-name" className="label">Name *</label><input id="employee-name" className="input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
           <div><label className="label">Email</label><input className="input" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></div>
           <div><label className="label">Phone</label><input className="input" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></div>
           <div className="grid grid-cols-2 gap-3">

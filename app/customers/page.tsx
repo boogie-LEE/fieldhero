@@ -27,13 +27,14 @@ export default function CustomersPage() {
   const [field,setField]=useState<"name"|"email"|"phone"|"address">("name");
   const [page,setPage]=useState(0),[count,setCount]=useState(0),[issue,setIssue]=useState(""),[revision,setRevision]=useState(0);
   const request=useRef(0);const pageSize=30;
-  const [recordFilter,setRecordFilter]=useState("");
+  const [recordFilter,setRecordFilter]=useState<string|null>(null);
   useEffect(()=>{setRecordFilter(new URLSearchParams(window.location.search).get("customer")||"")},[]);
   useEffect(()=>{const t=setTimeout(()=>{setSearch(query.trim());setPage(0)},300);return()=>clearTimeout(t)},[query]);
   const [modal, setModal] = useState(false);
   const [editing, setEditing] = useState<Customer | null>(null);
   const [form, setForm] = useState<any>(empty);
   const draft=useRecordDraft("customer",modal&&!editing,form);
+  const saveLock=useRef(false);
   const [saving, setSaving] = useState(false);
   const [delTarget, setDelTarget] = useState<Customer | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -54,7 +55,7 @@ export default function CustomersPage() {
     }catch(e){if(seq===request.current){setIssue("Unable to load customers. Check your connection and retry.");setItems([]);setCount(0)}}
     finally{if(seq===request.current)setLoading(false)}
   }
-  useEffect(()=>{if(workspace)void load();return()=>{request.current++}},[workspace?.id,search,field,page,revision,recordFilter]);
+  useEffect(()=>{if(workspace && recordFilter!==null)void load();return()=>{request.current++}},[workspace?.id,search,field,page,revision,recordFilter]);
   function reload(){setRevision(x=>x+1)}
 
   useEffect(()=>{const create=()=>{if(canManage)openNew();else push("Add a customer or check your workspace permissions first.","error")};window.addEventListener("fh-create-record",create);return()=>window.removeEventListener("fh-create-record",create)},[canManage,push]);
@@ -69,23 +70,37 @@ export default function CustomersPage() {
   async function save() {
     if(!workspace||!canManage)return;
     if(!String(form.name||"").trim()){push("Enter a customer name","error");return;}
+    if(saveLock.current)return;
+    saveLock.current=true;
     setSaving(true);
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) { setSaving(false); return; }
-    if (editing) {
-      const { error } = await supabase.from("customers").update({...form,name:form.name.trim()}).eq("business_id",workspace.id).eq("id", editing.id).select("id").single();
-      if (error) push(error.message, "error");
-      else {
-        reload();
-        push("Customer updated");
-        setModal(false);
+    try {
+      const {data:{user}}=await supabase.auth.getUser();
+      if(!user || user.id!==workspace.userId){
+        push("Session changed. Reopen the record.","error");
+        return;
       }
-    } else {
-      const { data, error } = await supabase.from("customers").insert({ ...form,name:form.name.trim(), user_id: user.id,business_id:workspace.id }).select().single();
-      if (error) push(error.message, "error");
-      else { setQuery("");setPage(0);reload();draft.clear();push("Customer added"); setModal(false); }
+      const payload={...form,name:form.name.trim()};
+      const table=supabase.from("customers");
+      const write=editing
+        ? table.update(payload).eq("business_id",workspace.id).eq("id",editing.id)
+        : table.insert({...payload,user_id:user.id,business_id:workspace.id});
+      const {data,error}=await write.select("id").maybeSingle();
+      if(error || !data?.id || (editing && data.id!==editing.id)){
+        push("Could not confirm the save. Check Customers before retrying.","error");
+        return;
+      }
+      if(!editing){
+        setQuery("");setSearch("");setPage(0);setRecordFilter("");draft.clear();
+      }
+      reload();
+      push(editing?"Customer updated":"Customer added");
+      setModal(false);
+    } catch {
+      push("Could not confirm the save. Check Customers before retrying.","error");
+    } finally {
+      saveLock.current=false;
+      setSaving(false);
     }
-    setSaving(false);
   }
 
   async function confirmDelete() {
