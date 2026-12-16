@@ -167,13 +167,17 @@ export default function ReportsPage() {
       <div className="card p-4 grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
         <div className="min-w-0">
           <label className="label" htmlFor="report-from">From</label>
-          <input id="report-from" className="input block box-border w-full min-w-0 max-w-full h-11" type="date" value={fromDate}
-            max={toDate || undefined} onChange={(e) => setFromDate(e.target.value)} />
+          <div className="input report-date-field">
+            <input id="report-from" type="date" value={fromDate}
+              max={toDate || undefined} onChange={(e) => setFromDate(e.target.value)} />
+          </div>
         </div>
         <div className="min-w-0">
           <label className="label" htmlFor="report-to">To</label>
-          <input id="report-to" className="input block box-border w-full min-w-0 max-w-full h-11" type="date" value={toDate}
-            min={fromDate || undefined} max={today} onChange={(e) => setToDate(e.target.value)} />
+          <div className="input report-date-field">
+            <input id="report-to" type="date" value={toDate}
+              min={fromDate || undefined} max={today} onChange={(e) => setToDate(e.target.value)} />
+          </div>
         </div>
         <button className="btn-primary min-h-11 w-full sm:w-auto" onClick={load} disabled={loading}>
           <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
