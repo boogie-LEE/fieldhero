@@ -5,6 +5,7 @@ let authUnavailable=false;
 const counts={};const b64=x=>Buffer.from(JSON.stringify(x)).toString("base64url");
 const user=id=>({id,aud:"authenticated",role:"authenticated",email:id===owner?"owner@example.invalid":"staff@example.invalid",app_metadata:{provider:"email",providers:["email"]},user_metadata:{},created_at:"2026-12-01T08:00:00Z",email_confirmed_at:"2026-12-01T08:00:00Z",confirmed_at:"2026-12-01T08:00:00Z",updated_at:"2026-12-01T08:00:00Z",identities:[]});
 const session=id=>{const exp=Math.floor(Date.now()/1000)+3600;return {access_token:b64({alg:"HS256",typ:"JWT"})+"."+b64({sub:id,role:"authenticated",aud:"authenticated",exp,iat:exp-3600,session_id:"50000000-0000-4000-8000-000000000001"})+"."+Buffer.from("fictional-ci-signature").toString("base64url"),token_type:"bearer",expires_in:3600,expires_at:exp,refresh_token:"fixture-"+id,user:user(id)}};
+const employees=[];
 const customers=[{id:customer,business_id:business,user_id:owner,name:"Fictional Navigation Customer",email:"customer@example.invalid",created_at:"2026-12-01T08:00:00Z",whatsapp_opt_in:false}];
 const jobs=[{id:job,business_id:business,user_id:owner,customer_id:customer,title:"Fictional Navigation Job",status:"scheduled",approval_status:"pending",estimated_hours:2,actual_hours:0,labor_rate:500,material_cost:0,created_at:"2026-12-01T08:00:00Z"}];
 const quote={id:"60000000-0000-4000-8000-000000000001",business_id:business,user_id:owner,customer_id:customer,quote_number:"QA-QUOTE-001",line_items:[{description:"Sample",qty:1,rate:100}],subtotal:100,tax:0,total:100,status:"draft",created_at:"2026-12-01T08:00:00Z"};
@@ -42,9 +43,26 @@ const server=http.createServer(async(req,res)=>{
    // Simulate RLS/concurrent deletion: successful request, zero rows affected.
    return send(String(req.headers.accept).includes("vnd.pgrst.object+json")?null:[]);
  }
+ if(["/rest/v1/customers","/rest/v1/employees"].includes(path)&&["POST","PATCH"].includes(req.method)){
+   const records=path.endsWith("/customers")?customers:employees;
+   if(!manager||!body.name?.startsWith("Fixture new "))return send({message:"Invalid fixture record"},403);
+   let record;
+   if(req.method==="POST"){
+     if(body.business_id!==business||body.user_id!==owner)return send({message:"Wrong workspace"},403);
+     record={...body,id:randomUUID(),created_at:new Date().toISOString()};
+     records.push(record);
+   }else{
+     if(u.searchParams.get("business_id")!=="eq."+business)return send({message:"Wrong workspace"},403);
+     record=records.find(row=>"eq."+row.id===u.searchParams.get("id"));
+     if(!record||body.name.endsWith("missing"))return send([]);
+     Object.assign(record,body);
+   }
+   return send(String(req.headers.accept).includes("vnd.pgrst.object+json")?record:[record]);
+ }
  let rows=[];
  if(path.endsWith("/business_members"))rows=[{business_id:business,role}];
  else if(path.endsWith("/businesses"))rows=[{id:business,name:"Fictional Navigation Workspace",currency_code:"ZAR",tax_rate:0,tax_label:"VAT"}];
+ else if(path.endsWith("/employees"))rows=manager?employees:[];
  else if(path.endsWith("/customers"))rows=manager?customers:[];
  else if(path.endsWith("/jobs"))rows=manager?jobs:[];
  else if(path.endsWith("/quotes"))rows=manager?[quote]:[];
