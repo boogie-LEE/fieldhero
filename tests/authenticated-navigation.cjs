@@ -71,12 +71,21 @@ const counts=async()=>fetch(fixture+"/__counts").then(r=>r.json());
  await page.getByText(/1 invoice\(s\) differ/).waitFor();
  const updateReport=page.getByRole("button",{name:"Update report",exact:true});
  await updateReport.waitFor();
+ // Simulate content-box native date controls, where padding adds to the declared width.
+ const dateStyle=await page.addStyleTag({content:'input[type="date"]{box-sizing:content-box!important}'});
  for(const width of [320,375,390]){
    await page.setViewportSize({width,height:720});
+   const boxes=await page.locator(".report-date-field").evaluateAll(fields=>fields.map(field=>{
+     const outer=field.getBoundingClientRect(),inner=field.querySelector("input").getBoundingClientRect();
+     return {x:outer.x,width:outer.width,height:outer.height,inside:inner.left>=outer.left && inner.right<=outer.right && inner.top>=outer.top && inner.bottom<=outer.bottom};
+   }));
+   assert.equal(boxes.length,2);
    const [from,to,update]=await Promise.all([page.locator("#report-from"),page.locator("#report-to"),updateReport].map(el=>el.boundingBox()));
-   for(const date of [from,to])assert(Math.abs(date.x-update.x)<2 && Math.abs(date.width-update.width)<2 && date.x+date.width<=width,"Uneven date edges at "+width);
+   for(const date of boxes)assert(date.inside && date.height===44 && Math.abs(date.x-update.x)<1 && Math.abs(date.width-update.width)<1,"Report date frame overflow at "+width);
+   for(const date of [from,to])assert(Math.abs(date.x-update.x)<2 && Math.abs(date.width-update.width)<=2 && date.x+date.width<=width,"Uneven date edges at "+width);
    assert(from.y+from.height<to.y && to.y+to.height<update.y && from.height===to.height);
  }
+ await dateStyle.evaluate(el=>el.remove());
  console.log("Report date alignment passed at 320, 375 and 390px.");
  await page.setViewportSize({width:1440,height:900});
  assert(await page.getByRole("navigation",{name:"Related workspace tools"}).getByRole("link",{name:"Business analytics"}).isVisible());
