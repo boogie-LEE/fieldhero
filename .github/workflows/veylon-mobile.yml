@@ -9,13 +9,10 @@ permissions:
 jobs:
   responsive:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    container: mcr.microsoft.com/playwright:v1.58.2-noble
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
       - run: node --test tests/veylon-corporate-site.test.cjs
       - run: npm install --prefix /tmp/veylon-browser --no-package-lock --no-audit --no-fund playwright@1.58.2
-      - run: /tmp/veylon-browser/node_modules/.bin/playwright install --with-deps chromium webkit
       - run: NODE_PATH=/tmp/veylon-browser/node_modules node tests/veylon-mobile-browser.cjs

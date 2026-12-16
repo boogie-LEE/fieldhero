@@ -25,6 +25,10 @@ const server=http.createServer(async(req,res)=>{
  const manager=id===owner, role=manager?"owner":"employee";
  if(path.endsWith("/rpc/workspace_billing_status"))return send({status:manager?"internal_testing":"active",internal_testing:manager,plan:"enterprise",paid_plan:manager?null:"enterprise",period_end:manager?null:"2027-01-01T00:00:00Z",trial_ends_at:null,active:true,employee_limit:null,staff_count:2,pro:true,enterprise:true});
  if(path.endsWith("/rpc/workspace_dashboard_summary"))return send({jobs:manager?1:0,customers:manager?1:0,revenue:0,outstanding:manager?100:0,recentJobs:manager?jobs:[]});
+ if(path.endsWith("/rpc/workspace_financial_summary")){
+   if(!manager||body.p_business!==business)return send({message:"Financial reports require manager access",code:"42501"},403);
+   return send({invoice_count:1,invoiced:100,received:20,outstanding:80,quote_count:1,quoted:100,job_count:jobs.length,active_jobs:jobs.length,completed_jobs:0,estimated_revenue:1000,materials:0,payment_count:1,recorded_payments:10,expense_count:0,expenses:0,affected_invoices:1,reconciliation_net:10,reconciliation_absolute:10});
+ }
  if(path.endsWith("/rpc/announcement_inbox"))return send({items:[],unread:0});
  if(path.endsWith("/rpc/subscription_owner_overview"))return send({status:manager?"internal_testing":"active",period_end:manager?null:"2027-01-01T00:00:00Z",failure_at:null,change:null,linked:false});
  if(path.endsWith("/rpc/is_platform_admin"))return send(false);

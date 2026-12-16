@@ -18,13 +18,13 @@ export async function GET(req:NextRequest){
  const expires=offlineLeaseEnd(billing.data,role);if(expires===null)return reply({error:"Offline access period has ended"},403);
  const [business,customers,jobs,quotes,invoices]=await Promise.all([
  db.from("businesses").select("name,currency_code,tax_rate").eq("id",businessId).single(),
- db.from("customers").select("id,name").eq("business_id",businessId).order("name").limit(1000),
- db.from("jobs").select("id,title,status,customer_id,scheduled_date").eq("business_id",businessId).order("created_at",{ascending:false}).limit(1000),
- manage?db.from("quotes").select("id,quote_number,status,total,customer_id").eq("business_id",businessId).limit(1000):Promise.resolve({data:[],error:null}),
- manage?db.from("invoices").select("id,invoice_number,status,total,amount_paid,customer_id").eq("business_id",businessId).limit(1000):Promise.resolve({data:[],error:null})
+ db.from("customers").select("id,name",{count:"exact"}).eq("business_id",businessId).order("name").order("id").limit(1000),
+ db.from("jobs").select("id,title,status,customer_id,scheduled_date",{count:"exact"}).eq("business_id",businessId).order("created_at",{ascending:false}).order("id").limit(1000),
+ manage?db.from("quotes").select("id,quote_number,status,total,customer_id",{count:"exact"}).eq("business_id",businessId).order("id").limit(1000):Promise.resolve({data:[],error:null,count:0}),
+ manage?db.from("invoices").select("id,invoice_number,status,total,amount_paid,customer_id",{count:"exact"}).eq("business_id",businessId).order("id").limit(1000):Promise.resolve({data:[],error:null,count:0})
  ]);
  if([business,customers,jobs,quotes,invoices].some(x=>x.error))return reply({error:"Unable to download workspace records"},503);
- return reply({userId:user.id,businessId,role,business:business.data,customers:customers.data,jobs:jobs.data,quotes:quotes.data,invoices:invoices.data,expires});
+ return reply({userId:user.id,businessId,role,business:business.data,customers:customers.data,jobs:jobs.data,quotes:quotes.data,invoices:invoices.data,recordCounts:{customers:customers.count,jobs:jobs.count,quotes:quotes.count,invoices:invoices.count},expires});
 }
 export async function POST(req:NextRequest){
  if(req.headers.get("origin")!==req.nextUrl.origin)return reply({error:"Invalid origin"},403);
