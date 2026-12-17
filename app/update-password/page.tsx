@@ -20,8 +20,8 @@ export default function UpdatePasswordPage() {
     setError("");
     setMessage("");
 
-    if (password.length < 12) {
-      setError("Your new password must contain at least 12 characters.");
+    if (password.trim().length < 12) {
+      setError("Your new password must contain at least 12 characters, excluding leading and trailing spaces.");
       return;
     }
     if (password !== confirmPassword) {

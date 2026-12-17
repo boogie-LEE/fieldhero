@@ -38,7 +38,7 @@ export async function POST(req:NextRequest){
  if(d.kind==="job_status"||d.kind==="customer_name"){
  if(!uuid.test(d.target)||!d.base||!d.patch)return reply({error:"Invalid offline edit"},400);
  const result=await db.rpc("sync_offline_edit",{p_business:d.businessId,p_operation:d.id,p_kind:d.kind,p_target:d.target,p_base:d.base,p_patch:d.patch});
- if(result.error)return reply({error:result.error.message},409);
+ if(result.error)return reply({error:"Edit could not be confirmed. Check the current record before retrying. Draft retained."},409);
  return reply(result.data);
  }
  if(!managers.includes(m.data.role))return reply({error:"Only managers can create these drafts"},403);
@@ -67,6 +67,6 @@ export async function POST(req:NextRequest){
  }
  }
  const saved=await db.from(table).insert(payload).select("id").single();
- if(saved.error)return reply({error:"Submission failed; draft retained. "+saved.error.message},409);
+ if(saved.error)return reply({error:"Submission could not be confirmed. Check your records before retrying. Draft retained."},409);
  return reply({id:saved.data.id});
 }
