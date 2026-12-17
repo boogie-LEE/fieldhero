@@ -7,6 +7,7 @@ const user=id=>({id,aud:"authenticated",role:"authenticated",email:id===owner?"o
 const session=id=>{const exp=Math.floor(Date.now()/1000)+3600;return {access_token:b64({alg:"HS256",typ:"JWT"})+"."+b64({sub:id,role:"authenticated",aud:"authenticated",exp,iat:exp-3600,session_id:"50000000-0000-4000-8000-000000000001"})+"."+Buffer.from("fictional-ci-signature").toString("base64url"),token_type:"bearer",expires_in:3600,expires_at:exp,refresh_token:"fixture-"+id,user:user(id)}};
 const employees=[];
 const customers=[{id:customer,business_id:business,user_id:owner,name:"Fictional Navigation Customer",email:"customer@example.invalid",created_at:"2026-12-01T08:00:00Z",whatsapp_opt_in:false}];
+const pictures=new Map();
 const jobs=[{id:job,business_id:business,user_id:owner,customer_id:customer,title:"Fictional Navigation Job",status:"scheduled",approval_status:"pending",estimated_hours:2,actual_hours:0,labor_rate:500,material_cost:0,created_at:"2026-12-01T08:00:00Z"}];
 const quote={id:"60000000-0000-4000-8000-000000000001",business_id:business,user_id:owner,customer_id:customer,quote_number:"QA-QUOTE-001",line_items:[{description:"Sample",qty:1,rate:100}],subtotal:100,tax:0,total:100,status:"draft",created_at:"2026-12-01T08:00:00Z"};
 const invoice={...quote,id:"70000000-0000-4000-8000-000000000001",invoice_number:"QA-INVOICE-001",amount_paid:0,status:"unpaid"};
@@ -37,6 +38,24 @@ const server=http.createServer(async(req,res)=>{
  if(path.endsWith("/rpc/subscription_owner_overview"))return send({status:manager?"internal_testing":"active",period_end:manager?null:"2027-01-01T00:00:00Z",failure_at:null,change:null,linked:false});
  if(path.endsWith("/rpc/is_platform_admin"))return send(false);
  if(path.includes("/rpc/"))return send(null);
+ const prefix="/storage/v1/object/job-photos/";
+ const signPrefix="/storage/v1/object/sign/job-photos/";
+
+ if(path.startsWith(prefix)&&req.method==="POST"){
+   const key=path.slice(prefix.length);
+   if(!manager||!key.startsWith(business+"/"+job+"/"))return send({},403);
+   pictures.set(key,true);return send({Key:"job-photos/"+key});
+ }
+ if(path.startsWith(signPrefix)&&req.method==="POST"){
+   const key=path.slice(signPrefix.length);
+   if(!manager||!pictures.has(key))return send({},404);
+   return send({signedURL:"/object/sign/job-photos/"+key+"?token=fictional"});
+ }
+ if(path==="/rest/v1/jobs"&&req.method==="PATCH"){
+   const field=Object.keys(body)[0];
+   if(!manager||u.searchParams.get("business_id")!=="eq."+business||u.searchParams.get("id")!=="eq."+job||!["before_photo_url","after_photo_url"].includes(field)||!pictures.has(body[field]))return send({},403);
+   jobs[0][field]=body[field];return send([{id:job}]);
+ }
  if(path==="/rest/v1/jobs"&&req.method==="POST"){if(!manager||!Array.isArray(body)||body.length<2||body.length>12||body.some(x=>x.business_id!==business||x.user_id!==owner||x.customer_id!==customer||x.assigned_employee_id!==null||x.actual_hours!==0||x.status!=="scheduled"||x.auto_invoice!==false))return send({message:"Invalid fictional repeat series"},403);const created=body.map(x=>({...x,id:randomUUID(),created_at:new Date().toISOString(),approval_status:"pending"}));jobs.push(...created);return send(created,201);}
  if(path==="/rest/v1/invoices"&&req.method==="PATCH"){
    if(!manager||u.searchParams.get("business_id")!=="eq."+business||u.searchParams.get("id")!=="eq."+invoice.id||u.searchParams.get("total")!=="eq.100"||u.searchParams.get("amount_paid")!=="eq.0")return send({message:"Unscoped or stale fictional invoice update"},400);
