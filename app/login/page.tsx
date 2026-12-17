@@ -19,7 +19,7 @@ export default function LoginPage() {
     e.preventDefault();
     if (loading) return;
 
-    if(!/^pilot(0[1-9]|1[0-5])@fieldhero\.example$/i.test(email.trim())){setError("Use your assigned beta login.");return;}
+    if(!/^pilot(0[1-9]|1[0-9]|20)@fieldhero\.example$/i.test(email.trim())){setError("Use your assigned beta login.");return;}
     setLoading(true);
     setError("");
 
@@ -61,7 +61,7 @@ export default function LoginPage() {
         </Link>
         <section className="card p-6 sm:p-9">
           <h1 className="text-2xl font-bold tracking-tight">FieldHero beta</h1>
-          <p className="text-sm text-slate-500 mt-3">Private 14-day test. Use your assigned login and fictional data only. No charges, signups or account conversions.</p>
+          <p className="text-sm text-slate-500 mt-3">Private 20-day test. Use your assigned login and fictional data only. No charges, signups or account conversions.</p>
           <form onSubmit={onSubmit} className="mt-8 space-y-6">
             <div>
               <label className="label" htmlFor="email">Email</label>

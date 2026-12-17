@@ -10,7 +10,7 @@ export async function middleware(request: NextRequest) {
   }
   const response=await updateSession(request);
   response.headers.set("X-Robots-Tag","noindex, nofollow");
-  response.headers.set("X-FieldHero-Pilot","14d");
+  response.headers.set("X-FieldHero-Pilot","20d");
   return response;
 }
 
