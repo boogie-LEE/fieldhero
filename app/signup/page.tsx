@@ -25,7 +25,7 @@ export default function SignupPage() {
     if (loading) return;
 
     if(form.full_name.trim().length<2||form.business_name.trim().length<2){setError("Enter your full name and business name.");return;}
-    if(form.password.length<12){setError("Choose a unique password with at least 12 characters.");return;}
+    if(form.password.trim().length<12){setError("Choose a unique password with at least 12 characters, excluding leading and trailing spaces.");return;}
     setLoading(true);
     setError("");
     setMessage("");

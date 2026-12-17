@@ -56,8 +56,9 @@ export default function ReportsPage() {
   const [error, setError] = useState("");
 
   const requestId=useRef(0);
+  const canReport = ["owner","admin","manager"].includes(role);
   const load = useCallback(async () => {
-    if(!workspace)return;
+    if(!workspace || !canReport)return;
     const id=++requestId.current;
     if (!fromDate || !toDate || fromDate > toDate) {
       setError("Choose a valid reporting date range."); setLoaded(false); setLoading(false); setCash(null); setSummary(null); setInvoices([]); setQuotes([]); setJobs([]);
@@ -93,12 +94,12 @@ export default function ReportsPage() {
     setJobs(jobResult.data || []);
     setLoaded(true);
     setLoading(false);
-  }, [fromDate, toDate, supabase,workspace]);
+  }, [fromDate, toDate, supabase,workspace,canReport]);
 
   useEffect(() => {
-    if (["owner","admin","manager"].includes(role)) void load();
+    if (canReport) void load();
     return ()=>{requestId.current++;};
-  }, [load,role]);
+  }, [load,role,canReport]);
 
   const totals = {
     invoiced:Number(summary?.invoiced||0), received:Number(summary?.received||0), outstanding:Number(summary?.outstanding||0),
@@ -134,7 +135,7 @@ export default function ReportsPage() {
     return <div className="card h-40 animate-pulse" />;
   }
 
-  if (role === "employee") {
+  if (!canReport) {
     return (
       <div className="card p-6">
         <h1 className="text-xl font-semibold">Access restricted</h1>
