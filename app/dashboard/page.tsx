@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import {labels,presets} from "@/lib/pilot-labels";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { money } from "@/lib/utils";
@@ -18,6 +19,18 @@ type DashboardStats = {
 export default function DashboardPage() {
   const supabase = useMemo(() => createClient(), []);
   const {workspace,error:workspaceError}=useWorkspace();
+  const terms=labels(workspace?.industry);
+  const [saving,setSaving]=useState(false),[notice,setNotice]=useState("");
+  async function choose(value:string){
+    setSaving(true);setNotice("");
+    try{
+      const r=await supabase.rpc("set_pilot_industry",{p_type:value});
+      if(r.error||r.data!==value)throw Error();
+      window.dispatchEvent(new Event("fh-business-updated"));
+      setNotice("Saved. Existing stock units and quantities are unchanged.");
+    }catch{setNotice("Could not save business type. Please retry.");}
+    finally{setSaving(false);}
+  }
   const manager=!!workspace&&["owner","admin","manager"].includes(workspace.role);
   const identity=workspace?`${workspace.userId}:${workspace.id}:${workspace.role}`:"";
   const [loadedIdentity,setLoadedIdentity]=useState("");
@@ -58,8 +71,8 @@ export default function DashboardPage() {
   }, [supabase,workspace,identity]);
 
   const cards = [
-    { href:"/jobs?view=active", label: "Active jobs", value: stats.jobs, icon: Briefcase, color: "text-blue-600 bg-blue-50" },
-    { href:"/customers", label: "Customers", value: stats.customers, icon: Users, color: "text-violet-600 bg-violet-50" },
+    { href:"/jobs?view=active", label: terms.jobs, value: stats.jobs, icon: Briefcase, color: "text-blue-600 bg-blue-50" },
+    { href:"/customers", label: terms.customers, value: stats.customers, icon: Users, color: "text-violet-600 bg-violet-50" },
     { href:"/invoices?view=received", label: "Payments received", value: money(stats.revenue, currency), icon: TrendingUp, color: "text-emerald-600 bg-emerald-50" },
     { href:"/invoices?view=outstanding", label: "Outstanding balance", value: money(stats.outstanding, currency), icon: Receipt, color: "text-amber-600 bg-amber-50" },
   ];
@@ -81,10 +94,18 @@ export default function DashboardPage() {
       <div className="fh-metric-grid">
         {visibleCards.map(card=><Link href={card.href} key={card.label} className="card fh-metric"><span className={`fh-metric-icon ${card.color}`}><card.icon size={19}/></span><div className="min-w-0 flex-1"><p className="text-xs text-slate-500">{card.label}</p><p className="fh-metric-value">{loading?"—":card.value}</p></div><ArrowRight size={16} className="shrink-0 text-slate-400"/></Link>)}
       </div>
-      {manager&&<section className="card p-3 sm:p-4"><h2 className="font-semibold mb-3">Quick actions</h2><div className="flex flex-wrap gap-2"><Link href="/customers?new=1" className="btn-secondary">Add customer</Link><Link href="/jobs?new=1" className="btn-primary">New job</Link><Link href="/schedule" className="btn-secondary">Schedule team</Link><Link href="/employees" className="btn-secondary">Manage employees</Link><Link href="/onboarding" className="btn-secondary">Getting started</Link></div></section>}
+      {manager&&<section className="card p-4 flex flex-wrap gap-3 items-end">
+        <label className="flex-1 min-w-0 basis-52"><span className="label">Business type</span>
+          <select className="input" disabled={saving} value={workspace?.industry||"service"} onChange={e=>void choose(e.target.value)}>
+          {Object.entries(presets).map(([key,p])=><option key={key} value={key}>{p.name}</option>)}</select>
+        </label>
+        <Link href="/inventory" className="btn-primary">{terms.stock}</Link>
+        {notice&&<p className="w-full text-sm" role="status">{notice}</p>}
+      </section>}
+      {manager&&<section className="card p-3 sm:p-4"><h2 className="font-semibold mb-3">Quick actions</h2><div className="flex flex-wrap gap-2"><Link href="/customers?new=1" className="btn-secondary">Add customer</Link><Link href="/jobs?new=1" className="btn-primary">New {terms.one}</Link><Link href="/employees" className="btn-secondary">Manage employees</Link><Link href="/onboarding" className="btn-secondary">Getting started</Link></div></section>}
       <div className="card">
         <div className="flex items-center justify-between p-3 sm:p-5 border-b border-slate-100">
-          <h2 className="font-semibold">Recent jobs</h2>
+          <h2 className="font-semibold">Recent {terms.jobs.toLowerCase()}</h2>
           <Link href="/jobs" className="text-sm text-brand-600 font-medium flex items-center gap-1">
             View all <ArrowRight className="h-3.5 w-3.5" />
           </Link>
@@ -97,8 +118,8 @@ export default function DashboardPage() {
           </div>
         ) : recentJobs.length === 0 ? (
           <div className="p-5 sm:p-10 text-center">
-            <p className="text-sm text-slate-500">No jobs yet.</p>
-            <Link href="/jobs" className="btn-primary mt-3 inline-flex">{manager?"Create your first job":"View assigned jobs"}</Link>
+            <p className="text-sm text-slate-500">No {terms.jobs.toLowerCase()} yet.</p>
+            <Link href="/jobs" className="btn-primary mt-3 inline-flex">{manager?"Create your first "+terms.one:"View assigned jobs"}</Link>
           </div>
         ) : (
           <ul className="divide-y divide-slate-100">

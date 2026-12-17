@@ -1,4 +1,5 @@
 "use client";
+import {labels,presets} from "@/lib/pilot-labels";
 import { useEffect, useState,useRef } from "react";
 import Link from "next/link";
 import {useWorkspace} from "@/lib/use-workspace";
@@ -16,7 +17,7 @@ import { useBusinessRole } from "@/lib/business-context";
 const empty = { name: "", email: "", phone: "", address: "", notes: "", whatsapp_opt_in:false };
 
 export default function CustomersPage() {
-  const {db:supabase,workspace}=useWorkspace();
+  const {db:supabase,workspace}=useWorkspace();const terms=labels(workspace?.industry);
   const { push } = useToast();
   const role = useBusinessRole();
   const canManage = ["owner","admin","manager"].includes(role);
@@ -122,7 +123,7 @@ export default function CustomersPage() {
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center gap-3 justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Customers</h1>
+          <h1 className="text-2xl font-bold tracking-tight">{terms.customers}</h1>
           <p className="text-sm text-slate-500 mt-1">{issue?"Unavailable":loading?"Loading…":count+" "+(search?"matches":"customers")}</p>
         </div>
         {canManage&&<div className="flex flex-wrap gap-2"><CustomerImport onImported={()=>{setRecordFilter("");setQuery("");setPage(0);reload()}}/><button className="btn-primary self-start sm:self-auto" onClick={openNew}>

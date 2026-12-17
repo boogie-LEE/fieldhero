@@ -1,4 +1,5 @@
 "use client";
+import {labels,presets} from "@/lib/pilot-labels";
 import { useEffect, useState, useRef, useMemo } from "react";
 import Link from "next/link";
 import {useRouter} from "next/navigation";
@@ -24,7 +25,7 @@ const empty = {
 };
 
 export default function JobsPage() {
-  const {db:supabase,workspace}=useWorkspace();
+  const {db:supabase,workspace}=useWorkspace();const terms=labels(workspace?.industry);
   const router=useRouter();
   const { push } = useToast();
   const role = useBusinessRole();
@@ -230,11 +231,11 @@ export default function JobsPage() {
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center gap-3 justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Jobs</h1>
+          <h1 className="text-2xl font-bold tracking-tight">{terms.jobs}</h1>
           <p className="text-sm text-slate-500 mt-1">Track, schedule and approve work.</p>
         </div>
         {canManage&&<button className="btn-primary self-start sm:self-auto" onClick={openNew} disabled={customers.length === 0}>
-          <Plus className="h-4 w-4" /> New job
+          <Plus className="h-4 w-4" /> New {terms.one}
         </button>}
       </div>
 
@@ -260,7 +261,7 @@ export default function JobsPage() {
       ) : filtered.length === 0 ? (
         <div className="card">
           <EmptyState icon={<Briefcase className="h-6 w-6" />} title="No jobs here" description="Create a job to start tracking work and get approval from customers."
-            action={canManage ? <button className="btn-primary" onClick={openNew} disabled={customers.length === 0}><Plus className="h-4 w-4" /> New job</button> : undefined} />
+            action={canManage ? <button className="btn-primary" onClick={openNew} disabled={customers.length === 0}><Plus className="h-4 w-4" /> New {terms.one}</button> : undefined} />
         </div>
       ) : (
         <div className="grid gap-3">
@@ -314,7 +315,7 @@ export default function JobsPage() {
         </div>
       )}
 
-      {canManage && <Modal open={modal} onClose={() => setModal(false)} title={editing ? "Edit job" : "New job"}
+      {canManage && <Modal open={modal} onClose={() => setModal(false)} title={(editing?"Edit ":"New ")+terms.one}
         footer={<>{!editing&&<button className="btn-secondary" disabled={saving} onClick={()=>{draft.clear();setModal(false)}}>Discard draft</button>}<button className="btn-secondary" onClick={() => setModal(false)}>{editing?"Cancel":"Keep draft & close"}</button>
           <button className="btn-primary" onClick={save} disabled={!online || saving || !form.title || !form.customer_id || (!editing&&repeat!=="once"&&!dates.length)}>{saving ? "Saving..." : "Save"}</button></>}>
         <div className="space-y-3">

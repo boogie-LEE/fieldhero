@@ -1,7 +1,7 @@
 "use client";
 import {createContext,useContext,useEffect,useMemo,useState} from "react";
 import {createClient} from "@/lib/supabase/client";
-type Workspace={id:string;userId:string;role:string;currency:string;name:string;taxRate:number;taxLabel:string;email:string};
+type Workspace={industry:string;id:string;userId:string;role:string;currency:string;name:string;taxRate:number;taxLabel:string;email:string};
 type Client=ReturnType<typeof createClient>;
 // Share only concurrent requests, never persist authenticated results across sessions.
 const pending=new WeakMap<Client,Promise<Workspace>>();
@@ -12,8 +12,8 @@ function loadWorkspace(db:Client):Promise<Workspace>{
  const request=(async()=>{const {data:{user},error:authError}=await db.auth.getUser();if(authError||!user)throw Error("Sign in again.");
  const m=await db.from("business_members").select("business_id,role").eq("user_id",user.id).order("created_at").order("business_id").limit(1).maybeSingle();
  if(m.error||!m.data)throw Error("Workspace unavailable.");
- const r=await db.from("businesses").select("currency_code,name,tax_rate,tax_label").eq("id",m.data.business_id).single();if(r.error)throw Error(r.error.message);
- return {id:m.data.business_id,userId:user.id,role:m.data.role,currency:r.data.currency_code||"ZAR",name:r.data.name||"FieldHero",taxRate:Math.min(100,Math.max(0,Number(r.data.tax_rate||0))),taxLabel:r.data.tax_label||"VAT",email:user.email||""};
+ const r=await db.from("businesses").select("currency_code,name,tax_rate,tax_label,industry").eq("id",m.data.business_id).single();if(r.error)throw Error(r.error.message);
+ return {industry:r.data.industry,id:m.data.business_id,userId:user.id,role:m.data.role,currency:r.data.currency_code||"ZAR",name:r.data.name||"FieldHero",taxRate:Math.min(100,Math.max(0,Number(r.data.tax_rate||0))),taxLabel:r.data.tax_label||"VAT",email:user.email||""};
  })();pending.set(db,request);void request.then(()=>{if(pending.get(db)===request)pending.delete(db)},()=>{if(pending.get(db)===request)pending.delete(db)});return request;
 }
 function useWorkspaceState(enabled:boolean){const db=useMemo(()=>createClient(),[]);const [workspace,setWorkspace]=useState<Workspace|null>(null),[error,setError]=useState("");
