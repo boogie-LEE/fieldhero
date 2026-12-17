@@ -19,6 +19,7 @@ export default function LoginPage() {
     e.preventDefault();
     if (loading) return;
 
+    if(!/^pilot(0[1-9]|1[0-5])@fieldhero\.example$/i.test(email.trim())){setError("Use your assigned beta login.");return;}
     setLoading(true);
     setError("");
 
@@ -59,8 +60,8 @@ export default function LoginPage() {
           <span className="font-bold text-lg">FieldHero</span>
         </Link>
         <section className="card p-6 sm:p-9">
-          <h1 className="text-2xl font-bold tracking-tight">Welcome back</h1>
-          <p className="text-sm text-slate-500 mt-3">Log in to your workspace.</p>
+          <h1 className="text-2xl font-bold tracking-tight">FieldHero beta</h1>
+          <p className="text-sm text-slate-500 mt-3">Private 14-day test. Use your assigned login and fictional data only. No charges, signups or account conversions.</p>
           <form onSubmit={onSubmit} className="mt-8 space-y-6">
             <div>
               <label className="label" htmlFor="email">Email</label>
@@ -95,18 +96,7 @@ export default function LoginPage() {
               {loading ? "Signing in..." : "Sign in"}
             </button>
           </form>
-          <button type="button" disabled={loading} onClick={passkeyLogin} className="btn-secondary w-full mt-4"><Fingerprint size={20}/> Sign in with passkey</button>
-          <p className="text-xs text-slate-500 mt-2">Use a registered passkey with Face ID, fingerprint or device verification.</p>
-          <div className="flex flex-col gap-4 text-center text-sm mt-6 border-t border-slate-200 pt-5">
-            <Link href="/forgot-password" className="text-brand-600 font-medium">
-              Forgot password?
-            </Link>
-            <Link href="/signup" className="fh-public-secondary w-full">
-              Create account
-            </Link>
-          </div>
         </section>
-        <nav aria-label="Public pages" className="mt-7 flex flex-wrap justify-center gap-x-8 gap-y-4 text-sm text-slate-600"><Link href="/">Home</Link>{!playMode&&<Link href="/pricing">Pricing</Link>}<Link href="/account-deletion">Account deletion</Link><Link href="/privacy">Privacy</Link></nav>
       </div>
     </main>
   );
