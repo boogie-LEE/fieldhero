@@ -58,7 +58,7 @@ export default function JobsPage() {
   const [photoUrls, setPhotoUrls] = useState<Record<string, { before?: string; after?: string }>>({});
 
   const [photoOpen,setPhotoOpen]=useState<Record<string,boolean>>({});
-  async function openPhotos(j:Job){setPhotoOpen(old=>({...old,[j.id]:true}));const resolved:{before?:string;after?:string}={};await Promise.all((["before","after"] as const).map(async which=>{const stored=which==="before"?j.before_photo_url:j.after_photo_url;if(!stored)return;if(stored.startsWith("https://")){resolved[which]=stored;return}const r=await supabase.storage.from("job-photos").createSignedUrl(stored,3600);if(r.data?.signedUrl)resolved[which]=r.data.signedUrl}));setPhotoUrls(old=>({...old,[j.id]:{...old[j.id],...resolved}}))}
+  async function openPhotos(j:Job){setPhotoOpen(old=>({...old,[j.id]:true}));const resolved:{before?:string;after?:string}={};await Promise.all((["before","after"] as const).map(async which=>{const stored=which==="before"?j.before_photo_url:j.after_photo_url;if(!stored)return;if(stored.startsWith("https://")){resolved[which]=stored;return}const r=await supabase.storage.from("job-photos").createSignedUrl(stored,3600);if(r.data?.signedUrl)resolved[which]=r.data.signedUrl;else if(liveScope.current===scope)push("Photo preview unavailable. Reconnect and reopen job photos.","error")}));if(liveScope.current!==scope)return;setPhotoUrls(old=>({...old,[j.id]:{...old[j.id],...resolved}}))}
   async function load() {
     const workspaceId=workspace?.id;
     if(!workspaceId)return;
@@ -166,7 +166,8 @@ export default function JobsPage() {
       push("Your workspace or permissions are unavailable.","error");
       return;
     }
-    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+    if (!navigator.onLine) { push("Reconnect before uploading job photos.", "error"); return; }
+    if (!file.size || !["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
       push("Choose a JPG, PNG or WebP image.", "error");
       return;
     }
@@ -175,7 +176,7 @@ export default function JobsPage() {
       return;
     }
 
-    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "-");
+    const safeName = crypto.randomUUID()+"."+file.type.split("/")[1];
     const path = `${businessId}/${j.id}/${which}-${Date.now()}-${safeName}`;
     const { error: uploadError } = await supabase.storage.from("job-photos").upload(path, file, {
       contentType: file.type,
@@ -200,7 +201,8 @@ export default function JobsPage() {
         })
       : await supabase.from("jobs").update({[field]:path}).eq("business_id",businessId).eq("id",j.id).select("id").maybeSingle();
     if(result.error||(role!=="employee"&&!result.data)){
-      await supabase.storage.from("job-photos").remove([path]);
+      // A lost response can follow a successful commit. Never delete an ambiguously linked file.
+      if(!result.error)await supabase.storage.from("job-photos").remove([path]);
       push(result.error?.message||"Could not confirm the photo was linked.","error");
       return;
     }
@@ -353,12 +355,14 @@ export default function JobsPage() {
   );
 }
 
-function PhotoBox({ label, url, onUpload }: { label: string; url?: string | null; onUpload: (f: File) => void }) {
+function PhotoBox({ label, url, onUpload }: { label: string; url?: string | null; onUpload: (f: File) => Promise<void> }) {
   const ref = useRef<HTMLInputElement>(null);
+  const [busy,setBusy]=useState(false);
+  const {push}=useToast();
   return (
     <div>
       <p className="text-xs font-medium text-slate-500 mb-1">{label}</p>
-      <button onClick={() => ref.current?.click()} type="button"
+      <button aria-label={`Choose ${label} photo`} disabled={busy} onClick={() => ref.current?.click()} type="button"
         className="w-full aspect-video rounded-lg border border-dashed border-slate-300 bg-slate-50 hover:bg-slate-100 overflow-hidden relative group">
         {url ? <img loading="lazy" decoding="async" src={url} alt={label} className="w-full h-full object-cover" /> : (
           <div className="w-full h-full flex flex-col items-center justify-center text-slate-400 text-xs gap-1"><Camera className="h-4 w-4" /> Upload</div>
@@ -367,8 +371,18 @@ function PhotoBox({ label, url, onUpload }: { label: string; url?: string | null
           <Upload className="h-4 w-4" />
         </div>
       </button>
-      <input ref={ref} type="file" accept="image/*" capture="environment" className="hidden"
-        onChange={(e) => { const f = e.target.files?.[0]; if (f) onUpload(f); e.target.value = ""; }} />
+      <input ref={ref} type="file" aria-label={`${label} image file`} disabled={busy} accept="image/jpeg,image/png,image/webp" className="hidden"
+        onChange={async (e) => {
+          const f=e.target.files?.[0]; e.target.value="";
+          if(!f||busy)return;
+          setBusy(true);
+          try { await onUpload(f); }
+          catch { push("Upload unconfirmed. Reopen this job before retrying.","error"); }
+          finally { setBusy(false); }
+        }} />
+      <button type="button" disabled={busy} onClick={()=>ref.current?.click()} className="btn-secondary mt-1 w-full text-xs">
+        {busy?"Uploading…":url?"Replace photo":"Choose photo"}
+      </button>
     </div>
   );
 }
