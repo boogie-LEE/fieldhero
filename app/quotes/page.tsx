@@ -1,4 +1,5 @@
 "use client";
+import {subtotalZar,addZar} from "@/lib/pilot-money";
 import { useEffect, useState, useRef, useMemo } from "react";
 import {useWorkspace} from "@/lib/use-workspace";
 import Link from "next/link";
@@ -72,8 +73,8 @@ export default function QuotesPage() {
     setModal(true);
   }
 
-  function subtotal() { return (form.line_items || []).reduce((s: number, x: LineItem) => s + Number(x.qty) * Number(x.rate), 0); }
-  function total() { return subtotal() + Number(form.tax || 0); }
+  function subtotal() { return subtotalZar(form.line_items || []); }
+  function total() { return addZar(subtotal(),Number(form.tax || 0)); }
 
   async function save() {
     if(saveLock.current||!workspace||!["owner","admin","manager"].includes(workspace.role)||liveScope.current!==scope)return;
@@ -93,7 +94,8 @@ export default function QuotesPage() {
       push("Tax must be a non-negative amount.", "error");
       return;
     }
-    const calculatedSubtotal = lineItems.reduce((sum, item) => sum + Number(item.qty) * Number(item.rate), 0);
+    const calculatedSubtotal = subtotalZar(lineItems);
+    if(!Number.isFinite(calculatedSubtotal)||taxAmount!==Math.round(taxAmount*100)/100){push("Check line amounts and use at most two decimals for tax.","error");return;}
     saveLock.current=true;setSaving(true);
     try {
     const { data: { user } } = await supabase.auth.getUser();
@@ -102,7 +104,7 @@ export default function QuotesPage() {
       customer_id:form.customer_id,quote_number:form.quote_number,status:form.status,notes:form.notes||null,
       line_items: lineItems,
       subtotal: calculatedSubtotal,
-      total: calculatedSubtotal + taxAmount,
+      total: addZar(calculatedSubtotal,taxAmount),
       tax: taxAmount,
       valid_until: form.valid_until || null,
     };
@@ -216,7 +218,7 @@ export default function QuotesPage() {
                   <div className="flex flex-wrap gap-1">
                     <button className="btn-secondary" onClick={async () => { const popup = window.open("", "_blank", "width=850,height=900"); if (!popup) { push("Allow popups to print this document", "error"); return; } popup.opener=null; const { data } = await supabase.from("businesses").select("name,email,phone,address,logo_url,bank_details").eq("id", q.business_id).maybeSingle(); if (!data) { popup.close(); push("Business details unavailable", "error"); return; } if (!printDocument({title:"Quotation", reference:q.quote_number || "", customer:c?.name || "", business:data.name, logo:data.logo_url||undefined, bankDetails:data.bank_details||undefined, contact:[data.email,data.phone].filter(Boolean).join(" · "), address:data.address || undefined, dueDate:q.valid_until || undefined, currency, items:q.line_items, subtotal:q.subtotal, tax:q.tax, total:q.total, notes:q.notes || undefined },popup)) push("Allow popups to print this document", "error"); }}>Print / PDF</button><button className="btn-secondary" onClick={async()=>{try{const {data,error}=await supabase.from("businesses").select("name,email,phone,address,logo_url,bank_details").eq("id",q.business_id).single();if(error||!data)throw Error("Business details unavailable");const {downloadDocumentPDF}=await import("@/lib/download-pdf");await downloadDocumentPDF({title:"Quotation",reference:q.quote_number||"",business:data.name,customer:c?.name||"",currency,contact:[data.email,data.phone].filter(Boolean).join(" · "),address:data.address||undefined,logo:data.logo_url||undefined,bankDetails:data.bank_details||undefined,items:q.line_items,subtotal:q.subtotal,tax:q.tax,total:q.total,notes:q.notes||undefined,dueDate:q.valid_until||undefined});push("PDF generated")}catch(e){push(e instanceof Error?e.message:"PDF download failed","error")}}}>Download PDF</button>
                       <button className="btn-secondary" onClick={() => emailQuote(q)}>Email</button>
-                    {q.status==="accepted"&&<p className="text-sm">In this beta, create records manually in <Link href="/jobs" className="underline">Jobs</Link> or <Link href="/invoices" className="underline">Invoices</Link>. Check the customer and amounts before saving.</p>}
+                    {q.status==="accepted"&&<><button className="btn-primary" disabled={!!converting} onClick={()=>createJob(q)}>{converting===q.id?"Preparing…":q.job_id?"Open linked job":"Create job"}</button>{!q.job_id&&<button className="btn-secondary" disabled={!!converting} onClick={()=>convertToInvoice(q)}>Review invoice directly</button>}</>}
                     {q.status==="accepted"?<button className="btn-secondary" onClick={()=>revise(q)}>New revision</button>:<button aria-label="Edit quote" className="min-h-11 min-w-11 grid place-items-center rounded hover:bg-slate-100" onClick={() => openEdit(q)}><Pencil className="h-3.5 w-3.5" /></button>}
                     {q.status!=="accepted"&&<button aria-label="Delete quote" className="p-1.5 rounded hover:bg-red-50 text-red-600" onClick={() => setDelTarget(q)}><Trash2 className="h-3.5 w-3.5" /></button>}
                   </div>

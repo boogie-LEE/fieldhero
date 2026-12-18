@@ -1,3 +1,4 @@
+import {subtotalZar,addZar} from "@/lib/pilot-money";
 import {NextRequest,NextResponse} from "next/server";
 import {createClient} from "@/lib/supabase/server";
 import {offlineLeaseEnd} from "@/lib/offline-lease";
@@ -58,11 +59,12 @@ export async function POST(req:NextRequest){
  if(d.kind==="job")payload={...payload,customer_id:d.customerId,title:name,description:str(d.notes,2000),status:"scheduled",approval_status:"pending",estimated_hours:0,actual_hours:0,labor_rate:0,material_cost:0};
  else{
  const amount=Number(d.amount);if(!Number.isFinite(amount)||amount<=0||amount>100000000)return reply({error:"Enter a valid amount"},400);
- const subtotal=Math.round(amount*100)/100;
+ const subtotal=subtotalZar([{qty:1,rate:amount}]);
+ if(!Number.isFinite(subtotal)||amount!==subtotal)return reply({error:"Use at most two decimal places"},400);
  const business=await db.from("businesses").select("tax_rate").eq("id",d.businessId).single();if(business.error)return reply({error:"Tax settings unavailable"},503);
- const tax=Math.round(subtotal*Number(business.data.tax_rate||0))/100;
+ const tax=subtotalZar([{qty:subtotal,rate:Number(business.data.tax_rate||0)/100}]);
  const due=new Date(Date.now()+14*86400000).toISOString().slice(0,10);
- const common={...payload,customer_id:d.customerId,line_items:[{description:name,qty:1,rate:subtotal}],subtotal,tax,total:Math.round((subtotal+tax)*100)/100};
+ const common={...payload,customer_id:d.customerId,line_items:[{description:name,qty:1,rate:subtotal}],subtotal,tax,total:addZar(subtotal,tax)};
  payload=d.kind==="quote"?{...common,quote_number:"Q-OFF-"+d.id,notes:str(d.notes,2000),status:"draft",valid_until:due}:{...common,invoice_number:"INV-OFF-"+d.id,status:"draft",amount_paid:0,due_date:due};
  }
  }

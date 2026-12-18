@@ -1,4 +1,5 @@
 "use client";
+import {subtotalZar,addZar} from "@/lib/pilot-money";
 import { useEffect, useState, useRef, useMemo } from "react";
 import {useWorkspace} from "@/lib/use-workspace";
 import Link from "next/link";
@@ -89,8 +90,8 @@ export default function InvoicesPage() {
     setModal(true);
   }
 
-  function subtotal() { return (form.line_items || []).reduce((s: number, x: LineItem) => s + Number(x.qty) * Number(x.rate), 0); }
-  function total() { return subtotal() + Number(form.tax || 0); }
+  function subtotal() { return subtotalZar(form.line_items || []); }
+  function total() { return addZar(subtotal(),Number(form.tax || 0)); }
 
   async function save() {
     if(saveLock.current||!workspace||!["owner","admin","manager"].includes(workspace.role)||liveScope.current!==scope)return;
@@ -110,10 +111,11 @@ export default function InvoicesPage() {
       push("Tax must be a non-negative amount.", "error");
       return;
     }
-    const calculatedSubtotal = lineItems.reduce((sum, item) => sum + Number(item.qty) * Number(item.rate), 0);
-    const calculatedTotal = calculatedSubtotal + taxAmount;
+    const calculatedSubtotal = subtotalZar(lineItems);
+    if(!Number.isFinite(calculatedSubtotal)||taxAmount!==Math.round(taxAmount*100)/100){push("Check line amounts and use at most two decimals for tax.","error");return;}
+    const calculatedTotal = addZar(calculatedSubtotal,taxAmount);
     const amountPaid = Number(form.amount_paid);
-    if (!Number.isFinite(amountPaid) || amountPaid < 0 || amountPaid > calculatedTotal) {
+    if (!Number.isFinite(amountPaid) || amountPaid < 0 || amountPaid > calculatedTotal || amountPaid!==Math.round(amountPaid*100)/100) {
       push("Amount paid must be between zero and the invoice total.", "error");
       return;
     }

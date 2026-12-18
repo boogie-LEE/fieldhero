@@ -59,7 +59,7 @@ export default function JobsPage() {
   const [photoUrls, setPhotoUrls] = useState<Record<string, { before?: string; after?: string }>>({});
 
   const [photoOpen,setPhotoOpen]=useState<Record<string,boolean>>({});
-  async function openPhotos(j:Job){setPhotoOpen(old=>({...old,[j.id]:true}));const resolved:{before?:string;after?:string}={};await Promise.all((["before","after"] as const).map(async which=>{const stored=which==="before"?j.before_photo_url:j.after_photo_url;if(!stored)return;if(stored.startsWith("https://")){resolved[which]=stored;return}const r=await supabase.storage.from("job-photos").createSignedUrl(stored,60);if(r.data?.signedUrl)resolved[which]=r.data.signedUrl;else if(liveScope.current===scope)push("Photo preview unavailable. Reconnect and reopen job photos.","error")}));if(liveScope.current!==scope)return;setPhotoUrls(old=>({...old,[j.id]:{...old[j.id],...resolved}}))}
+  async function openPhotos(j:Job){setPhotoOpen(old=>({...old,[j.id]:true}));const resolved:{before?:string;after?:string}={};await Promise.all((["before","after"] as const).map(async which=>{const stored=which==="before"?j.before_photo_url:j.after_photo_url;if(!stored)return;if(!stored.startsWith(`${j.business_id}/${j.id}/${which}-`))return;const r=await supabase.storage.from("job-photos").createSignedUrl(stored,60);if(r.data?.signedUrl)resolved[which]=r.data.signedUrl;else if(liveScope.current===scope)push("Photo preview unavailable. Reconnect and reopen job photos.","error")}));if(liveScope.current!==scope)return;setPhotoUrls(old=>({...old,[j.id]:{...old[j.id],...resolved}}))}
   async function load() {
     const workspaceId=workspace?.id;
     if(!workspaceId)return;
@@ -304,7 +304,7 @@ export default function JobsPage() {
                     <button className="btn-secondary text-xs" onClick={() => updateStatus(j, "completed")}><CheckCircle2 className="h-3.5 w-3.5" /> Complete</button>}
                   {canManage && j.status==="completed" && j.approval_status !== "approved" &&
                     <button className="btn-secondary text-xs text-emerald-700" onClick={() => setApproval(j, "approved")}><CheckCircle2 className="h-3.5 w-3.5" /> Approve</button>}
-                  {canManage&&j.status==="completed"&&j.approval_status==="approved"&&<Link className="btn-secondary" href="/invoices">View invoices or add one manually</Link>}
+                  {canManage&&j.status==="completed"&&j.approval_status==="approved"&&<button className="btn-primary" disabled={!!invoiceBusy} onClick={()=>generateInvoice(j)}>{invoiceBusy===j.id?"Preparing…":"Generate / open invoice"}</button>}
                   {canManage&&cust&&whatsappLink(cust.phone,!!cust.whatsapp_opt_in,"Hello "+cust.name+", update for "+j.title+": "+j.status+(j.scheduled_date?" · "+j.scheduled_date:"")+(j.scheduled_time?" at "+j.scheduled_time:"")+".")&&<a className="btn-secondary" target="_blank" rel="noopener noreferrer" href={whatsappLink(cust.phone,!!cust.whatsapp_opt_in,"Hello "+cust.name+", update for "+j.title+": "+j.status+(j.scheduled_date?" · "+j.scheduled_date:"")+(j.scheduled_time?" at "+j.scheduled_time:"")+".")!}>WhatsApp update</a>}
                   {canManage && j.approval_status !== "rejected" &&
                     <button className="btn-secondary text-xs text-red-600" onClick={() => setApproval(j, "rejected")}><XCircle className="h-3.5 w-3.5" /> Reject</button>}
@@ -343,7 +343,7 @@ export default function JobsPage() {
             <div><label className="label">Labor rate ({currency}/hr)</label><input className="input" type="number" step="0.01" value={form.labor_rate} onChange={(e) => setForm({ ...form, labor_rate: e.target.value })} /></div>
             <div><label className="label">Material cost ({currency})</label><input className="input" type="number" step="0.01" value={form.material_cost} onChange={(e) => setForm({ ...form, material_cost: e.target.value })} /></div>
           </div>
-          <p className="text-sm">In this beta, approval does not create an invoice. Add it manually in Invoices.</p><div><label className="label">Status</label>
+          <label className="flex gap-2 text-sm items-start"><input type="checkbox" checked={!!form.auto_invoice} onChange={e=>setForm({...form,auto_invoice:e.target.checked})}/>Automatically generate an invoice draft after manager approval when positive actual hours and hourly rate are recorded. Linked accepted quotes use agreed quotation amounts; other jobs use actual hours × rate plus tax. Review all charges separately.</label><div><label className="label">Status</label>
             <select className="input" value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}>
               {["scheduled", "in-progress", "completed", "cancelled"].map((s) => <option key={s} value={s}>{s}</option>)}
             </select></div>
@@ -365,7 +365,7 @@ function PhotoBox({ label, url, onUpload }: { label: string; url?: string | null
       <p className="text-xs font-medium text-slate-500 mb-1">{label}</p>
       <button aria-label={`Choose ${label} photo`} disabled={busy} onClick={() => ref.current?.click()} type="button"
         className="w-full aspect-video rounded-lg border border-dashed border-slate-300 bg-slate-50 hover:bg-slate-100 overflow-hidden relative group">
-        {url ? <img loading="lazy" decoding="async" src={url} alt={label} className="w-full h-full object-cover" /> : (
+        {url ? <img loading="eager" decoding="async" src={url} alt={label} className="w-full h-full object-cover" /> : (
           <div className="w-full h-full flex flex-col items-center justify-center text-slate-400 text-xs gap-1"><Camera className="h-4 w-4" /> Upload</div>
         )}
         <div className="absolute inset-0 bg-black/40 text-white opacity-0 group-hover:opacity-100 transition flex items-center justify-center">
