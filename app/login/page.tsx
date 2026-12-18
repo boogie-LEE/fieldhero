@@ -3,15 +3,16 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import {playMode} from "@/lib/play-mode";
+
 import { createClient } from "@/lib/supabase/client";
 import { getAuthErrorMessage } from "@/lib/supabase/config";
-import { Fingerprint, Sparkles } from "lucide-react";
+
 
 export default function LoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [show,setShow]=useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -19,15 +20,16 @@ export default function LoginPage() {
     e.preventDefault();
     if (loading) return;
 
-    if(!/^pilot(0[1-9]|1[0-9]|20)@fieldhero\.example$/i.test(email.trim())){setError("Use your assigned beta login.");return;}
+    const address=email.trim().toLowerCase();
+    if(!/^pilot(0[1-9]|1[0-9]|20)@fieldhero\.example$/i.test(address)){setError("Use your assigned beta login.");return;}
     setLoading(true);
     setError("");
 
     try {
       const supabase = createClient();
       const { error: signInError } = await supabase.auth.signInWithPassword({
-        email: email.trim().toLowerCase(),
-        password,
+        email: address,
+        password: password.trim(),
       });
 
       if (signInError) throw signInError;
@@ -40,18 +42,6 @@ export default function LoginPage() {
     }
   }
 
-  async function passkeyLogin() {
-    if (loading) return;
-    setLoading(true); setError("");
-    try {
-      if (!window.isSecureContext || !window.PublicKeyCredential) throw new Error("Passkeys are not supported in this browser.");
-      const { data, error } = await createClient().auth.signInWithPasskey();
-      if (error) throw error;
-      if (!data.session) throw new Error("No verified session was returned.");
-      router.replace("/dashboard"); router.refresh();
-    } catch (err) { setError(getAuthErrorMessage(err)); setLoading(false); }
-  }
-
   return (
     <main className="fh-auth min-h-screen grid place-items-center px-5 py-12">
       <div className="w-full max-w-lg">
@@ -61,7 +51,7 @@ export default function LoginPage() {
         </Link>
         <section className="card p-6 sm:p-9">
           <h1 className="text-2xl font-bold tracking-tight">FieldHero beta</h1>
-          <p className="text-sm text-slate-500 mt-3">Private 20-day test. Use your assigned login and fictional data only. No charges, signups or account conversions.</p>
+          <p className="text-sm text-slate-500 mt-3">The first tester to sign in starts the shared 20 days. Everyone finishes together. Use your assigned login and fictional data only.</p>
           <form onSubmit={onSubmit} className="mt-8 space-y-6">
             <div>
               <label className="label" htmlFor="email">Email</label>
@@ -69,7 +59,7 @@ export default function LoginPage() {
                 id="email"
                 className="input"
                 type="email"
-                autoComplete="email"
+                autoComplete="email" autoCapitalize="none" spellCheck={false} autoCorrect="off"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -80,13 +70,14 @@ export default function LoginPage() {
               <input
                 id="password"
                 className="input"
-                type="password"
+                type={show?"text":"password"} autoCapitalize="none" spellCheck={false} autoCorrect="off"
                 autoComplete="current-password"
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
               />
             </div>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={show} onChange={e=>setShow(e.target.checked)} />Show password</label>
             {error && (
               <p role="alert" className="text-sm text-red-700 bg-red-50 rounded-lg px-3 py-2">
                 {error}

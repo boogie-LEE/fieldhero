@@ -304,7 +304,7 @@ export default function JobsPage() {
                     <button className="btn-secondary text-xs" onClick={() => updateStatus(j, "completed")}><CheckCircle2 className="h-3.5 w-3.5" /> Complete</button>}
                   {canManage && j.status==="completed" && j.approval_status !== "approved" &&
                     <button className="btn-secondary text-xs text-emerald-700" onClick={() => setApproval(j, "approved")}><CheckCircle2 className="h-3.5 w-3.5" /> Approve</button>}
-                  {canManage&&j.status==="completed"&&j.approval_status==="approved"&&<button className="btn-primary" disabled={!!invoiceBusy} onClick={()=>generateInvoice(j)}>{invoiceBusy===j.id?"Preparing…":"Generate / open invoice"}</button>}
+                  {canManage&&j.status==="completed"&&j.approval_status==="approved"&&<Link className="btn-secondary" href="/invoices">View invoices or add one manually</Link>}
                   {canManage&&cust&&whatsappLink(cust.phone,!!cust.whatsapp_opt_in,"Hello "+cust.name+", update for "+j.title+": "+j.status+(j.scheduled_date?" · "+j.scheduled_date:"")+(j.scheduled_time?" at "+j.scheduled_time:"")+".")&&<a className="btn-secondary" target="_blank" rel="noopener noreferrer" href={whatsappLink(cust.phone,!!cust.whatsapp_opt_in,"Hello "+cust.name+", update for "+j.title+": "+j.status+(j.scheduled_date?" · "+j.scheduled_date:"")+(j.scheduled_time?" at "+j.scheduled_time:"")+".")!}>WhatsApp update</a>}
                   {canManage && j.approval_status !== "rejected" &&
                     <button className="btn-secondary text-xs text-red-600" onClick={() => setApproval(j, "rejected")}><XCircle className="h-3.5 w-3.5" /> Reject</button>}
@@ -343,7 +343,7 @@ export default function JobsPage() {
             <div><label className="label">Labor rate ({currency}/hr)</label><input className="input" type="number" step="0.01" value={form.labor_rate} onChange={(e) => setForm({ ...form, labor_rate: e.target.value })} /></div>
             <div><label className="label">Material cost ({currency})</label><input className="input" type="number" step="0.01" value={form.material_cost} onChange={(e) => setForm({ ...form, material_cost: e.target.value })} /></div>
           </div>
-          <label className="flex gap-2 text-sm items-start"><input type="checkbox" checked={!!form.auto_invoice} onChange={e=>setForm({...form,auto_invoice:e.target.checked})}/>Automatically generate an invoice draft after manager approval when positive actual hours and hourly rate are recorded. Linked accepted quotes use agreed quotation amounts; other jobs use actual hours × rate plus tax. Review all charges separately.</label><div><label className="label">Status</label>
+          <p className="text-sm">In this beta, approval does not create an invoice. Add it manually in Invoices.</p><div><label className="label">Status</label>
             <select className="input" value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}>
               {["scheduled", "in-progress", "completed", "cancelled"].map((s) => <option key={s} value={s}>{s}</option>)}
             </select></div>

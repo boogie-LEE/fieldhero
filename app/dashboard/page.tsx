@@ -102,7 +102,7 @@ export default function DashboardPage() {
         <Link href="/inventory" className="btn-primary">{terms.stock}</Link>
         {notice&&<p className="w-full text-sm" role="status">{notice}</p>}
       </section>}
-      {manager&&<section className="card p-3 sm:p-4"><h2 className="font-semibold mb-3">Quick actions</h2><div className="flex flex-wrap gap-2"><Link href="/customers?new=1" className="btn-secondary">Add customer</Link><Link href="/jobs?new=1" className="btn-primary">New {terms.one}</Link><Link href="/employees" className="btn-secondary">Manage employees</Link><Link href="/onboarding" className="btn-secondary">Getting started</Link></div></section>}
+      {manager&&<section className="card p-3 sm:p-4"><h2 className="font-semibold mb-3">Quick actions</h2><div className="flex flex-wrap gap-2"><Link href="/customers?new=1" className="btn-secondary">Add customer</Link><Link href="/jobs?new=1" className="btn-primary">New {terms.one}</Link><Link href="/employees" className="btn-secondary">Manage employees</Link></div></section>}
       <div className="card">
         <div className="flex items-center justify-between p-3 sm:p-5 border-b border-slate-100">
           <h2 className="font-semibold">Recent {terms.jobs.toLowerCase()}</h2>

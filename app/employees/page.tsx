@@ -1,7 +1,4 @@
 "use client";
-import InvitationStatus from "@/components/InvitationStatus";
-import EmployeePermissions from "@/components/EmployeePermissions";
-import TeamAccess from "@/components/TeamAccess";
 import { useEffect, useState, useRef } from "react";
 import Link from "next/link";
 import {useWorkspace} from "@/lib/use-workspace";
@@ -32,28 +29,8 @@ export default function EmployeesPage() {
   const [saving, setSaving] = useState(false);
   const [delTarget, setDelTarget] = useState<Employee | null>(null);
   const [deleting, setDeleting] = useState(false);
-  const [inviteEmail, setInviteEmail] = useState("");
-  const [inviteRole, setInviteRole] = useState("employee");
-  const [inviting, setInviting] = useState(false);
-
   async function load(){if(!workspace||liveScope.current!==scope)return;const sequence=++requestSequence.current;setLoading(true);setLoadError("");const {data,error}=await supabase.from("employees").select("*").eq("business_id",workspace.id).order("created_at",{ascending:false});if(sequence!==requestSequence.current||liveScope.current!==scope)return;if(error)setLoadError("Unable to load employees. Please retry.");else setItems(data||[]);setLoading(false);}
   useEffect(()=>{setItems([]);setModal(false);setEditing(null);setDelTarget(null);setLoading(true);if(workspace)void load();return()=>{requestSequence.current++};},[scope]);
-
-  async function sendInvite(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    setInviting(true);
-    const { data, error } = await supabase.functions.invoke("invite-employee", {
-      body: { email: inviteEmail.trim().toLowerCase(), role: inviteRole },
-    });
-    if (error || data?.error) {
-      push(data?.error || error?.message || "Could not send invitation", "error");
-    } else {
-      push(data?.message || "Invitation sent");
-      setInviteEmail("");
-      setInviteRole("employee");
-    }
-    setInviting(false);
-  }
 
   function openNew() { setEditing(null); setForm(empty); setModal(true); }
   function openEdit(e: Employee) {
@@ -119,33 +96,7 @@ export default function EmployeesPage() {
         <button className="btn-primary self-start sm:self-auto" onClick={openNew}><Plus className="h-4 w-4" /> Add employee</button>
       </div>
 
-      <form onSubmit={sendInvite} className="card p-4 space-y-3">
-        <div>
-          <h2 className="font-semibold">Invite an employee to sign in</h2>
-          <p className="text-xs text-slate-500 mt-1">
-            Add their employee profile below first, using the same email address, then send their secure workspace invitation.
-          </p>
-        </div>
-        <div className="grid sm:grid-cols-[1fr_160px_auto] gap-2">
-          <input
-            className="input"
-            type="email"
-            required
-            placeholder="employee@company.com"
-            value={inviteEmail}
-            onChange={(e) => setInviteEmail(e.target.value)}
-          />
-          <select className="input" value={inviteRole} onChange={(e) => setInviteRole(e.target.value)}>
-            <option value="employee">Employee</option>
-            {["owner","admin"].includes(role)&&<option value="manager">Manager</option>}
-          </select>
-          <button className="btn-secondary" type="submit" disabled={inviting}>
-            {inviting ? "Sending..." : "Send invitation"}
-          </button>
-        </div>
-      </form>
-
-      <div className="flex flex-wrap gap-2"><Link href="/schedule" className="btn-secondary">Team schedule</Link><Link href="/employee-performance" className="btn-secondary">Performance dashboard</Link></div><details className="card p-4"><summary className="font-semibold cursor-pointer">Team accounts & permissions</summary><div className="mt-4 space-y-3"><InvitationStatus/><TeamAccess/><EmployeePermissions/></div></details>
+      <p className="text-sm">Use fictional employees for job assignments. These records do not send invitations or create logins.</p>
       {loadError ? (<div className="card space-y-3" role="alert"><p>{loadError}</p><button className="btn-secondary" onClick={()=>void load()}>Retry</button></div>) : loading ? (
         <div className="space-y-2">{[...Array(4)].map((_, i) => <div key={i} className="card h-16 animate-pulse" />)}</div>
       ) : items.length === 0 ? (
