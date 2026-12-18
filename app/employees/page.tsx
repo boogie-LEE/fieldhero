@@ -29,6 +29,7 @@ export default function EmployeesPage() {
   const [modal, setModal] = useState(false);
   const [editing, setEditing] = useState<Employee | null>(null);
   const [form, setForm] = useState<any>(empty);
+  const [saveError,setSaveError]=useState("");
   const [saving, setSaving] = useState(false);
   const [delTarget, setDelTarget] = useState<Employee | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -55,34 +56,38 @@ export default function EmployeesPage() {
     setInviting(false);
   }
 
-  function openNew() { setEditing(null); setForm(empty); setModal(true); }
+  function openNew() { setSaveError(""); setEditing(null); setForm(empty); setModal(true); }
   function openEdit(e: Employee) {
+    setSaveError("");
     setEditing(e);
     setForm({ name: e.name, email: e.email || "", phone: e.phone || "", role: e.role, hourly_rate: e.hourly_rate, active: e.active,working_start:e.working_start?.slice(0,5)||"08:00",working_end:e.working_end?.slice(0,5)||"17:00" });
     setModal(true);
   }
 
   async function save() {
-    if(!workspace||saveLock.current||!["owner","admin","manager"].includes(workspace.role)||liveScope.current!==scope)return;
-    if(!form.name.trim()){push("Enter an employee name","error");return;}
-    if(!form.working_start||!form.working_end||form.working_start>=form.working_end){push("Working start must precede working end","error");return;}
+    if(saveLock.current)return;
+    setSaveError("");
+    if(!workspace||liveScope.current!==scope){setSaveError("Workspace changed. Reopen this form.");return;}
+    if(!["owner","admin","manager"].includes(workspace.role)){setSaveError("You don't have permission to save this record.");return;}
+    if(!form.name.trim()){setSaveError("Enter an employee name");return;}
+    if(!form.working_start||!form.working_end||form.working_start>=form.working_end){setSaveError("Working start must precede working end");return;}
     saveLock.current=true;setSaving(true);
     try{
     const { data: { user } } = await supabase.auth.getUser();
-    if(!user||user.id!==workspace.userId||liveScope.current!==scope){push("Session or workspace changed. Reopen the record.","error");return;}
+    if(!user||user.id!==workspace.userId||liveScope.current!==scope){setSaveError("Session or workspace changed. Reopen the record.");return;}
     const payload = { ...form, name:form.name.trim(), hourly_rate: Number(form.hourly_rate) || 0 };
     if (editing) {
       const {data,error}=await supabase.from("employees").update(payload).eq("business_id",workspace.id).eq("id",editing.id).select("id").maybeSingle();
       if(liveScope.current!==scope)return;
-      if(error||!data)push(error?.message||"Employee changed or access unavailable. Refresh and try again.","error");
+      if(error||!data)setSaveError(error?.message||"Employee changed or access unavailable. Refresh and try again.");
       else { setItems((p) => p.map((x) => (x.id === editing.id ? { ...x, ...payload } : x))); push("Employee updated"); setModal(false); }
     } else {
       const { data, error } = await supabase.from("employees").insert({ ...payload, user_id: user.id,business_id:workspace.id }).select().single();
       if(liveScope.current!==scope)return;
-      if(error||!data)push(error?.message||"Could not confirm creation. Check Employees before retrying.","error");
+      if(error||!data)setSaveError(error?.message||"Could not confirm creation. Check Employees before retrying.");
       else { setItems((p) => [data, ...p]); push("Employee added"); setModal(false); }
     }
-    }catch{push("Could not confirm the save. Check Employees before retrying.","error");}finally{saveLock.current=false;setSaving(false);}
+    }catch{setSaveError("Could not confirm the save. Check Employees before retrying.");}finally{saveLock.current=false;setSaving(false);}
   }
 
   async function confirmDelete() {
@@ -179,11 +184,12 @@ export default function EmployeesPage() {
         </div>
       )}
 
-      <Modal open={modal} onClose={() => setModal(false)} title={editing ? "Edit employee" : "Add employee"}
+      <Modal error={saveError} open={modal} onClose={() => setModal(false)} title={editing ? "Edit employee" : "Add employee"}
         footer={<><button className="btn-secondary" onClick={() => setModal(false)}>Cancel</button>
-          <button className="btn-primary" onClick={save} disabled={saving || !form.name}>{saving ? "Saving..." : "Save"}</button></>}>
-        <div className="space-y-3">
-          <div className="grid sm:grid-cols-2 gap-3"><label className="label">Working start<input className="input" type="time" value={form.working_start} onChange={e=>setForm({...form,working_start:e.target.value})}/></label><label className="label">Working end<input className="input" type="time" value={form.working_end} onChange={e=>setForm({...form,working_end:e.target.value})}/></label></div><div><label htmlFor="employee-name" className="label">Name *</label><input id="employee-name" className="input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
+          <button className="btn-primary fh-save-record" onClick={save} disabled={saving}>{saving ? "Saving..." : "Save"}</button></>}>
+        <div className="space-y-3" onChangeCapture={()=>setSaveError("")}>
+          <div><label htmlFor="employee-name" className="label">Name *</label><input id="employee-name" required className="input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
+          <div className="grid sm:grid-cols-2 gap-3"><label className="label">Working start<input className="input" type="time" value={form.working_start} onChange={e=>setForm({...form,working_start:e.target.value})}/></label><label className="label">Working end<input className="input" type="time" value={form.working_end} onChange={e=>setForm({...form,working_end:e.target.value})}/></label></div>
           <div><label className="label">Email</label><input className="input" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></div>
           <div><label className="label">Phone</label><input className="input" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></div>
           <div className="grid grid-cols-2 gap-3">
