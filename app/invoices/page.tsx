@@ -1,4 +1,5 @@
 "use client";
+import {lineSubtotal,taxOn,plusTax,validAmount} from "@/lib/record-amounts";
 import { useEffect, useState, useRef, useMemo } from "react";
 import {useWorkspace} from "@/lib/use-workspace";
 import Link from "next/link";
@@ -91,8 +92,8 @@ export default function InvoicesPage() {
     setModal(true);
   }
 
-  function subtotal() { return (form.line_items || []).reduce((s: number, x: LineItem) => s + Number(x.qty) * Number(x.rate), 0); }
-  function total() { return subtotal() + Number(form.tax || 0); }
+  function subtotal() { return lineSubtotal(form.line_items || []); }
+  function total() { return plusTax(subtotal(),Number(form.tax || 0)); }
 
   async function save() {
     if(saveLock.current)return;
@@ -110,15 +111,18 @@ export default function InvoicesPage() {
       setSaveError("Add valid invoice line items with a description, quantity above zero and a non-negative rate.");
       return;
     }
-    const taxAmount = Number(form.tax);
+    const taxAmount = form.tax===""?0:Number(form.tax);
     if (!Number.isFinite(taxAmount) || taxAmount < 0) {
       setSaveError("Tax must be a non-negative amount.");
       return;
     }
-    const calculatedSubtotal = lineItems.reduce((sum, item) => sum + Number(item.qty) * Number(item.rate), 0);
-    const calculatedTotal = calculatedSubtotal + taxAmount;
+    const calculatedSubtotal = lineSubtotal(lineItems);
+    if(!validAmount(taxAmount)){setSaveError("Use no more than two decimal places for tax.");return;}
+    if(!Number.isFinite(plusTax(calculatedSubtotal,taxAmount))){setSaveError("Check the size and precision of your line items.");return;}
+    const calculatedTotal = plusTax(calculatedSubtotal,taxAmount);
     const amountPaid = Number(form.amount_paid);
-    if (!Number.isFinite(amountPaid) || amountPaid < 0 || amountPaid > calculatedTotal) {
+    if(!validAmount(amountPaid)){setSaveError("Enter a non-negative payment with at most two decimal places.");return;}
+    if (amountPaid > calculatedTotal) {
       setSaveError("Amount paid must be between zero and the invoice total.");
       return;
     }
@@ -282,8 +286,8 @@ export default function InvoicesPage() {
             </select></div>
           <div><label className="label">Line items *</label>
             <LineItemsEditor items={form.line_items || []} onChange={(v) => {
-              const lineSubtotal = v.reduce((sum, item) => sum + Number(item.qty) * Number(item.rate), 0);
-              setForm({ ...form, line_items: v, tax: Number((lineSubtotal * taxSettings.rate / 100).toFixed(2)) });
+              const tax = taxOn(lineSubtotal(v), Number(taxSettings.rate));
+              setForm({ ...form, line_items: v, tax: Number.isFinite(tax)?tax:"" });
             }} /></div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div><label className="label">{taxSettings.label} amount ({currency})</label><input className="input" type="number" step="0.01" value={form.tax} onChange={(e) => setForm({ ...form, tax: e.target.value })} /></div>

@@ -1,4 +1,5 @@
 "use client";
+import {lineSubtotal} from "@/lib/record-amounts";
 import { Plus, Trash2 } from "lucide-react";
 import { money } from "@/lib/utils";
 import type { LineItem } from "@/lib/types";
@@ -10,7 +11,7 @@ export function LineItemsEditor({ items, onChange }: { items: LineItem[]; onChan
   function update(i: number, patch: Partial<LineItem>) {
     onChange(items.map((x, idx) => (idx === i ? { ...x, ...patch } : x)));
   }
-  const subtotal = items.reduce((s, x) => s + Number(x.qty) * Number(x.rate), 0);
+  const subtotal = lineSubtotal(items);
   return (
     <div className="space-y-2">
       {items.map((it, i) => (
@@ -30,7 +31,7 @@ export function LineItemsEditor({ items, onChange }: { items: LineItem[]; onChan
         <button type="button" className="btn-ghost text-xs min-h-11" onClick={() => onChange([...items, { description: "", qty: 1, rate: 0 }])}>
           <Plus className="h-3.5 w-3.5" /> Add line
         </button>
-        <p className="text-sm font-medium">Subtotal: {money(subtotal, currency)}</p>
+        <p className="text-sm font-medium">Subtotal: {Number.isFinite(subtotal)?money(subtotal, currency):"Check amounts"}</p>
       </div>
     </div>
   );

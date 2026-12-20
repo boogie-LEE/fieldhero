@@ -1,3 +1,4 @@
+import {validAmount,taxOn,plusTax} from "@/lib/record-amounts";
 import {NextRequest,NextResponse} from "next/server";
 import {createClient} from "@/lib/supabase/server";
 import {offlineLeaseEnd} from "@/lib/offline-lease";
@@ -38,8 +39,8 @@ export async function POST(req:NextRequest){
  if(d.kind==="job_status"||d.kind==="customer_name"){
  if(!uuid.test(d.target)||!d.base||!d.patch)return reply({error:"Invalid offline edit"},400);
  const result=await db.rpc("sync_offline_edit",{p_business:d.businessId,p_operation:d.id,p_kind:d.kind,p_target:d.target,p_base:d.base,p_patch:d.patch});
- if(result.error)return reply({error:"Edit could not be confirmed. Check the current record before retrying. Draft retained."},409);
- return reply(result.data);
+ if(result.error||!(result.data?.saved===true||result.data?.alreadySaved===true||result.data?.id===d.id))return reply({error:"Edit could not be confirmed. Check the current record before retrying. Draft retained."},409);
+ return reply({id:d.id,saved:true,alreadySaved:result.data.alreadySaved===true});
  }
  if(!managers.includes(m.data.role))return reply({error:"Only managers can create these drafts"},403);
  const table=({customer:"customers",job:"jobs",quote:"quotes",invoice:"invoices"} as Record<string,string>)[d.kind];
@@ -58,15 +59,17 @@ export async function POST(req:NextRequest){
  if(d.kind==="job")payload={...payload,customer_id:d.customerId,title:name,description:str(d.notes,2000),status:"scheduled",approval_status:"pending",estimated_hours:0,actual_hours:0,labor_rate:0,material_cost:0};
  else{
  const amount=Number(d.amount);if(!Number.isFinite(amount)||amount<=0||amount>100000000)return reply({error:"Enter a valid amount"},400);
- const subtotal=Math.round(amount*100)/100;
+ if(!validAmount(amount))return reply({error:"Use at most two decimal places"},400);
+ const subtotal=amount;
  const business=await db.from("businesses").select("tax_rate").eq("id",d.businessId).single();if(business.error)return reply({error:"Tax settings unavailable"},503);
- const tax=Math.round(subtotal*Number(business.data.tax_rate||0))/100;
+ const tax=taxOn(subtotal,Number(business.data.tax_rate??0));
+ if(!Number.isFinite(plusTax(subtotal,tax)))return reply({error:"Check tax settings before retrying"},409);
  const due=new Date(Date.now()+14*86400000).toISOString().slice(0,10);
- const common={...payload,customer_id:d.customerId,line_items:[{description:name,qty:1,rate:subtotal}],subtotal,tax,total:Math.round((subtotal+tax)*100)/100};
+ const common={...payload,customer_id:d.customerId,line_items:[{description:name,qty:1,rate:subtotal}],subtotal,tax,total:plusTax(subtotal,tax)};
  payload=d.kind==="quote"?{...common,quote_number:"Q-OFF-"+d.id,notes:str(d.notes,2000),status:"draft",valid_until:due}:{...common,invoice_number:"INV-OFF-"+d.id,status:"draft",amount_paid:0,due_date:due};
  }
  }
  const saved=await db.from(table).insert(payload).select("id").single();
- if(saved.error)return reply({error:"Submission could not be confirmed. Check your records before retrying. Draft retained."},409);
+ if(saved.error||saved.data?.id!==d.id)return reply({error:"Submission could not be confirmed. Check your records before retrying. Draft retained."},409);
  return reply({id:saved.data.id});
 }
