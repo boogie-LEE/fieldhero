@@ -1,5 +1,5 @@
 "use client";
-import {subtotalZar,addZar} from "@/lib/pilot-money";
+import {lineSubtotal,taxOn,plusTax,validAmount} from "@/lib/record-amounts";
 import { useEffect, useState, useRef, useMemo } from "react";
 import {useWorkspace} from "@/lib/use-workspace";
 import Link from "next/link";
@@ -48,6 +48,7 @@ export default function InvoicesPage() {
   const [editing, setEditing] = useState<Invoice | null>(null);
   const [form, setForm] = useState<any>(empty);
   const draft=useRecordDraft("invoice",modal&&!editing,form);
+  const [saveError,setSaveError]=useState("");
   const [saving, setSaving] = useState(false);
   const [delTarget, setDelTarget] = useState<Invoice | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -74,59 +75,65 @@ export default function InvoicesPage() {
 
   useEffect(()=>{if(!loading&&customers.length&&new URLSearchParams(window.location.search).get("new")==="1"&&!modal)openNew()},[loading,customers.length]);
   useEffect(()=>{const create=()=>{if(["owner","admin","manager"].includes(role)&&customers.length>0)openNew();else push("Add a customer or check your workspace permissions first.","error")};window.addEventListener("fh-create-record",create);return()=>window.removeEventListener("fh-create-record",create)},[role,customers,push]);
-  function openNew() {
+  function openNew() { setSaveError("");
     setEditing(null);
     const due = new Date(); due.setDate(due.getDate() + 14);
     setForm(draft.restore({
       ...empty, invoice_number: "INV-"+crypto.randomUUID().slice(0,8).toUpperCase(),
-      customer_id: customers[0]?.id || "", line_items: [{ description: "", qty: 1, rate: 0 }],
+      customer_id: customerById.has(customerFilter)?customerFilter:customers[0]?.id || "", line_items: [{ description: "", qty: 1, rate: 0 }],
       due_date: due.toISOString().slice(0, 10),
     }));
     setModal(true);
   }
   function openEdit(i: Invoice) {
+    setSaveError("");
     setEditing(i);
     setForm({ ...empty, ...i, customer_id: i.customer_id, line_items: i.line_items || [] });
     setModal(true);
   }
 
-  function subtotal() { return subtotalZar(form.line_items || []); }
-  function total() { return addZar(subtotal(),Number(form.tax || 0)); }
+  function subtotal() { return lineSubtotal(form.line_items || []); }
+  function total() { return plusTax(subtotal(),Number(form.tax || 0)); }
 
   async function save() {
-    if(saveLock.current||!workspace||!["owner","admin","manager"].includes(workspace.role)||liveScope.current!==scope)return;
-    if(editing&&["void","cancelled"].includes(editing.status)){push("Cancelled or void invoices cannot be edited.","error");return;}
-    if (!form.customer_id) { push("Select a customer", "error"); return; }
+    if(saveLock.current)return;
+    setSaveError("");
+    if(!workspace||liveScope.current!==scope){setSaveError("Workspace changed. Reopen this form.");return;}
+    if(!["owner","admin","manager"].includes(workspace.role)){setSaveError("You don't have permission to save this record.");return;}
+    if(editing&&["void","cancelled"].includes(editing.status)){setSaveError("Cancelled or void invoices cannot be edited.");return;}
+    if (!customerById.has(form.customer_id)) { setSaveError(customerError?"Customers could not load. Close and retry.":customers.length?"Select an available customer.":"Create a customer before saving an invoice."); return; }
     const lineItems = (form.line_items || []) as LineItem[];
     if (lineItems.length === 0 || lineItems.some((item) =>
       !String(item.description || "").trim() ||
       !Number.isFinite(Number(item.qty)) || Number(item.qty) <= 0 ||
       !Number.isFinite(Number(item.rate)) || Number(item.rate) < 0
     )) {
-      push("Add valid invoice line items with a description, quantity above zero and a non-negative rate.", "error");
+      setSaveError("Add valid invoice line items with a description, quantity above zero and a non-negative rate.");
       return;
     }
-    const taxAmount = Number(form.tax);
+    const taxAmount = form.tax===""?0:Number(form.tax);
     if (!Number.isFinite(taxAmount) || taxAmount < 0) {
-      push("Tax must be a non-negative amount.", "error");
+      setSaveError("Tax must be a non-negative amount.");
       return;
     }
-    const calculatedSubtotal = subtotalZar(lineItems);
-    if(!Number.isFinite(calculatedSubtotal)||taxAmount!==Math.round(taxAmount*100)/100){push("Check line amounts and use at most two decimals for tax.","error");return;}
-    const calculatedTotal = addZar(calculatedSubtotal,taxAmount);
+    const calculatedSubtotal = lineSubtotal(lineItems);
+    if(!validAmount(taxAmount)){setSaveError("Use no more than two decimal places for tax.");return;}
+    if(!Number.isFinite(plusTax(calculatedSubtotal,taxAmount))){setSaveError("Check the size and precision of your line items.");return;}
+    const calculatedTotal = plusTax(calculatedSubtotal,taxAmount);
     const amountPaid = Number(form.amount_paid);
-    if (!Number.isFinite(amountPaid) || amountPaid < 0 || amountPaid > calculatedTotal || amountPaid!==Math.round(amountPaid*100)/100) {
-      push("Amount paid must be between zero and the invoice total.", "error");
+    if(!validAmount(amountPaid)){setSaveError("Enter a non-negative payment with at most two decimal places.");return;}
+    if (amountPaid > calculatedTotal) {
+      setSaveError("Amount paid must be between zero and the invoice total.");
       return;
     }
 
     saveLock.current=true;setSaving(true);
     try {
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user||user.id!==workspace.userId||liveScope.current!==scope) { push("Session or workspace changed. Reopen the record.","error");return; }
+    if (!user||user.id!==workspace.userId||liveScope.current!==scope) { setSaveError("Session or workspace changed. Reopen the record.");return; }
     const dueDate = form.due_date || null;
     const status = editing?.status==="draft"?"draft":invoiceStatus(calculatedTotal, amountPaid, dueDate);
-    if(status==="draft"&&amountPaid!==0){push("Issue the draft before recording payment.","error");setSaving(false);return;}
+    if(status==="draft"&&amountPaid!==0){setSaveError("Issue the draft before recording payment.");setSaving(false);return;}
     const payload = {
       customer_id: form.customer_id,
       invoice_number: form.invoice_number,
@@ -144,15 +151,15 @@ export default function InvoicesPage() {
       query=editing.status==="draft"?query.eq("status","draft"):query.in("status",["unpaid","overdue","partial","paid"]);
       const {data,error}=await query.select("id").maybeSingle();
       if(liveScope.current!==scope)return;
-      if (error||!data) push(error?.message||"Record changed or access unavailable. Refresh and try again.", "error");
+      if (error||!data) setSaveError(error?.message||"Record changed or access unavailable. Refresh and try again.");
       else { setItems((p) => p.map((x) => (x.id === editing.id ? { ...x, ...payload } : x))); push("Invoice updated"); setModal(false); }
     } else {
       const { data, error } = await supabase.from("invoices").insert({ ...payload, user_id: user.id, business_id:workspace?.id }).select().single();
       if(liveScope.current!==scope)return;
-      if (error||!data) push(error?.message||"Could not confirm creation. Check your records before retrying.", "error");
+      if (error||!data) setSaveError(error?.message||"Could not confirm creation. Check your records before retrying.");
       else { setItems((p) => [data, ...p]); draft.clear();push("Invoice created"); setModal(false); }
     }
-    }catch{push("Could not confirm the save. Check your records before retrying.","error");}
+    }catch{setSaveError("Could not confirm the save. Check your records before retrying.");}
     finally{saveLock.current=false;setSaving(false);}
   }
 
@@ -262,10 +269,10 @@ export default function InvoicesPage() {
         </div>
       )}
 
-      <Modal open={modal} onClose={() => setModal(false)} title={editing ? "Edit invoice" : "New invoice"}
-        footer={<>{!editing&&<button className="btn-secondary" disabled={saving} onClick={()=>{draft.clear();setModal(false)}}>Discard draft</button>}<button className="btn-secondary" onClick={() => setModal(false)}>{editing?"Cancel":"Keep draft & close"}</button>
-          <button className="btn-primary" onClick={save} disabled={saving || !form.customer_id}>{saving ? "Saving..." : "Save invoice"}</button></>}>
-        <div className="space-y-3">
+      <Modal error={saveError} open={modal} onClose={() => setModal(false)} title={editing ? "Edit invoice" : "New invoice"}
+        footer={<><button className="btn-secondary" onClick={() => setModal(false)}>{editing?"Cancel":"Keep draft"}</button>
+          <button className="btn-primary fh-save-record" onClick={save} disabled={saving}>{saving ? "Saving..." : "Save invoice"}</button></>}>
+        <div className="space-y-3" onChangeCapture={()=>setSaveError("")}>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div><label className="label">Invoice #</label><input className="input" value={form.invoice_number} onChange={(e) => setForm({ ...form, invoice_number: e.target.value })} /></div>
             <div><label className="label">Payment status</label>
@@ -277,10 +284,10 @@ export default function InvoicesPage() {
               <option value="">Select customer</option>
               {customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select></div>
-          <div><label className="label">Line items</label>
+          <div><label className="label">Line items *</label>
             <LineItemsEditor items={form.line_items || []} onChange={(v) => {
-              const lineSubtotal = v.reduce((sum, item) => sum + Number(item.qty) * Number(item.rate), 0);
-              setForm({ ...form, line_items: v, tax: Number((lineSubtotal * taxSettings.rate / 100).toFixed(2)) });
+              const tax = taxOn(lineSubtotal(v), Number(taxSettings.rate));
+              setForm({ ...form, line_items: v, tax: Number.isFinite(tax)?tax:"" });
             }} /></div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div><label className="label">{taxSettings.label} amount ({currency})</label><input className="input" type="number" step="0.01" value={form.tax} onChange={(e) => setForm({ ...form, tax: e.target.value })} /></div>
@@ -290,6 +297,7 @@ export default function InvoicesPage() {
           <div className="rounded-lg bg-slate-50 px-3 py-2 text-sm flex justify-between">
             <span className="text-slate-500">Total</span><span className="font-semibold">{money(total(), currency)}</span>
           </div>
+          {!editing&&<button type="button" className="btn-ghost text-red-600" disabled={saving} onClick={()=>{draft.clear();setModal(false)}}>Discard draft</button>}
         </div>
       </Modal>
 
