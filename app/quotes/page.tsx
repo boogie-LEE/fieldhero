@@ -1,4 +1,5 @@
 "use client";
+import {lineSubtotal,taxOn,plusTax,validAmount} from "@/lib/record-amounts";
 import { useEffect, useState, useRef, useMemo } from "react";
 import {useWorkspace} from "@/lib/use-workspace";
 import Link from "next/link";
@@ -39,6 +40,7 @@ export default function QuotesPage() {
   const [editing, setEditing] = useState<Quote | null>(null);
   const [form, setForm] = useState<any>(empty);
   const draft=useRecordDraft("quote",modal&&!editing,form);
+  const [saveError,setSaveError]=useState("");
   const [saving, setSaving] = useState(false);
   const [delTarget, setDelTarget] = useState<Quote | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -64,60 +66,64 @@ export default function QuotesPage() {
   function openNew() {
     setEditing(null);
     setForm(draft.restore({ ...empty, quote_number: "Q-"+crypto.randomUUID().slice(0,8).toUpperCase(), customer_id: customers[0]?.id || "", line_items: [{ description: "", qty: 1, rate: 0 }] }));
-    setModal(true);
+    setSaveError("");setModal(true);
   }
   function openEdit(q: Quote) {
     setEditing(q);
     setForm({ ...empty, ...q, customer_id: q.customer_id, line_items: q.line_items || [] });
-    setModal(true);
+    setSaveError("");setModal(true);
   }
 
-  function subtotal() { return (form.line_items || []).reduce((s: number, x: LineItem) => s + Number(x.qty) * Number(x.rate), 0); }
-  function total() { return subtotal() + Number(form.tax || 0); }
+  function subtotal() { return lineSubtotal(form.line_items || []); }
+  function total() { return plusTax(subtotal(),Number(form.tax || 0)); }
 
   async function save() {
-    if(saveLock.current||!workspace||!["owner","admin","manager"].includes(workspace.role)||liveScope.current!==scope)return;
-    if(!workspace||!["owner","admin","manager"].includes(workspace.role))return;
-    if (!form.customer_id) { push("Select a customer", "error"); return; }
+    if(saveLock.current)return;
+    setSaveError("");
+    if(!workspace||liveScope.current!==scope){setSaveError("Workspace changed. Reopen this form.");return;}
+    if(!["owner","admin","manager"].includes(workspace.role)){setSaveError("You don't have permission to save a quote.");return;}
+    if(!customerById.has(form.customer_id)){setSaveError("Select an available customer.");return;}
     const lineItems = (form.line_items || []) as LineItem[];
     if (lineItems.length === 0 || lineItems.some((item) =>
       !String(item.description || "").trim() ||
       !Number.isFinite(Number(item.qty)) || Number(item.qty) <= 0 ||
       !Number.isFinite(Number(item.rate)) || Number(item.rate) < 0
     )) {
-      push("Add valid quote line items with a description, quantity above zero and a non-negative rate.", "error");
+      setSaveError("Add valid quote line items with a description, quantity above zero and a non-negative rate.");
       return;
     }
-    const taxAmount = Number(form.tax);
+    const taxAmount = form.tax===""?0:Number(form.tax);
     if (!Number.isFinite(taxAmount) || taxAmount < 0) {
-      push("Tax must be a non-negative amount.", "error");
+      setSaveError("Tax must be a non-negative amount.");
       return;
     }
-    const calculatedSubtotal = lineItems.reduce((sum, item) => sum + Number(item.qty) * Number(item.rate), 0);
+    const calculatedSubtotal = lineSubtotal(lineItems);
+    if(!validAmount(taxAmount)){setSaveError("Use no more than two decimal places for tax.");return;}
+    if(!Number.isFinite(plusTax(calculatedSubtotal,taxAmount))){setSaveError("Check the size and precision of your line items.");return;}
     saveLock.current=true;setSaving(true);
     try {
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user||user.id!==workspace.userId||liveScope.current!==scope) { push("Session or workspace changed. Reopen the record.","error");return; }
+    if (!user||user.id!==workspace.userId||liveScope.current!==scope) { setSaveError("Session or workspace changed. Reopen the record.");return; }
     const payload = {
       customer_id:form.customer_id,quote_number:form.quote_number,status:form.status,notes:form.notes||null,
       line_items: lineItems,
       subtotal: calculatedSubtotal,
-      total: calculatedSubtotal + taxAmount,
+      total: plusTax(calculatedSubtotal,taxAmount),
       tax: taxAmount,
       valid_until: form.valid_until || null,
     };
     if (editing) {
       const {data,error}=await supabase.from("quotes").update(payload).eq("business_id",workspace.id).eq("id",editing.id).eq("status",editing.status).select("id").maybeSingle();
       if(liveScope.current!==scope)return;
-      if (error||!data) push(error?.message||"Record changed or access unavailable. Refresh and try again.", "error");
+      if (error||!data) setSaveError(error?.message||"Record changed or access unavailable. Refresh and try again.");
       else { setItems((p) => p.map((x) => (x.id === editing.id ? { ...x, ...payload } : x))); push("Quote updated"); setModal(false); }
     } else {
       const { data, error } = await supabase.from("quotes").insert({ ...payload, user_id: user.id,business_id:workspace.id }).select().single();
       if(liveScope.current!==scope)return;
-      if (error||!data) push(error?.message||"Could not confirm creation. Check your records before retrying.", "error");
+      if (error||!data) setSaveError(error?.message||"Could not confirm creation. Check your records before retrying.");
       else { setItems((p) => [data, ...p]); draft.clear();push("Quote created"); setModal(false); }
     }
-    }catch{push("Could not confirm the save. Check your records before retrying.","error");}
+    }catch{setSaveError("Could not confirm the save. Check your records before retrying.");}
     finally{saveLock.current=false;setSaving(false);}
   }
 
@@ -143,7 +149,7 @@ export default function QuotesPage() {
   function revise(q:Quote){
     setEditing(null);
     setForm({...empty,customer_id:q.customer_id,quote_number:"Q-"+crypto.randomUUID().slice(0,8).toUpperCase(),line_items:q.line_items.map(x=>({...x})),tax:q.tax,notes:q.notes||"",valid_until:"",status:"draft"});
-    setModal(true);
+    setSaveError("");setModal(true);
   }
 
   function emailQuote(q: Quote) {
@@ -227,10 +233,10 @@ export default function QuotesPage() {
         </div>
       )}
 
-      <Modal open={modal} onClose={() => setModal(false)} title={editing ? "Edit quote" : "New quote"}
-        footer={<>{!editing&&<button className="btn-secondary" disabled={saving} onClick={()=>{draft.clear();setModal(false)}}>Discard draft</button>}<button className="btn-secondary" onClick={() => setModal(false)}>{editing?"Cancel":"Keep draft & close"}</button>
-          <button className="btn-primary" onClick={save} disabled={saving || !form.customer_id}>{saving ? "Saving..." : "Save quote"}</button></>}>
-        <div className="space-y-3">
+      <Modal error={saveError} open={modal} onClose={() => setModal(false)} title={editing ? "Edit quote" : "New quote"}
+        footer={<><button className="btn-secondary" onClick={() => setModal(false)}>{editing?"Cancel":"Keep draft"}</button>
+          <button className="btn-primary fh-save-record" onClick={save} disabled={saving}>{saving ? "Saving..." : "Save quote"}</button></>}>
+        <div className="space-y-3" onChangeCapture={()=>setSaveError("")}>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div><label className="label">Quote #</label><input className="input" value={form.quote_number} onChange={(e) => setForm({ ...form, quote_number: e.target.value })} /></div>
             <div><label className="label">Status</label>
@@ -245,8 +251,8 @@ export default function QuotesPage() {
             </select></div>
           <div><label className="label">Line items</label>
             <LineItemsEditor items={form.line_items || []} onChange={(v) => {
-              const lineSubtotal = v.reduce((sum, item) => sum + Number(item.qty) * Number(item.rate), 0);
-              setForm({ ...form, line_items: v, tax: Number((lineSubtotal * taxSettings.rate / 100).toFixed(2)) });
+              const tax = taxOn(lineSubtotal(v), Number(taxSettings.rate));
+              setForm({ ...form, line_items: v, tax: Number.isFinite(tax)?tax:"" });
             }} /></div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div><label className="label">{taxSettings.label} amount ({currency})</label><input className="input" type="number" step="0.01" value={form.tax} onChange={(e) => setForm({ ...form, tax: e.target.value })} /></div>
@@ -256,6 +262,7 @@ export default function QuotesPage() {
             <span className="text-slate-500">Total</span><span className="font-semibold">{money(total(), currency)}</span>
           </div>
           <div><label className="label">Notes</label><textarea className="input" rows={2} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></div>
+          {!editing&&<button type="button" className="btn-ghost text-red-600" disabled={saving} onClick={()=>{draft.clear();setModal(false)}}>Discard draft</button>}
         </div>
       </Modal>
 
