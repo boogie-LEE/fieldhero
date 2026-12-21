@@ -46,9 +46,16 @@ module.exports=async function verifyOffline(browser,owner,base,fixture){
    assert.equal(requests.length,1);
    console.log("Local assistant, sample consent, fixed prompt, empty history, upstream failure and exhausted quota passed.");
 
-   const vault=base+"/offline-workspace.html",name="Fixture new retained offline customer";
+   // Next.js normalises the loopback address to localhost. Keep the real
+   // browser Origin and the production route's strict comparison intact.
+   const origin="http://localhost:3000";
+   const cookies=await context.cookies(base);
+   assert(cookies.length>0);
+   await context.addCookies(cookies.map(c=>({...c,domain:"localhost"})));
+   const vault=origin+"/offline-workspace.html",name="Fixture new retained offline customer";
    const unlock=async()=>{await page.fill("#pass","local-only-fixture-password");await page.click("#unlock")};
    await page.goto(vault);
+   assert.equal(await page.evaluate(async()=> (await fetch("/api/offline",{method:"POST",body:"{}"})).status),400);
    await page.fill("#pass","local-only-fixture-password");
    await page.click("#setup");
    await page.locator("#workspace").waitFor();
@@ -72,10 +79,12 @@ module.exports=async function verifyOffline(browser,owner,base,fixture){
    await unlock();
    await page.getByText("Pending: 1",{exact:true}).waitFor();
    let attempts=[],receipts=[],deny=false;
-   await page.route(base+"/api/offline*",async r=>{
+   await page.route(origin+"/api/offline*",async r=>{
      if(deny)return r.fulfill({status:403,json:{error:"Access ended"}});
      if(r.request().method()!=="POST")return r.continue();
-     const result=await r.fetch();
+     const originalHeaders=await r.request().allHeaders();
+     assert.equal(originalHeaders.origin,origin);
+     const result=await r.fetch({headers:originalHeaders});
      const receipt=await result.json();
      attempts.push(r.request().postDataJSON().id);
      receipts.push(receipt);
