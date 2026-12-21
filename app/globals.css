@@ -200,3 +200,16 @@ body{line-height:1.55}
 @media (max-height:480px) {
   .fh-modal-panel input,.fh-modal-panel select,.fh-modal-panel textarea { font-size:16px; }
 }
+
+@media (max-width:767px) {
+  .fh-bottom > :is(a,button) { flex:1; min-width:44px; min-height:48px; }
+  .fh-sidebar .fieldhero-nav { min-height:44px; }
+  .fh-subscriptions :is(button,select) { max-width:100%; min-height:44px; white-space:normal; overflow-wrap:anywhere; }
+  .fh-subscriptions input[type=checkbox] { width:20px; height:20px; flex-shrink:0; }
+  .fh-subscriptions label { cursor:pointer; }
+  .fh-subscriptions select { font-size:16px; }
+}
+@media (max-width:639px) {
+  .fh-access-summary > div { display:flex; gap:8px; justify-content:space-between; align-items:baseline; }
+  .fh-access-summary strong { max-width:62%; text-align:right; font-size:14px; }
+}
