@@ -37,6 +37,7 @@ const server=http.createServer(async(req,res)=>{
  if(path.endsWith("/rpc/announcement_inbox"))return send({items:[],unread:0});
  if(path.endsWith("/rpc/subscription_owner_overview"))return send({status:manager?"internal_testing":"active",period_end:manager?null:"2027-01-01T00:00:00Z",failure_at:null,change:null,linked:false});
  if(path.endsWith("/rpc/is_platform_admin"))return send(false);
+ if(path.endsWith("/rpc/billing_feature_allowed"))return send(manager&&body.p_business===business&&body.p_feature==="enterprise");
  if(path.includes("/rpc/"))return send(null);
  const prefix="/storage/v1/object/job-photos/";
  const signPrefix="/storage/v1/object/sign/job-photos/";
@@ -68,7 +69,8 @@ const server=http.createServer(async(req,res)=>{
    let record;
    if(req.method==="POST"){
      if(body.business_id!==business||body.user_id!==owner)return send({message:"Wrong workspace"},403);
-     record={...body,id:randomUUID(),created_at:new Date().toISOString()};
+     if(body.id&&records.some(r=>r.id===body.id))return send({message:"Duplicate fixture ID"},409);
+     record={...body,id:body.id||randomUUID(),created_at:new Date().toISOString()};
      records.push(record);
    }else{
      if(u.searchParams.get("business_id")!=="eq."+business)return send({message:"Wrong workspace"},403);
