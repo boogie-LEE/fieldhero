@@ -17,6 +17,8 @@
 
 With Node 24, run `node --test tests/subscription-events.test.cjs tests/subscription-access.mjs tests/sandbox-billing.mjs` from the repository root. The event suite exercises the checked-in handler with fictional signing and payment data, including renewals, cancellation, failed collection, duplicate delivery and amount checks. These tests never call Paystack.
 
+On Linux with GnuPG and Python 3.12, run `FIELDHERO_TEST_ARCHIVE=1 node --test tests/recovery-archive.test.cjs`. This also runs on Linux in GitHub Actions. It creates an isolated temporary keyring, encrypts five fictional files, verifies a local copy, compares the restored bytes and checks overwrite protection. This does not demonstrate an offsite copy, a usable production key or a database restore.
+
 Run [permissions.sql](permissions.sql) read-only against production. Review any changed count. Expect zero missing RLS, grants on policy-free tables and nonempty or missing privileged search paths. The last three booleans should all be true.
 
 [assistant-quota.sql](assistant-quota.sql) is a guarded, one-time production migration. It retains the existing eligible manager check and requires either a verified platform admin or an approved pilot before consuming quota. The service still makes the consent and prompt checks. If a regression requires rollback, compare the live definition with the replacement first. Restore the exact previous definition in the `$expected$` block in a reviewed migration, retain the existing grants and rerun the permission check. Do not reset counters or change the pilot allowlist.
