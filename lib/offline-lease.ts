@@ -3,6 +3,9 @@ export function offlineLeaseEnd(billing:{active?:boolean;enterprise?:boolean;int
  if(!billing.active||!billing.enterprise)return null;
  const maximum=now+8*3600000;
  if(role==="owner"&&billing.internal_testing===true&&billing.status==="internal_testing")return maximum;
- const period=Date.parse(billing.period_end||billing.trial_ends_at||"");
+ // A pending or expired trial can still carry an unrelated period_end.
+ const trial=billing.status==="trial"||billing.status==="trialing";
+ const deadline=trial?billing.trial_ends_at:billing.period_end;
+ const period=Date.parse(deadline||"");
  return Number.isFinite(period)&&period>now?Math.min(maximum,period):null;
 }
