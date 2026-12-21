@@ -1,4 +1,5 @@
 import Link from "next/link";
+import {playMode} from "@/lib/play-mode";
 import LegalContact from "@/components/LegalContact";
 
 export const metadata={title:"FieldHero | Privacy notice",alternates:{canonical:"/privacy"}};
@@ -13,6 +14,10 @@ export default function Page(){
       <p className="text-sm">VEYLON’s service and postal addresses, company Information Officer details and VAT status await confirmation. No effective date has been set. The existing FieldHero registration below applies only to the sole proprietorship.</p>
     </header>
     <LegalContact />
+    <div className="flex flex-wrap gap-4">
+      <a className="underline" href="mailto:fieldherosa@gmail.com?subject=FieldHero%20privacy%20request">Request access, correction, deletion or objection</a>
+      <a className="underline" href="mailto:fieldherosa@gmail.com?subject=FieldHero%20security%20incident">Report a suspected security incident</a>
+    </div>
     <nav className="space-y-1 print:hidden" aria-label="On this page">
       <h2 className="text-xl font-semibold">On this page</h2>
       <ol className="list-decimal pl-6">
@@ -61,7 +66,7 @@ export default function Page(){
     </section>
     <section className="space-y-3 scroll-mt-20" id="part-7">
       <h2 className="text-xl font-semibold">7. Retention, deletion and security</h2>
-      <p>We keep records while needed for the stated purposes, statutory duties, disputes or lawful business instructions. Review targets are 90 days for routine security logs, 12 months after closure for support files and 24 months after closure for privacy or incident cases. These are review dates. Tax records follow applicable statutory periods and legal holds. When retention ends, delete, de-identify or restrict records as the law requires.</p>
+      <p>We keep records while needed for the stated purposes, statutory duties, disputes or lawful business instructions. Review targets are 90 days for routine security logs, 12 months after closure for support files and 24 months after closure for privacy or incident cases. These are review targets, not automatic deletion guarantees. Tax records follow applicable statutory periods and legal holds. When retention ends, delete, de-identify or restrict records as the law requires.</p>
       <p>Ending a subscription does not erase a workspace. Account deletion requires identity and authority checks. Shared invoices or work histories can remain where legally required. Restricted backup copies may persist until replacement or expiry. Reapply deletion decisions before returning a restored copy to users. Use the account deletion link below even if you cannot sign in.</p>
       <p>Safeguards include encrypted transport, role checks, workspace separation and restricted credentials. If there are reasonable grounds to believe an unauthorised person accessed or acquired personal information, the operator must tell the responsible party immediately. The responsible party must notify the Regulator and affected people as soon as reasonably possible, subject to lawful exceptions or delays.</p>
     </section>
@@ -82,7 +87,7 @@ export default function Page(){
       <Link href="/terms">Terms of service</Link>
       <Link href="/paia">PAIA manual for a private body</Link>
       <Link href="/account-deletion">Request account deletion</Link>
-      <Link href="/pricing">Pricing</Link>
+      {!playMode && <Link href="/pricing">Pricing</Link>}
     </nav>
   </main>
 }

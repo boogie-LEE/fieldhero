@@ -1,4 +1,5 @@
 import Link from "next/link";
+import {playMode} from "@/lib/play-mode";
 import LegalContact from "@/components/LegalContact";
 
 export const metadata={title:"FieldHero | Terms of service",alternates:{canonical:"/terms"}};
@@ -13,6 +14,9 @@ export default function Page(){
       <p className="text-sm">VEYLON’s service and postal addresses, company Information Officer details and VAT status await confirmation. No effective date has been set. The existing FieldHero registration below applies only to the sole proprietorship.</p>
     </header>
     <LegalContact />
+    <div className="flex flex-wrap gap-4">
+      <a className="underline" href="mailto:fieldherosa@gmail.com?subject=FieldHero%20billing%20query">Contact billing support</a>
+    </div>
     <nav className="space-y-1 print:hidden" aria-label="On this page">
       <h2 className="text-xl font-semibold">On this page</h2>
       <ol className="list-decimal pl-6">
@@ -84,7 +88,7 @@ export default function Page(){
       <Link href="/privacy">Privacy notice</Link>
       <Link href="/paia">PAIA manual for a private body</Link>
       <Link href="/account-deletion">Request account deletion</Link>
-      <Link href="/pricing">Pricing</Link>
+      {!playMode && <Link href="/pricing">Pricing</Link>}
     </nav>
   </main>
 }
