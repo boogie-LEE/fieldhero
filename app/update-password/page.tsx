@@ -1,5 +1,6 @@
 "use client";
 
+import { predictablePassword } from "@/lib/new-password";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -22,6 +23,10 @@ export default function UpdatePasswordPage() {
 
     if (password.trim().length < 12) {
       setError("Your new password must contain at least 12 characters, excluding leading and trailing spaces.");
+      return;
+    }
+    if (predictablePassword(password)) {
+      setError("Choose a less predictable password. Avoid repeated patterns and common words followed by numbers.");
       return;
     }
     if (password !== confirmPassword) {

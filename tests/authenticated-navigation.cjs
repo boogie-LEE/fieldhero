@@ -160,4 +160,5 @@ const counts=async()=>fetch(fixture+"/__counts").then(r=>r.json());
  assert.equal(await page.getByRole("heading",{name:"All-time payment reconciliation"}).count(),0);
  console.log("Fictional staff direct finance route is restricted.");
  console.log("Fictional sign-out/account change: previous owner job not visible and staff finance navigation hidden.");
+ await require("./public-mobile.cjs")(browser,base);
  }finally{await browser.close()}})().catch(e=>{console.error(e);process.exitCode=1});
