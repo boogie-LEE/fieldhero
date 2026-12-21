@@ -55,9 +55,8 @@ async function open(setup){if(busy)return;busy=true;const g=++generation,pass=$(
 async function refreshSnapshot(snap,g){
  const fresh=await request("/api/offline?business="+encodeURIComponent(snap.businessId));
  if(g!==generation)return false;
- if(fresh.userId!==snap.userId||fresh.businessId!==snap.businessId||!validLease(fresh)){
-   lock();say("Sign in to the original workspace to sync. Saved drafts are retained.");return false;
- }
+ if(fresh.userId!==snap.userId||fresh.businessId!==snap.businessId){lock();say("Sign in to the original workspace to sync. Saved drafts are retained.");return false;}
+ if(!validLease(fresh)){lock();say("The offline access period ended. Reconnect to refresh your workspace.");return false;}
  const manager=["owner","admin","manager"].includes(fresh.role);
  if(!manager&&state.queue.some(d=>d.kind!=="job_status")){
    lock();say("Manager access is required for the saved drafts. They are still encrypted on this device.");return false;
