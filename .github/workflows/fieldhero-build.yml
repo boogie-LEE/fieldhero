@@ -40,7 +40,7 @@ jobs:
           NEXT_PUBLIC_SUPABASE_ANON_KEY: build-check-placeholder
 
       - name: Install browser smoke test runner
-        run: npm install --no-save --package-lock=false playwright@1.58.2 && npx playwright install --with-deps chromium
+        run: npm install --no-save --package-lock=false playwright@1.58.2 && npx playwright install --with-deps chromium webkit
       - name: Run browser smoke tests against local production build
         env:
           PAYSTACK_SECRET_KEY: sk_test_fieldhero_ci_fixture_not_a_real_key
@@ -55,6 +55,7 @@ jobs:
           for attempt in {1..15}; do curl -fsS http://127.0.0.1:54321/__counts >/dev/null && break; sleep 1; done
           for attempt in {1..40}; do curl -fsS http://127.0.0.1:3000/ >/dev/null && break; sleep 1; done
           node tests/browser-smoke.cjs
+          node tests/iphone-webkit.cjs
           node tests/authenticated-navigation.cjs
           node tests/paystack-webhook-smoke.cjs
           node scripts/capture-play-preview.cjs
@@ -64,6 +65,20 @@ jobs:
           path: play-listing-preview/
           if-no-files-found: error
           retention-days: 30
+
+  billing-regressions:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node --test tests/subscription-access.mjs tests/sandbox-billing.mjs
 
   edge-function:
     runs-on: ubuntu-24.04

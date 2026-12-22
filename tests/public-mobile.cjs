@@ -1,9 +1,9 @@
 // Local build and fictional data only. These are browser profiles, not hardware.
 const assert=require("node:assert/strict");
 const {devices}=require("playwright");
-module.exports=async function verifyPublicMobile(browser,base){
+module.exports=async function verifyPublicMobile(browser,base,profiles=["iPhone 13 Mini","Pixel 7"]){
   assert.equal(base,"http://127.0.0.1:3000");
-  for(const device of ["iPhone 13 Mini","Pixel 7"]){
+  for(const device of profiles){
     const ctx=await browser.newContext({...devices[device],serviceWorkers:"block",reducedMotion:"reduce"});
     try{
       const page=await ctx.newPage();
@@ -29,6 +29,7 @@ module.exports=async function verifyPublicMobile(browser,base){
       await page.setViewportSize({width:height,height:width});
       await widthCheck("invoices landscape");
       await page.getByRole("button",{name:/^jobs$/i}).tap();
+      await page.getByText(title,{exact:true}).waitFor();
       assert.equal(await page.getByText(title,{exact:true}).count(),1);
       await page.setViewportSize({width,height});
       await widthCheck("jobs portrait");
