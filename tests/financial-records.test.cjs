@@ -8,7 +8,12 @@ function load(name) {
   const source = fs.readFileSync(path.join(__dirname,"../lib/"+name+".ts"),"utf8");
   const js = ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}});
   const exports = {};
-  new Function("exports",js.outputText)(exports);
+  const local = specifier => {
+    if(specifier==="pdf-lib")return require(specifier);
+    assert.match(specifier,/^@\/lib\/[a-z-]+$/);
+    return load(specifier.slice(6));
+  };
+  new Function("exports","require",js.outputText)(exports,local);
   return exports;
 }
 const {calendarDate, insertFinancialRecord} = load("financial-record");
@@ -85,4 +90,35 @@ test("list formatting preserves local currency and dates when alternating busine
   assert.equal(formatDate("2027-01-06"),new Date(2027,0,6).toLocaleDateString("en-ZA",{day:"2-digit",month:"short",year:"numeric"}));
   assert.equal(formatDate("invalid"),"—");
   assert.equal(formatDate(null),"—");
+});
+
+test("document lines reconcile exactly to stored subtotals without masking unrelated discrepancies",()=>{
+  const {documentAmounts}=load("record-amounts");
+  const half={qty:0.5,rate:0.01};
+  assert.deepEqual(documentAmounts([{qty:1.005,rate:1}],1.01),{amounts:[1.01],adjustment:0});
+  assert.deepEqual(documentAmounts([half,half],0.01),{amounts:[0.01,0.01],adjustment:-0.01});
+  assert.deepEqual(documentAmounts([{qty:0.3,rate:0.01},{qty:0.3,rate:0.01}],0.01),{amounts:[0,0],adjustment:0.01});
+  assert.equal(documentAmounts([half,half],10).adjustment,0);
+});
+test("printed and downloadable documents retain the same rounding and full reference",async()=>{
+  const {printDocument}=load("print-document");
+  const {buildDocumentPDF}=load("download-pdf");
+  const item = {description:"Fictional parts",qty:0.5,rate:0.01};
+  const input = {title:"Invoice",reference:"QA12345".repeat(20),business:"Fictional repairs",customer:"Fictional client",
+    currency:"ZAR",items:[item,item],subtotal:0.01,total:0.01,tax:0};
+  const cells=[];
+  const node=()=>({append(e){if(e.textContent)cells.push(e.textContent)},insertRow:node,replaceChildren(){}});
+  const popup={document:{body:node(),head:node(),createElement:node},focus(){}};
+  assert.equal(printDocument(input,popup),true);
+  assert(cells.includes("Rounding"));
+  assert(cells.includes("Invoice "+input.reference));
+  assert(cells.includes(load("utils").money(-0.01,"ZAR")));
+  const {PDFDocument, decodePDFRawStream}=require("pdf-lib");
+  const pdf=await PDFDocument.load(await buildDocumentPDF(input));
+  const stream=pdf.getPage(0).node.Contents().lookup(0);
+  const content=Buffer.from(decodePDFRawStream(stream).decode()).toString();
+  const printed=[...content.matchAll(/<([A-Fa-f0-9]+)> Tj/g)].map(m=>Buffer.from(m[1],"hex").toString()).join("");
+  assert(printed.includes(input.reference));
+  assert(printed.includes("RoundingZAR -0.01"));
+  assert(printed.includes("TotalZAR 0.01"));
 });
