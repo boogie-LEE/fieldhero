@@ -1,4 +1,5 @@
 "use client";
+import {calendarDate, insertFinancialRecord, FinancialSaveError} from "@/lib/financial-record";
 import {lineSubtotal,taxOn,plusTax,validAmount} from "@/lib/record-amounts";
 import { useEffect, useState, useRef, useMemo } from "react";
 import {useWorkspace} from "@/lib/use-workspace";
@@ -22,8 +23,7 @@ const empty = { customer_id: "", invoice_number: "", line_items: [] as LineItem[
 function invoiceStatus(total: number, amountPaid: number, dueDate?: string | null) {
   if (total > 0 && amountPaid >= total) return "paid";
   if (amountPaid > 0) return "partial";
-  const today = new Date();
-  const todayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+  const todayKey = calendarDate();
   return dueDate && dueDate < todayKey ? "overdue" : "unpaid";
 }
 
@@ -75,13 +75,13 @@ export default function InvoicesPage() {
 
   useEffect(()=>{if(!loading&&customers.length&&new URLSearchParams(window.location.search).get("new")==="1"&&!modal)openNew()},[loading,customers.length]);
   useEffect(()=>{const create=()=>{if(["owner","admin","manager"].includes(role)&&customers.length>0)openNew();else push("Add a customer or check your workspace permissions first.","error")};window.addEventListener("fh-create-record",create);return()=>window.removeEventListener("fh-create-record",create)},[role,customers,push]);
-  function openNew() { setSaveError("");
+  function openNew() {
+    if(saveLock.current)return; setSaveError("");
     setEditing(null);
-    const due = new Date(); due.setDate(due.getDate() + 14);
     setForm(draft.restore({
-      ...empty, invoice_number: "INV-"+crypto.randomUUID().slice(0,8).toUpperCase(),
-      customer_id: customerById.has(customerFilter)?customerFilter:customers[0]?.id || "", line_items: [{ description: "", qty: 1, rate: 0 }],
-      due_date: due.toISOString().slice(0, 10),
+      ...empty, createId: crypto.randomUUID(), fixedTax: false, invoice_number: "INV-"+crypto.randomUUID().slice(0,8).toUpperCase(),
+      customer_id: customerFilter ? (customerById.has(customerFilter) ? customerFilter : "") : customers[0]?.id || "", line_items: [{ description: "", qty: 1, rate: 0 }],
+      due_date: calendarDate(new Date(), 14),
     }));
     setModal(true);
   }
@@ -95,6 +95,11 @@ export default function InvoicesPage() {
   function subtotal() { return lineSubtotal(form.line_items || []); }
   function total() { return plusTax(subtotal(),Number(form.tax || 0)); }
 
+  const defaultTax = taxOn(subtotal(), Number(taxSettings.rate));
+  const fixedTax = form.fixedTax ?? (Number(form.tax) !== defaultTax);
+  const previewTotal = total();
+  function closeForm() { if(!saveLock.current)setModal(false); }
+
   async function save() {
     if(saveLock.current)return;
     setSaveError("");
@@ -102,6 +107,7 @@ export default function InvoicesPage() {
     if(!["owner","admin","manager"].includes(workspace.role)){setSaveError("You don't have permission to save this record.");return;}
     if(editing&&["void","cancelled"].includes(editing.status)){setSaveError("Cancelled or void invoices cannot be edited.");return;}
     if (!customerById.has(form.customer_id)) { setSaveError(customerError?"Customers could not load. Close and retry.":customers.length?"Select an available customer.":"Create a customer before saving an invoice."); return; }
+    if (!String(form.invoice_number || "").trim()) { setSaveError("Enter an invoice number."); return; }
     const lineItems = (form.line_items || []) as LineItem[];
     if (lineItems.length === 0 || lineItems.some((item) =>
       !String(item.description || "").trim() ||
@@ -134,6 +140,8 @@ export default function InvoicesPage() {
     const dueDate = form.due_date || null;
     const status = editing?.status==="draft"?"draft":invoiceStatus(calculatedTotal, amountPaid, dueDate);
     if(status==="draft"&&amountPaid!==0){setSaveError("Issue the draft before recording payment.");setSaving(false);return;}
+    const paidAt = status === "paid" ? (editing?.paid_at || form.paymentTime || new Date().toISOString()) : null;
+    if(!editing && paidAt !== form.paymentTime) setForm({ ...form, paymentTime: paidAt });
     const payload = {
       customer_id: form.customer_id,
       invoice_number: form.invoice_number,
@@ -144,7 +152,7 @@ export default function InvoicesPage() {
       amount_paid: amountPaid,
       status,
       due_date: dueDate,
-      paid_at: status === "paid" ? (editing?.paid_at || new Date().toISOString()) : null,
+      paid_at: paidAt,
     };
     if (editing) {
       let query=supabase.from("invoices").update(payload).eq("business_id",workspace.id).eq("id",editing.id).eq("total",editing.total).eq("amount_paid",editing.amount_paid);
@@ -154,12 +162,16 @@ export default function InvoicesPage() {
       if (error||!data) setSaveError(error?.message||"Record changed or access unavailable. Refresh and try again.");
       else { setItems((p) => p.map((x) => (x.id === editing.id ? { ...x, ...payload } : x))); push("Invoice updated"); setModal(false); }
     } else {
-      const { data, error } = await supabase.from("invoices").insert({ ...payload, user_id: user.id, business_id:workspace?.id }).select().single();
+      const data = await insertFinancialRecord(supabase, "invoices", {
+        ...payload, id: form.createId, user_id: user.id, business_id: workspace.id,
+      });
       if(liveScope.current!==scope)return;
-      if (error||!data) setSaveError(error?.message||"Could not confirm creation. Check your records before retrying.");
-      else { setItems((p) => [data, ...p]); draft.clear();push("Invoice created"); setModal(false); }
+      setItems((p) => [data, ...p.filter(row => row.id !== data.id)]);
+      draft.clear();push("Invoice created");setModal(false);
     }
-    }catch{setSaveError("Could not confirm the save. Check your records before retrying.");}
+    }catch(error){
+      if(liveScope.current===scope)setSaveError(error instanceof FinancialSaveError ? error.message : "Could not confirm the save. Check your records before retrying.");
+    }
     finally{saveLock.current=false;setSaving(false);}
   }
 
@@ -193,7 +205,8 @@ export default function InvoicesPage() {
     setDelTarget(null);
   }
 
-  const visible=items.filter(i=>(!customerFilter||i.customer_id===customerFilter)&&(!invoiceFilter||i.id===invoiceFilter)&&(view==="all"||(view==="draft"?i.status==="draft":!["draft","void","cancelled"].includes(i.status)&&(view==="received"?Number(i.amount_paid)>0:view==="overdue"?Number(i.total)>Number(i.amount_paid)&&!!i.due_date&&i.due_date<`${new Date().getFullYear()}-${String(new Date().getMonth()+1).padStart(2,"0")}-${String(new Date().getDate()).padStart(2,"0")}`:Number(i.total)>Number(i.amount_paid)))));
+  const today = calendarDate();
+  const visible=items.filter(i=>(!customerFilter||i.customer_id===customerFilter)&&(!invoiceFilter||i.id===invoiceFilter)&&(view==="all"||(view==="draft"?i.status==="draft":!["draft","void","cancelled"].includes(i.status)&&(view==="received"?Number(i.amount_paid)>0:view==="overdue"?Number(i.total)>Number(i.amount_paid)&&!!i.due_date&&i.due_date<today:Number(i.total)>Number(i.amount_paid)))));
   async function issueDraft(i:Invoice){if(!workspace||!["owner","admin","manager"].includes(workspace.role)||i.business_id!==workspace.id||liveScope.current!==scope)return;if(!window.confirm("Issue this reviewed invoice? This records an outstanding balance but does not send a message."))return;const status=invoiceStatus(Number(i.total),0,i.due_date);const r=await supabase.from("invoices").update({status}).eq("business_id",workspace.id).eq("id",i.id).eq("total",i.total).eq("amount_paid",0).eq("status","draft").select("id").maybeSingle();if(liveScope.current!==scope)return;if(r.error||!r.data)push(r.error?.message||"Draft changed; refresh","error");else{push("Invoice issued");await load()}}
   if (role === "loading") {
     return <div className="card h-40 animate-pulse" />;
@@ -239,15 +252,16 @@ export default function InvoicesPage() {
                   <div className="flex flex-col gap-4">
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-mono text-xs bg-slate-100 px-2 py-0.5 rounded">{i.invoice_number}</span>
+                        <span className="min-w-0 [overflow-wrap:anywhere] font-mono text-xs bg-slate-100 px-2 py-0.5 rounded">{i.invoice_number}</span>
                         <StatusBadge status={i.status} />
+                        {i.status==="partial" && i.due_date && i.due_date<today && <StatusBadge status="overdue" />}
                       </div>
                       <p className="font-semibold mt-3 break-words">{c?.name || "—"}</p>
                       <p className="text-sm text-slate-500 mt-1">Due {formatDate(i.due_date)}</p>
-                      <dl className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-3 rounded-xl bg-slate-50 p-3">
+                      <dl className="mt-4 grid grid-cols-2 sm:grid-cols-3 gap-3 rounded-xl bg-slate-50 p-3">
                         <div><dt className="text-xs text-slate-500">Total</dt><dd className="font-semibold break-words">{money(i.total,currency)}</dd></div>
                         <div><dt className="text-xs text-slate-500">Paid</dt><dd className="font-semibold break-words">{money(i.amount_paid,currency)}</dd></div>
-                        <div><dt className="text-xs text-slate-500">Balance</dt><dd className="font-semibold break-words">{money(Math.max(0,Number(i.total)-Number(i.amount_paid||0)),currency)}</dd></div>
+                        <div className="col-span-2 sm:col-span-1"><dt className="text-xs text-slate-500">Balance</dt><dd className="font-semibold break-words">{money(Math.max(0,Number(i.total)-Number(i.amount_paid||0)),currency)}</dd></div>
                       </dl>
                     </div>
                     <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 border-t border-slate-200 pt-4">
@@ -269,36 +283,39 @@ export default function InvoicesPage() {
         </div>
       )}
 
-      <Modal error={saveError} open={modal} onClose={() => setModal(false)} title={editing ? "Edit invoice" : "New invoice"}
-        footer={<><button className="btn-secondary" onClick={() => setModal(false)}>{editing?"Cancel":"Keep draft"}</button>
+      <Modal error={saveError} open={modal} onClose={closeForm} title={editing ? "Edit invoice" : "New invoice"}
+        footer={<><button className="btn-secondary" onClick={closeForm} disabled={saving}>{editing?"Cancel":"Keep draft"}</button>
           <button className="btn-primary fh-save-record" onClick={save} disabled={saving}>{saving ? "Saving..." : "Save invoice"}</button></>}>
-        <div className="space-y-3" onChangeCapture={()=>setSaveError("")}>
+        <fieldset disabled={saving} className="min-w-0 space-y-3" onChangeCapture={()=>setSaveError("")}>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div><label className="label">Invoice #</label><input className="input" value={form.invoice_number} onChange={(e) => setForm({ ...form, invoice_number: e.target.value })} /></div>
+            <div><label className="label">Invoice #</label><input className="input" aria-label="Invoice number" value={form.invoice_number} onChange={(e) => setForm({ ...form, invoice_number: e.target.value })} /></div>
             <div><label className="label">Payment status</label>
-              <div className="input capitalize bg-slate-50">{editing?.status==="draft"?"Draft — issue before recording payment":invoiceStatus(total(), Number(form.amount_paid) || 0, form.due_date)}</div></div>
+              <div className="input capitalize bg-slate-50">{editing?.status==="draft"?"Draft — issue before recording payment":!Number.isFinite(previewTotal) || !validAmount(Number(form.amount_paid)) || Number(form.amount_paid)>previewTotal ? "Check amounts" : invoiceStatus(previewTotal, Number(form.amount_paid), form.due_date)}</div></div>
           </div>
           <div><label className="label">Customer *</label>
             {customers.length===0 && <p className="text-sm mb-2">{customerError?"Customer loading failed. Close and retry.": "Create a customer before saving an invoice."} <a href="/customers" className="underline text-brand-600">Open customers</a></p>}
-            <select className="input" value={form.customer_id} onChange={(e) => setForm({ ...form, customer_id: e.target.value })}>
+            <select className="input" aria-label="Customer" value={form.customer_id} onChange={(e) => setForm({ ...form, customer_id: e.target.value })}>
               <option value="">Select customer</option>
               {customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select></div>
           <div><label className="label">Line items *</label>
             <LineItemsEditor items={form.line_items || []} onChange={(v) => {
               const tax = taxOn(lineSubtotal(v), Number(taxSettings.rate));
-              setForm({ ...form, line_items: v, tax: Number.isFinite(tax)?tax:"" });
+              setForm({ ...form, line_items: v, fixedTax, tax: fixedTax ? form.tax : Number.isFinite(tax) ? tax : "" });
             }} /></div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div><label className="label">{taxSettings.label} amount ({currency})</label><input className="input" type="number" step="0.01" value={form.tax} onChange={(e) => setForm({ ...form, tax: e.target.value })} /></div>
-            <div><label className="label">Amount paid ({currency})</label><input className="input" type="number" step="0.01" value={form.amount_paid} onChange={(e) => setForm({ ...form, amount_paid: e.target.value })} /></div>
+            <div><label className="label">{taxSettings.label} amount ({currency})</label><input className="input" aria-label="Tax amount" type="number" inputMode="decimal" min="0" step="0.01" value={form.tax} onChange={(e) => setForm({ ...form, fixedTax: true, tax: e.target.value })} />
+              {fixedTax && <button type="button" className="min-h-11 text-sm text-brand-600 underline" disabled={!Number.isFinite(defaultTax)} onClick={() => setForm({...form, fixedTax: false, tax: defaultTax})}>Use default tax ({taxSettings.rate}%)</button>}
+            </div>
+            <div><label className="label">Amount paid ({currency})</label><input className="input" aria-label="Amount paid" type="number" inputMode="decimal" min="0" step="0.01" value={form.amount_paid} onChange={(e) => setForm({ ...form, amount_paid: e.target.value })} /></div>
           </div>
-          <div><label className="label">Due date</label><input className="input" type="date" value={form.due_date || ""} onChange={(e) => setForm({ ...form, due_date: e.target.value })} /></div>
-          <div className="rounded-lg bg-slate-50 px-3 py-2 text-sm flex justify-between">
-            <span className="text-slate-500">Total</span><span className="font-semibold">{money(total(), currency)}</span>
+          <div><label className="label">Due date</label><input className="input" aria-label="Due date" type="date" value={form.due_date || ""} onChange={(e) => setForm({ ...form, due_date: e.target.value })} /></div>
+          <div className="rounded-lg bg-slate-50 px-3 py-2 text-sm space-y-1 [overflow-wrap:anywhere]">
+            <div className="flex justify-between gap-2"><span>Total</span><strong>{Number.isFinite(previewTotal) ? money(previewTotal, currency) : "Check amounts"}</strong></div>
+            <div className="flex justify-between gap-2"><span>Balance due</span><strong>{Number.isFinite(previewTotal) && validAmount(Number(form.amount_paid)) && Number(form.amount_paid) <= previewTotal ? money(previewTotal - Number(form.amount_paid), currency) : "Check amounts"}</strong></div>
           </div>
           {!editing&&<button type="button" className="btn-ghost text-red-600" disabled={saving} onClick={()=>{draft.clear();setModal(false)}}>Discard draft</button>}
-        </div>
+        </fieldset>
       </Modal>
 
       <Confirm open={!!delTarget} onClose={() => setDelTarget(null)} onConfirm={confirmDelete} loading={deleting}

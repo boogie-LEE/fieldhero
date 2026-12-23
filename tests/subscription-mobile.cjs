@@ -6,6 +6,7 @@ module.exports = async function subscriptionMobile(page,base,fixture) {
   const trialEnd = "2025-01-01T12:00:00Z";
   const scope = page.locator(".fh-access-summary");
   let plan = null, requested = null, staff = 0, configs = 0, summaries = 0;
+  const verificationCalls=[];
   const route = (path,fn) => page.route(fixture+path+"*", async r=>{
     if(r.request().method()==="OPTIONS") return r.continue();
     return r.fulfill({json:fn(r.request()),headers:{"access-control-allow-origin":base}});
@@ -24,6 +25,9 @@ module.exports = async function subscriptionMobile(page,base,fixture) {
   await route(paths[3],req=>{
     const data = req.postDataJSON();
     if(data.action==="verify"&&requested&&data.reference==="fixture-"+requested){
+      verificationCalls.push(data.reference);
+      if(verificationCalls.length===1)return {verified:false};
+      if(verificationCalls.length===2)return {};
       plan=requested;
       return {verified:true};
     }
@@ -59,14 +63,34 @@ module.exports = async function subscriptionMobile(page,base,fixture) {
     await page.setViewportSize({width:375,height:720});
     for(const tier of ["starter","pro","enterprise"]){
       requested=tier;plan=null;
+      const before={configs,summaries};
       await page.goto(base+"/subscriptions?reference=fixture-"+tier);
+      if(tier==="starter"){
+        for(let i=1;i<=2;i++){
+          const retry=page.getByRole("button",{name:"Check payment again",exact:true});
+          await retry.waitFor({timeout:15000});
+          assert.equal(await subscribe.count(),0);
+          assert.equal(plan,null);
+          assert.equal(page.url(),base+"/subscriptions?reference=fixture-starter");
+          assert.match(await scope.innerText(),/Trial ended/);
+          assert.equal(verificationCalls.length,i);
+          assert.deepEqual({configs,summaries},before);
+          const resp=page.waitForResponse(res=>res.url()===fixture+paths[3]&&res.request().method()==="POST");
+          await retry.click();
+          await resp;
+        }
+      }
       await page.waitForURL(base+"/subscriptions",{timeout:15000});
       await scope.getByText(tier[0].toUpperCase()+tier.slice(1),{exact:true}).waitFor({timeout:15000});
       await page.getByRole("button",{name:"Current plan",exact:true}).waitFor();
       assert.equal(plan,tier);
+      await page.getByText("Manage existing subscription",{exact:true}).first().waitFor();
+      assert.deepEqual({configs,summaries},{configs:before.configs+1,summaries:before.summaries+1});
       assert.equal(await page.getByRole("button",{name:"Current plan",exact:true}).count(),1);
       assert.equal(await page.locator("#fh-sidebar").locator("a[href='/offline-workspace.html']").count(),tier==="enterprise"?1:0);
     }
+    assert.deepEqual(verificationCalls,["fixture-starter","fixture-starter","fixture-starter","fixture-pro","fixture-enterprise"]);
+    console.log("Unconfirmed and empty payment replies kept access locked. Retry reused the same reference with no new checkout.");
     console.log("All three fictional payment callbacks refreshed their matching plan and offline link.");
   } finally {
     for(const path of paths) await page.unroute(fixture+path+"*");
