@@ -1,4 +1,5 @@
 "use client";
+import {insertFinancialRecord, FinancialSaveError} from "@/lib/financial-record";
 import {lineSubtotal,taxOn,plusTax,validAmount} from "@/lib/record-amounts";
 import { useEffect, useState, useRef, useMemo } from "react";
 import {useWorkspace} from "@/lib/use-workspace";
@@ -64,8 +65,9 @@ export default function QuotesPage() {
 
   useEffect(()=>{const create=()=>{if(["owner","admin","manager"].includes(role)&&customers.length>0)openNew();else push("Add a customer or check your workspace permissions first.","error")};window.addEventListener("fh-create-record",create);return()=>window.removeEventListener("fh-create-record",create)},[role,customers,push]);
   function openNew() {
+    if(saveLock.current)return;
     setEditing(null);
-    setForm(draft.restore({ ...empty, quote_number: "Q-"+crypto.randomUUID().slice(0,8).toUpperCase(), customer_id: customers[0]?.id || "", line_items: [{ description: "", qty: 1, rate: 0 }] }));
+    setForm(draft.restore({ ...empty, createId: crypto.randomUUID(), fixedTax: false, quote_number: "Q-"+crypto.randomUUID().slice(0,8).toUpperCase(), customer_id: customers[0]?.id || "", line_items: [{ description: "", qty: 1, rate: 0 }] }));
     setSaveError("");setModal(true);
   }
   function openEdit(q: Quote) {
@@ -77,12 +79,18 @@ export default function QuotesPage() {
   function subtotal() { return lineSubtotal(form.line_items || []); }
   function total() { return plusTax(subtotal(),Number(form.tax || 0)); }
 
+  const defaultTax = taxOn(subtotal(), Number(taxSettings.rate));
+  const fixedTax = form.fixedTax ?? (Number(form.tax) !== defaultTax);
+  const previewTotal = total();
+  function closeForm() { if(!saveLock.current)setModal(false); }
+
   async function save() {
     if(saveLock.current)return;
     setSaveError("");
     if(!workspace||liveScope.current!==scope){setSaveError("Workspace changed. Reopen this form.");return;}
     if(!["owner","admin","manager"].includes(workspace.role)){setSaveError("You don't have permission to save a quote.");return;}
     if(!customerById.has(form.customer_id)){setSaveError("Select an available customer.");return;}
+    if (!String(form.quote_number || "").trim()) { setSaveError("Enter a quote number."); return; }
     const lineItems = (form.line_items || []) as LineItem[];
     if (lineItems.length === 0 || lineItems.some((item) =>
       !String(item.description || "").trim() ||
@@ -118,12 +126,16 @@ export default function QuotesPage() {
       if (error||!data) setSaveError(error?.message||"Record changed or access unavailable. Refresh and try again.");
       else { setItems((p) => p.map((x) => (x.id === editing.id ? { ...x, ...payload } : x))); push("Quote updated"); setModal(false); }
     } else {
-      const { data, error } = await supabase.from("quotes").insert({ ...payload, user_id: user.id,business_id:workspace.id }).select().single();
+      const data = await insertFinancialRecord(supabase, "quotes", {
+        ...payload, id: form.createId, user_id: user.id, business_id: workspace.id,
+      });
       if(liveScope.current!==scope)return;
-      if (error||!data) setSaveError(error?.message||"Could not confirm creation. Check your records before retrying.");
-      else { setItems((p) => [data, ...p]); draft.clear();push("Quote created"); setModal(false); }
+      setItems((p) => [data, ...p.filter(row => row.id !== data.id)]);
+      draft.clear();push("Quote created");setModal(false);
     }
-    }catch{setSaveError("Could not confirm the save. Check your records before retrying.");}
+    }catch(error){
+      if(liveScope.current===scope)setSaveError(error instanceof FinancialSaveError ? error.message : "Could not confirm the save. Check your records before retrying.");
+    }
     finally{saveLock.current=false;setSaving(false);}
   }
 
@@ -148,7 +160,7 @@ export default function QuotesPage() {
   }
   function revise(q:Quote){
     setEditing(null);
-    setForm({...empty,customer_id:q.customer_id,quote_number:"Q-"+crypto.randomUUID().slice(0,8).toUpperCase(),line_items:q.line_items.map(x=>({...x})),tax:q.tax,notes:q.notes||"",valid_until:"",status:"draft"});
+    setForm({...empty,createId:crypto.randomUUID(),customer_id:q.customer_id,quote_number:"Q-"+crypto.randomUUID().slice(0,8).toUpperCase(),line_items:q.line_items.map(x=>({...x})),tax:q.tax,notes:q.notes||"",valid_until:"",status:"draft"});
     setSaveError("");setModal(true);
   }
 
@@ -213,7 +225,7 @@ export default function QuotesPage() {
                 <li key={q.id} className="p-4 flex flex-wrap items-center gap-3">
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-mono text-xs bg-slate-100 px-2 py-0.5 rounded">{q.quote_number}</span>
+                      <span className="min-w-0 [overflow-wrap:anywhere] font-mono text-xs bg-slate-100 px-2 py-0.5 rounded">{q.quote_number}</span>
                       <StatusBadge status={q.status} />
                     </div>
                     <p className="font-medium mt-1 truncate">{c?.name || "—"}</p>
@@ -233,37 +245,39 @@ export default function QuotesPage() {
         </div>
       )}
 
-      <Modal error={saveError} open={modal} onClose={() => setModal(false)} title={editing ? "Edit quote" : "New quote"}
-        footer={<><button className="btn-secondary" onClick={() => setModal(false)}>{editing?"Cancel":"Keep draft"}</button>
+      <Modal error={saveError} open={modal} onClose={closeForm} title={editing ? "Edit quote" : "New quote"}
+        footer={<><button className="btn-secondary" onClick={closeForm} disabled={saving}>{editing?"Cancel":"Keep draft"}</button>
           <button className="btn-primary fh-save-record" onClick={save} disabled={saving}>{saving ? "Saving..." : "Save quote"}</button></>}>
-        <div className="space-y-3" onChangeCapture={()=>setSaveError("")}>
+        <fieldset disabled={saving} className="min-w-0 space-y-3" onChangeCapture={()=>setSaveError("")}>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div><label className="label">Quote #</label><input className="input" value={form.quote_number} onChange={(e) => setForm({ ...form, quote_number: e.target.value })} /></div>
+            <div><label className="label">Quote #</label><input className="input" aria-label="Quote number" value={form.quote_number} onChange={(e) => setForm({ ...form, quote_number: e.target.value })} /></div>
             <div><label className="label">Status</label>
-              <select className="input" value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}>
+              <select className="input" aria-label="Quote status" value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}>
                 {["draft", "sent", "accepted", "declined"].map((s) => <option key={s} value={s}>{s}</option>)}
               </select></div>
           </div>
           <div><label className="label">Customer *</label>
-            <select className="input" value={form.customer_id} onChange={(e) => setForm({ ...form, customer_id: e.target.value })}>
+            <select className="input" aria-label="Customer" value={form.customer_id} onChange={(e) => setForm({ ...form, customer_id: e.target.value })}>
               <option value="">Select customer</option>
               {customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select></div>
           <div><label className="label">Line items</label>
             <LineItemsEditor items={form.line_items || []} onChange={(v) => {
               const tax = taxOn(lineSubtotal(v), Number(taxSettings.rate));
-              setForm({ ...form, line_items: v, tax: Number.isFinite(tax)?tax:"" });
+              setForm({ ...form, line_items: v, fixedTax, tax: fixedTax ? form.tax : Number.isFinite(tax) ? tax : "" });
             }} /></div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div><label className="label">{taxSettings.label} amount ({currency})</label><input className="input" type="number" step="0.01" value={form.tax} onChange={(e) => setForm({ ...form, tax: e.target.value })} /></div>
-            <div><label className="label">Valid until</label><input className="input" type="date" value={form.valid_until || ""} onChange={(e) => setForm({ ...form, valid_until: e.target.value })} /></div>
+            <div><label className="label">{taxSettings.label} amount ({currency})</label><input className="input" aria-label="Tax amount" type="number" inputMode="decimal" min="0" step="0.01" value={form.tax} onChange={(e) => setForm({ ...form, fixedTax: true, tax: e.target.value })} />
+              {fixedTax && <button type="button" className="min-h-11 text-sm text-brand-600 underline" disabled={!Number.isFinite(defaultTax)} onClick={() => setForm({...form, fixedTax: false, tax: defaultTax})}>Use default tax ({taxSettings.rate}%)</button>}
+            </div>
+            <div><label className="label">Valid until</label><input className="input" aria-label="Valid until" type="date" value={form.valid_until || ""} onChange={(e) => setForm({ ...form, valid_until: e.target.value })} /></div>
           </div>
-          <div className="rounded-lg bg-slate-50 px-3 py-2 text-sm flex justify-between">
-            <span className="text-slate-500">Total</span><span className="font-semibold">{money(total(), currency)}</span>
+          <div className="rounded-lg bg-slate-50 px-3 py-2 text-sm space-y-1 [overflow-wrap:anywhere]">
+            <div className="flex justify-between gap-2"><span>Total</span><strong>{Number.isFinite(previewTotal) ? money(previewTotal, currency) : "Check amounts"}</strong></div>
           </div>
-          <div><label className="label">Notes</label><textarea className="input" rows={2} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></div>
+          <div><label className="label">Notes</label><textarea className="input" aria-label="Notes" rows={2} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></div>
           {!editing&&<button type="button" className="btn-ghost text-red-600" disabled={saving} onClick={()=>{draft.clear();setModal(false)}}>Discard draft</button>}
-        </div>
+        </fieldset>
       </Modal>
 
       <Confirm open={!!delTarget} onClose={() => setDelTarget(null)} onConfirm={confirmDelete} loading={deleting}
