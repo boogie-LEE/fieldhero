@@ -4,7 +4,9 @@ module.exports=async function workspaceSaveMobile(page,base,fixture){
   assert.equal(base,"http://127.0.0.1:3000");
   assert.equal(fixture,"http://127.0.0.1:54321");
   const headers={"access-control-allow-origin":base,"access-control-expose-headers":"content-range"};
-  const lost={status:503,headers,json:{message:"Fictional network interruption"}};
+  // Use a terminal 500 on reads. The SDK can retry a 503 before the UI sees it.
+  const readOutage={status:500,headers,json:{message:"Fictional unavailable read"}};
+  const lostWrite={status:503,headers,json:{message:"Fictional lost response"}};
   const jobId="40000000-0000-4000-8000-000000000001";
   const jobs=fixture+"/rest/v1/jobs*";
   const getButton=(root,name)=>root.getByRole("button",{name,exact:true}).first();
@@ -18,7 +20,7 @@ module.exports=async function workspaceSaveMobile(page,base,fixture){
     }
     if(req.method()==="GET"){
       reads.push(params.get("id"));
-      if(reads.length===1)return route.fulfill(lost);
+      if(reads.length===1)return route.fulfill(readOutage);
     }
     return route.fallback();
   });
@@ -58,12 +60,12 @@ module.exports=async function workspaceSaveMobile(page,base,fixture){
         stored=[body].flat().map(row=>({...row,created_at:"2026-12-25T08:00:00Z",
           ...(kind==="job"?{approval_status:"pending"}:{}),
           ...(kind==="employee"?{working_start:"08:00:00",working_end:"17:00:00"}:{})}));
-        return route.fulfill(lost);
+        return route.fulfill(lostWrite);
       }
       if(req.method()==="GET" && stored.length){
         if(params.get("id")?.startsWith("in.")){
           checks.push(Object.fromEntries(params));
-          if(checks.length===1)return route.fulfill(lost);
+          if(checks.length===1)return route.fulfill(readOutage);
         }
         return route.fulfill({headers:{...headers,"content-range":"0-"+(stored.length-1)+"/"+stored.length},json:[...stored].reverse()});
       }
