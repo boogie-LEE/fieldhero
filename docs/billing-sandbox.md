@@ -10,7 +10,12 @@ Set PAYSTACK_TEST_SECRET_KEY in the beta project's Edge Function secrets. Check 
 
 For each tier, use a unique test plan named FieldHero Starter, FieldHero Pro or FieldHero Enterprise, recurring monthly in ZAR for R199, R499 or R999 with no invoice limit. If there are duplicate matches or 100 or more plans, set PAYSTACK_TEST_STARTER_PLAN, PAYSTACK_TEST_PRO_PLAN and PAYSTACK_TEST_ENTERPRISE_PLAN to their test plan codes. Never copy the live codes.
 
-In Paystack test mode only, check for existing integrations before setting the test webhook to https://eeadtdwzcwdjpcnwasie.supabase.co/functions/v1/sandbox-billing/webhook. For Paystack-Signature set PAYSTACK_TEST_WEBHOOK_SECRET to the test webhook signing secret. Without it the function accepts only legacy x-paystack-signature signed with the test API secret. Once a signing secret is set, legacy delivery is rejected.
+In Paystack test mode only, check for existing integrations before setting the test webhook to https://eeadtdwzcwdjpcnwasie.supabase.co/functions/v1/sandbox-billing/webhook. Paystack can send [both signature headers](https://paystack.com/docs/payments/webhooks/#signature-validation). The beta server selects the verifier using its own configuration. Check `webhookMode` on the health endpoint.
+
+- In `legacy` mode, verify `x-paystack-signature` over the raw body with the test API secret, even if the timestamped header is also present.
+- To use `signed` mode, set `PAYSTACK_TEST_WEBHOOK_SECRET` to the dedicated test signing secret. The server then requires a fresh, valid `Paystack-Signature`. A missing, malformed or stale signature fails even with a valid legacy header. Confirm a signed delivery before changing credentials.
+
+After signature verification, the handler independently checks the pending charge and active subscription through Paystack before granting access. A repeated delivery for a paid reference must leave the paid period unchanged.
 
 ## Test procedure
 

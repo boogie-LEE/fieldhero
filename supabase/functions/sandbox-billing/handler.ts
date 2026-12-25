@@ -15,8 +15,10 @@ async function verifyHmac(secret:string,raw:Uint8Array,hex:string){
  return crypto.subtle.verify("HMAC",k,sig,new Uint8Array(raw));
 }
 async function signed(h:Headers,bytes:Uint8Array,key:string,signing:string){
+ // Paystack may send both headers. Pin verification to the server configuration.
+ // A configured signing secret must never fall back to the test API key.
+ if(!signing)return verifyHmac(key,bytes,h.get("x-paystack-signature")||"");
  const header=h.get("paystack-signature");
- if(!header&&!signing)return verifyHmac(key,bytes,h.get("x-paystack-signature")||"");
  if(!header||!signing.startsWith("whsec_"))return false;
  const fields=header.split(",").map(s=>s.trim());
  const t=fields.find(s=>/^t=\d+$/.test(s))?.slice(2);

@@ -78,6 +78,41 @@ test("operator, tier and event validation precede provider calls",async()=>{
  assert.equal((await f.post(f.event,{"x-paystack-signature":"0".repeat(128)},"/webhook")).status,401);
  assert.equal(f.calls.length,0);
 });
+test("dual headers use the configured test API key in legacy mode and settle once",async()=>{
+ const f=fixture();
+ const raw=JSON.stringify(f.event);
+ const ts=Math.floor(Date.now()/1000);
+ const headers={
+   "x-paystack-signature":signature(key,raw),
+   "paystack-signature":"t="+ts+",v1=whk_fixture:"+signature(signing,ts+"."+raw)
+ };
+ for(const invalid of ["","0".repeat(128)]){
+   assert.equal((await f.post(f.event,{...headers,"x-paystack-signature":invalid},"/webhook")).status,401);
+ }
+ assert.equal((await f.post({...f.event,extra:1},headers,"/webhook")).status,401);
+ assert.equal(f.calls.length,0);
+ assert.equal((await f.post(f.event,headers,"/webhook")).status,200);
+ assert.equal((await (await f.post(f.event,headers,"/webhook")).json()).duplicate,true);
+ assert.equal(f.settled.length,1);
+});
+test("a valid legacy signature never overrides a configured signing secret",async()=>{
+ const f=fixture("starter",{PAYSTACK_TEST_WEBHOOK_SECRET:signing});
+ const raw=JSON.stringify(f.event);
+ const ts=Math.floor(Date.now()/1000);
+ const both=(stamp,secret=signing)=>({
+   "x-paystack-signature":signature(key,raw),
+   "paystack-signature":"t="+stamp+",v1=whk_fixture:"+signature(secret,stamp+"."+raw)
+ });
+ for(const headers of [both(ts-601),both(ts,"wrong"),both(ts+601)]){
+   assert.equal((await f.post(f.event,headers,"/webhook")).status,401);
+ }
+ assert.equal(f.calls.length,0);
+ const misconfigured=fixture("starter",{PAYSTACK_TEST_WEBHOOK_SECRET:"invalid"});
+ assert.equal((await misconfigured.post(f.event,both(ts),"/webhook")).status,401);
+ assert.equal(misconfigured.calls.length,0);
+ assert.equal((await f.post(f.event,both(ts),"/webhook")).status,200);
+ assert.equal(f.settled.length,1);
+});
 test("timestamped signatures require fresh, signed raw bodies with no downgrade",async()=>{
  const f=fixture("pro",{PAYSTACK_TEST_WEBHOOK_SECRET:signing});
  const signed=(ts,data=f.event)=>f.post(data,{"paystack-signature":"t="+ts+",v1=whk_fixture:"+signature(signing,ts+"."+JSON.stringify(f.event))},"/webhook");
