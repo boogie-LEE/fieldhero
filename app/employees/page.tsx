@@ -1,4 +1,7 @@
 "use client";
+import { createWorkspaceRows, WorkspaceSaveError } from "@/lib/workspace-create";
+import { useRecordDraft } from "@/components/RecordDrafts";
+import { validAmount } from "@/lib/record-amounts";
 import InvitationStatus from "@/components/InvitationStatus";
 import EmployeePermissions from "@/components/EmployeePermissions";
 import TeamAccess from "@/components/TeamAccess";
@@ -29,6 +32,7 @@ export default function EmployeesPage() {
   const [modal, setModal] = useState(false);
   const [editing, setEditing] = useState<Employee | null>(null);
   const [form, setForm] = useState<any>(empty);
+  const draft = useRecordDraft("employee",modal&&!editing,form);
   const [saveError,setSaveError]=useState("");
   const [saving, setSaving] = useState(false);
   const [delTarget, setDelTarget] = useState<Employee | null>(null);
@@ -56,7 +60,7 @@ export default function EmployeesPage() {
     setInviting(false);
   }
 
-  function openNew() { setSaveError(""); setEditing(null); setForm(empty); setModal(true); }
+  function openNew() { if(saveLock.current)return; setSaveError(""); setEditing(null); setForm(draft.restore({...empty,draftIds:[crypto.randomUUID()]})); setModal(true); }
   function openEdit(e: Employee) {
     setSaveError("");
     setEditing(e);
@@ -64,30 +68,40 @@ export default function EmployeesPage() {
     setModal(true);
   }
 
+  function closeForm() { if (!saveLock.current) setModal(false); }
+
   async function save() {
     if(saveLock.current)return;
     setSaveError("");
     if(!workspace||liveScope.current!==scope){setSaveError("Workspace changed. Reopen this form.");return;}
     if(!["owner","admin","manager"].includes(workspace.role)){setSaveError("You don't have permission to save this record.");return;}
     if(!form.name.trim()){setSaveError("Enter an employee name");return;}
+    if(!validAmount(Number(form.hourly_rate))){setSaveError("Enter a non-negative hourly rate with up to two decimal places.");return;}
     if(!form.working_start||!form.working_end||form.working_start>=form.working_end){setSaveError("Working start must precede working end");return;}
     saveLock.current=true;setSaving(true);
     try{
     const { data: { user } } = await supabase.auth.getUser();
     if(!user||user.id!==workspace.userId||liveScope.current!==scope){setSaveError("Session or workspace changed. Reopen the record.");return;}
-    const payload = { ...form, name:form.name.trim(), hourly_rate: Number(form.hourly_rate) || 0 };
+    const {email,phone,role,active,working_start,working_end} = form;
+    const payload = { name:form.name.trim(), email, phone, role, active, working_start, working_end, hourly_rate: Number(form.hourly_rate) };
     if (editing) {
       const {data,error}=await supabase.from("employees").update(payload).eq("business_id",workspace.id).eq("id",editing.id).select("id").maybeSingle();
       if(liveScope.current!==scope)return;
       if(error||!data)setSaveError(error?.message||"Employee changed or access unavailable. Refresh and try again.");
       else { setItems((p) => p.map((x) => (x.id === editing.id ? { ...x, ...payload } : x))); push("Employee updated"); setModal(false); }
     } else {
-      const { data, error } = await supabase.from("employees").insert({ ...payload, user_id: user.id,business_id:workspace.id }).select().single();
+      const ids = form.draftIds;
+      setForm({...form,attempted:true});
+      const [data] = await createWorkspaceRows(supabase, "employees", [
+        { ...payload,id:ids[0],user_id:user.id,business_id:workspace.id }
+      ],ids,!!form.attempted);
       if(liveScope.current!==scope)return;
-      if(error||!data)setSaveError(error?.message||"Could not confirm creation. Check Employees before retrying.");
-      else { setItems((p) => [data, ...p]); push("Employee added"); setModal(false); }
+      setItems(p=>[data,...p.filter(row=>row.id!==data.id)]);
+      draft.clear();push("Employee added");setModal(false);
     }
-    }catch{setSaveError("Could not confirm the save. Check Employees before retrying.");}finally{saveLock.current=false;setSaving(false);}
+    }catch(error){
+      if(liveScope.current===scope)setSaveError(error instanceof WorkspaceSaveError ? error.message : "Could not confirm the save. Check Employees before retrying.");
+    }finally{saveLock.current=false;setSaving(false);}
   }
 
   async function confirmDelete() {
@@ -162,7 +176,7 @@ export default function EmployeesPage() {
         <div className="card overflow-hidden">
           <ul className="divide-y divide-slate-100">
             {items.map((e) => (
-              <li key={e.id} className="p-4 flex items-center gap-3 group">
+              <li key={e.id} className="p-4 flex flex-wrap items-center gap-3 group">
                 <div className="w-9 h-9 rounded-full bg-brand-50 text-brand-700 grid place-items-center text-sm font-bold shrink-0">
                   {e.name[0]?.toUpperCase()}
                 </div>
@@ -174,9 +188,9 @@ export default function EmployeesPage() {
                   {e.email && <span className="flex items-center gap-1"><Mail className="h-3 w-3" />{e.email}</span>}
                   {e.phone && <span className="flex items-center gap-1"><Phone className="h-3 w-3" />{e.phone}</span>}
                 </div>
-                <div className="flex gap-1"><Link className="btn-secondary" href={"/jobs?employee="+encodeURIComponent(e.id)}>Jobs</Link>
-                  <button className="p-1.5 rounded hover:bg-slate-100" aria-label={"Edit "+e.name} onClick={() => openEdit(e)}><Pencil className="h-3.5 w-3.5" /></button>
-                  <button className="p-1.5 rounded hover:bg-red-50 text-red-600" onClick={() => setDelTarget(e)}><Trash2 className="h-3.5 w-3.5" /></button>
+                <div className="flex w-full justify-end sm:w-auto gap-1"><Link className="btn-secondary" href={"/jobs?employee="+encodeURIComponent(e.id)}>Jobs</Link>
+                  <button className="min-w-11 min-h-11 grid place-items-center rounded hover:bg-slate-100" aria-label={"Edit "+e.name} onClick={() => openEdit(e)}><Pencil className="h-3.5 w-3.5" /></button>
+                  <button className="min-w-11 min-h-11 grid place-items-center rounded hover:bg-red-50 text-red-600" aria-label={"Delete "+e.name} onClick={() => setDelTarget(e)}><Trash2 className="h-3.5 w-3.5" /></button>
                 </div>
               </li>
             ))}
@@ -184,20 +198,21 @@ export default function EmployeesPage() {
         </div>
       )}
 
-      <Modal error={saveError} open={modal} onClose={() => setModal(false)} title={editing ? "Edit employee" : "Add employee"}
-        footer={<><button className="btn-secondary" onClick={() => setModal(false)}>Cancel</button>
+      <Modal error={saveError} open={modal} onClose={closeForm} title={editing ? "Edit employee" : "Add employee"}
+        footer={<>{!editing&&<button className="btn-secondary" disabled={saving} onClick={()=>{draft.clear();setModal(false)}}>Discard draft</button>}<button className="btn-secondary" disabled={saving} onClick={closeForm}>{editing?"Cancel":"Keep draft & close"}</button>
           <button className="btn-primary fh-save-record" onClick={save} disabled={saving}>{saving ? "Saving..." : "Save"}</button></>}>
-        <div className="space-y-3" onChangeCapture={()=>setSaveError("")}>
+        <fieldset className="min-w-0 space-y-3" disabled={saving} onChangeCapture={()=>setSaveError("")}>
+          {!editing&&<p className="text-xs text-slate-500">Unfinished employee details stay in this session. Signing out or refreshing clears them.</p>}
           <div><label htmlFor="employee-name" className="label">Name *</label><input id="employee-name" required className="input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
           <div className="grid sm:grid-cols-2 gap-3"><label className="label">Working start<input className="input" type="time" value={form.working_start} onChange={e=>setForm({...form,working_start:e.target.value})}/></label><label className="label">Working end<input className="input" type="time" value={form.working_end} onChange={e=>setForm({...form,working_end:e.target.value})}/></label></div>
-          <div><label className="label">Email</label><input className="input" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></div>
-          <div><label className="label">Phone</label><input className="input" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></div>
+          <div><label className="label">Email</label><input className="input" type="email" aria-label="Email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></div>
+          <div><label className="label">Phone</label><input className="input" type="tel" aria-label="Phone" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></div>
           <div className="grid grid-cols-2 gap-3">
-            <div><label className="label">Role</label><input className="input" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })} /></div>
-            <div><label className="label">Hourly rate ({currency})</label><input className="input" type="number" step="0.01" value={form.hourly_rate} onChange={(e) => setForm({ ...form, hourly_rate: e.target.value })} /></div>
+            <div><label className="label">Role</label><input className="input" aria-label="Role" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })} /></div>
+            <div><label className="label">Hourly rate ({currency})</label><input className="input" type="number" min="0" inputMode="decimal" aria-label="Hourly rate" step="0.01" value={form.hourly_rate} onChange={(e) => setForm({ ...form, hourly_rate: e.target.value })} /></div>
           </div>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.active} onChange={(e) => setForm({ ...form, active: e.target.checked })} /> Active</label>
-        </div>
+        </fieldset>
       </Modal>
 
       <Confirm open={!!delTarget} onClose={() => setDelTarget(null)} onConfirm={confirmDelete} loading={deleting}

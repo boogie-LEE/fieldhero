@@ -1,4 +1,5 @@
 "use client";
+import { createWorkspaceRows, WorkspaceSaveError } from "@/lib/workspace-create";
 import { useEffect, useState,useRef } from "react";
 import Link from "next/link";
 import {useWorkspace} from "@/lib/use-workspace";
@@ -20,6 +21,9 @@ export default function CustomersPage() {
   const { push } = useToast();
   const role = useBusinessRole();
   const canManage = ["owner","admin","manager"].includes(role);
+  const scope = workspace ? [workspace.id,workspace.userId,role].join("/") : "";
+  const liveScope = useRef(scope);
+  liveScope.current = scope;
   const [loading, setLoading] = useState(true);
   const [items, setItems] = useState<Customer[]>([]);
   const [query, setQuery] = useState("");
@@ -35,6 +39,7 @@ export default function CustomersPage() {
   const [form, setForm] = useState<any>(empty);
   const draft=useRecordDraft("customer",modal&&!editing,form);
   const saveLock=useRef(false);
+  const [saveError,setSaveError]=useState("");
   const [saving, setSaving] = useState(false);
   const [delTarget, setDelTarget] = useState<Customer | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -59,44 +64,54 @@ export default function CustomersPage() {
   function reload(){setRevision(x=>x+1)}
 
   useEffect(()=>{const create=()=>{if(canManage)openNew();else push("Add a customer or check your workspace permissions first.","error")};window.addEventListener("fh-create-record",create);return()=>window.removeEventListener("fh-create-record",create)},[canManage,push]);
-  function openNew() { setEditing(null); setForm(draft.restore({...empty})); setModal(true); }
+  function openNew() { if(saveLock.current)return; setSaveError(""); setEditing(null); setForm(draft.restore({...empty, draftIds:[crypto.randomUUID()]})); setModal(true); }
   useEffect(()=>{if(canManage&&new URLSearchParams(window.location.search).get("new")==="1")openNew()},[canManage]);
   function openEdit(c: Customer) {
+    setSaveError("");
     setEditing(c);
     setForm({ name: c.name, email: c.email || "", phone: c.phone || "", address: c.address || "", notes: c.notes || "",whatsapp_opt_in:!!c.whatsapp_opt_in });
     setModal(true);
   }
 
+  function closeForm() { if (!saveLock.current) setModal(false); }
+
   async function save() {
-    if(!workspace||!canManage)return;
-    if(!String(form.name||"").trim()){push("Enter a customer name","error");return;}
+    if(!workspace||!canManage||liveScope.current!==scope)return;
+    setSaveError("");
+    if(!String(form.name||"").trim()){setSaveError("Enter a customer name");return;}
     if(saveLock.current)return;
     saveLock.current=true;
     setSaving(true);
     try {
       const {data:{user}}=await supabase.auth.getUser();
-      if(!user || user.id!==workspace.userId){
-        push("Session changed. Reopen the record.","error");
+      if(!user || user.id!==workspace.userId || liveScope.current!==scope){
+        setSaveError("Session changed. Reopen the record.");
         return;
       }
-      const payload={...form,name:form.name.trim()};
-      const table=supabase.from("customers");
-      const write=editing
-        ? table.update(payload).eq("business_id",workspace.id).eq("id",editing.id)
-        : table.insert({...payload,user_id:user.id,business_id:workspace.id});
-      const {data,error}=await write.select("id").maybeSingle();
-      if(error || !data?.id || (editing && data.id!==editing.id)){
-        push("Could not confirm the save. Check Customers before retrying.","error");
-        return;
-      }
-      if(!editing){
+      const {email,phone,address,notes,whatsapp_opt_in}=form;
+      const payload={name:form.name.trim(),email,phone,address,notes,whatsapp_opt_in};
+      if(editing){
+        const {data,error}=await supabase.from("customers").update(payload)
+          .eq("business_id",workspace.id).eq("id",editing.id).select("id").maybeSingle();
+        if(liveScope.current!==scope)return;
+        if(error || data?.id!==editing.id){
+          setSaveError("Could not confirm the save. Check Customers before retrying.");
+          return;
+        }
+      }else{
+        const ids = form.draftIds;
+        setForm({...form,attempted:true});
+        await createWorkspaceRows(supabase,"customers",[
+          {...payload,id:ids[0],user_id:user.id,business_id:workspace.id}
+        ],ids,!!form.attempted);
+        if(liveScope.current!==scope)return;
         setQuery("");setSearch("");setPage(0);setRecordFilter("");draft.clear();
       }
       reload();
       push(editing?"Customer updated":"Customer added");
       setModal(false);
-    } catch {
-      push("Could not confirm the save. Check Customers before retrying.","error");
+    } catch(error) {
+      if(liveScope.current===scope)setSaveError(error instanceof WorkspaceSaveError ? error.message : "Could not confirm the save. Check Customers before retrying.");
     } finally {
       saveLock.current=false;
       setSaving(false);
@@ -154,8 +169,8 @@ export default function CustomersPage() {
                   {c.name[0]?.toUpperCase()}
                 </div>
                 {canManage&&<div className="flex gap-1">
-                  <button className="p-1.5 rounded hover:bg-slate-100" aria-label={"Edit "+c.name} onClick={() => openEdit(c)}><Pencil className="h-3.5 w-3.5" /></button>
-                  <button className="p-1.5 rounded hover:bg-red-50 text-red-600" aria-label={"Delete "+c.name} onClick={() => setDelTarget(c)}><Trash2 className="h-3.5 w-3.5" /></button>
+                  <button className="min-w-11 min-h-11 grid place-items-center rounded hover:bg-slate-100" aria-label={"Edit "+c.name} onClick={() => openEdit(c)}><Pencil className="h-3.5 w-3.5" /></button>
+                  <button className="min-w-11 min-h-11 grid place-items-center rounded hover:bg-red-50 text-red-600" aria-label={"Delete "+c.name} onClick={() => setDelTarget(c)}><Trash2 className="h-3.5 w-3.5" /></button>
                 </div>}
               </div>
               <p className="font-semibold mt-3 truncate">{c.name}</p>
@@ -170,17 +185,17 @@ export default function CustomersPage() {
       )}
 
       {!loading&&!issue&&count>pageSize&&<nav aria-label="Customer list pages" className="flex items-center justify-between gap-3"><button className="btn-secondary" disabled={page===0} onClick={()=>setPage(p=>p-1)}>Previous</button><span className="text-sm">{page*pageSize+1}–{Math.min(count,(page+1)*pageSize)} of {count}</span><button className="btn-secondary" disabled={(page+1)*pageSize>=count} onClick={()=>setPage(p=>p+1)}>Next</button></nav>}
-      {canManage && <Modal open={modal} onClose={() => setModal(false)} title={editing ? "Edit customer" : "Add customer"}
-        footer={<>{!editing&&<button className="btn-secondary" disabled={saving} onClick={()=>{draft.clear();setModal(false)}}>Discard draft</button>}<button className="btn-secondary" onClick={() => setModal(false)}>{editing?"Cancel":"Keep draft & close"}</button>
+      {canManage && <Modal error={saveError} open={modal} onClose={closeForm} title={editing ? "Edit customer" : "Add customer"}
+        footer={<>{!editing&&<button className="btn-secondary" disabled={saving} onClick={()=>{draft.clear();setModal(false)}}>Discard draft</button>}<button className="btn-secondary" disabled={saving} onClick={closeForm}>{editing?"Cancel":"Keep draft & close"}</button>
           <button className="btn-primary" onClick={save} disabled={saving || !form.name}>{saving ? "Saving..." : editing ? "Save changes" : "Add customer"}</button></>}>
-        <div className="space-y-3">
+        <fieldset className="min-w-0 space-y-3" disabled={saving} onChangeCapture={()=>setSaveError("")}>
           {!editing&&<p className="text-xs text-slate-500">Unfinished new customer details stay in this open session only. Signing out or refreshing clears them.</p>}
           <label className="flex gap-2 items-start text-sm"><input type="checkbox" checked={!!form.whatsapp_opt_in} onChange={e=>setForm({...form,whatsapp_opt_in:e.target.checked})}/> Customer has agreed to receive service updates and reminders on WhatsApp. Uncheck if they opt out.</label><div><label htmlFor="customer-name" className="label">Name *</label><input id="customer-name" className="input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
-          <div><label className="label">Email</label><input className="input" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></div>
-          <div><label className="label">Phone</label><input className="input" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></div>
-          <div><label className="label">Address</label><input className="input" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} /></div>
-          <div><label className="label">Notes</label><textarea className="input" rows={3} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></div>
-        </div>
+          <div><label className="label">Email</label><input className="input" type="email" aria-label="Email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></div>
+          <div><label className="label">Phone</label><input className="input" type="tel" aria-label="Phone" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></div>
+          <div><label className="label">Address</label><input className="input" aria-label="Address" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} /></div>
+          <div><label className="label">Notes</label><textarea className="input" rows={3} aria-label="Notes" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></div>
+        </fieldset>
       </Modal>}
 
       {canManage && <Confirm open={!!delTarget} onClose={() => setDelTarget(null)} onConfirm={confirmDelete} loading={deleting}

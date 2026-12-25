@@ -146,6 +146,7 @@ const counts=async()=>fetch(fixture+"/__counts").then(r=>r.json());
  console.log("Fictional owner report reconciliation and related finance navigation passed.");
  await page.goto(base+"/subscriptions");await page.getByRole("heading",{name:"Permanent owner testing access"}).waitFor({timeout:15000});assert.equal(await page.getByRole("button",{name:"Subscribe via Paystack"}).count(),0);assert.equal(await page.getByText("Your free trial has ended.",{exact:false}).count(),0);
  console.log("Fictional founder entitlement displays permanent access without checkout or expiry.");
+ await require("./workspace-save-mobile.cjs")(page,base,fixture);
  await require("./financial-mobile.cjs")(page,base,fixture);
  await require("./subscription-mobile.cjs")(page,base,fixture);
  await require("./offline-assistant-browser.cjs")(browser,page,base,fixture);
