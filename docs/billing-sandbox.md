@@ -1,6 +1,27 @@
 # FieldHero beta billing verification
 
-This operator-only exercise runs in the isolated beta project. It uses three fictional workspaces in the private billing_sandbox schema. It never signs in a pilot user, opens the pilot window, or changes a business in the public schema. The current scope covers initial checkout and the first verified paid period. It does not certify production, renewals or cancellation.
+This operator-only exercise runs in the isolated beta project. It uses three fictional workspaces in the private billing_sandbox schema. It never signs in a pilot user, opens the pilot window, or changes a business in the public schema. The test service reconciles initial payments, paid and failed invoices, non-renewal and cancellation. Test outcomes alone cannot certify production.
+
+## Checking renewals and cancellation
+
+For a fresh recovery install the original beta schema first, then apply [the beta-only lifecycle migration](sandbox-lifecycle.sql) in one transaction. Keep these scripts out of the production migration path. Test the empty recovery copy with [the rollback-only checks](../tests/sandbox-lifecycle.sql) before reloading records. Do not run the fixtures against the active project.
+
+The service verifies the raw signed event before resolving a paid test subscription. It checks the provider subscription again, including test domain, monthly plan, amount, currency and synthetic customer. For a paid invoice it also verifies the transaction with Paystack. Only a new payment can extend access. The original period stays on the checkout row and each verified new invoice receives a separate ledger row. A failed invoice leaves the paid date alone.
+
+Compare the provider test dashboard, a successful webhook delivery and the following read-only check. Keep private credentials and event payloads out of reports.
+
+```postgresql
+select w.tier, (public.sandbox_access(w.tier) - 'business_id') as access,
+  (select count(*) from billing_sandbox.renewals r
+   join billing_sandbox.checkouts c using(subscription_code)
+   where c.workspace_id=w.id) as recorded_renewals
+from billing_sandbox.workspaces w order by w.amount;
+```
+
+- A stop request should change billing status to non-renewing while access continues through the existing paid date.
+- At expiry verify that the plan is null, all access flags are false and the provider confirms the final cancellation. An expired period without the disable event needs follow-up.
+- For a successful renewal confirm one additional ledger entry and compare the new period to Paystack. Duplicate notifications must leave both unchanged.
+- If events are missing, reconcile delivery and subscription status directly with Paystack. Do not manually extend access.
 
 ## Deployment
 
