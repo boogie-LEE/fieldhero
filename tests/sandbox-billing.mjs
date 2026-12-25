@@ -19,14 +19,22 @@ function fixture(tier="starter",env={},mutate=()=>{}){
    plan_object:plan,metadata:{business_id:"fixture",purpose:"fieldhero_sandbox",tier},authorization:{authorization_code:"fixture"}};
  const sub={plan,customer:t.customer,authorization:t.authorization,domain:"test",createdAt:t.paid_at,subscription_code:"SUB_fixture",
    next_payment_date:new Date(Date.now()+30*86400000).toISOString(),status:"active",amount:t.amount};
- const list=[sub],calls=[],settled=[],initialized=[];
- mutate({a,t,sub,plan,list});
+ const list=[sub],calls=[],settled=[],initialized=[],changes=[];
+ const renewal={...t,reference:"renewal-"+tier};
+ const subscription={...a,initial_ref:ref,current:true,period_end:t.paid_at};
+ mutate({a,t,sub,plan,list,renewal,subscription});
  const send=async(input,opts)=>{
    const path=new URL(input).pathname,body=opts.body&&JSON.parse(opts.body);
    calls.push(path);
    if(input.startsWith(project+"/rest/v1/rpc/sandbox_")){
      assert.equal(opts.headers.Authorization,"Bearer "+service);
      if(path.endsWith("reserve")||path.endsWith("checkout"))return Response.json(a);
+     if(path.endsWith("subscription"))return Response.json(subscription);
+     if(path.endsWith("record_event")){
+       if(changes.some(c=>c.p_kind===body.p_kind&&c.p_reference===body.p_reference))return Response.json(false);
+       changes.push(body);
+       return Response.json(true);
+     }
      if(path.endsWith("settle")){
        settled.push(body);
        a.state=body.p_status==="success"?"paid":"failed";
@@ -40,6 +48,7 @@ function fixture(tier="starter",env={},mutate=()=>{}){
      initialized.push(body);
      return Response.json({status:true,data:{reference:ref,authorization_url:"https://checkout.paystack.com/test"}});
    }
+   if(path==="/transaction/verify/renewal-"+tier)return Response.json({status:true,data:renewal});
    if(path==="/transaction/verify/"+ref)return Response.json({status:true,data:t});
    if(path==="/subscription")return Response.json({status:true,data:list});
    if(path==="/subscription/SUB_fixture")return Response.json({status:true,data:sub});
@@ -50,7 +59,8 @@ function fixture(tier="starter",env={},mutate=()=>{}){
  const event={event:"charge.success",data:{domain:"test",reference:ref}};
  const hook=()=>post(event,{"x-paystack-signature":signature(key,JSON.stringify(event))},"/webhook");
  const callback=()=>handle(new Request(url+"/callback?reference="+ref));
- return {handle,post,hook,callback,event,calls,settled,initialized};
+ const notify=(event,data)=>post({event,data},{"x-paystack-signature":signature(key,JSON.stringify({event,data}))},"/webhook");
+ return {handle,post,hook,callback,event,calls,settled,initialized,changes,notify,sub,renewal};
 }
 for(const [tier,amount] of Object.entries(prices)){
  test(tier+" initializes once at the expected test price and reconciles signed webhook and callback",async()=>{
@@ -145,4 +155,60 @@ test("a failed transaction never sends an activation",async()=>{
  const f=fixture("starter",{},({t})=>t.status="failed");
  assert.equal((await (await f.callback()).json()).verified,false);
  assert.equal(f.settled.length,1);assert.equal(f.settled[0].p_status,"failed");assert.equal(f.settled[0].p_end,null);
+});
+
+for(const [tier,amount] of Object.entries(prices)){
+ test(tier+" verifies renewals independently and preserves paid time on cancellation",async()=>{
+   const f=fixture(tier);
+   const code={domain:"test",subscription_code:f.sub.subscription_code};
+   const bill={domain:"test",invoice_code:"INV_fixture",subscription:code,amount,paid:true,status:"success",
+     transaction:{reference:f.renewal.reference}};
+   const event=async()=>f.notify("invoice.update",bill);
+   assert.deepEqual(await (await event()).json(),{received:true,changed:true});
+   assert.equal((await (await event()).json()).changed,false);
+   assert.equal(f.changes.length,1);
+   assert.equal(f.changes[0].p_end,f.sub.next_payment_date);
+   assert.equal(f.changes[0].p_amount,amount);
+   assert.ok(f.calls.includes("/transaction/verify/renewal-"+tier));
+   assert.equal((await f.notify("subscription.not_renew",code)).status,503);
+   f.sub.status="non-renewing";
+   assert.equal((await f.notify("subscription.not_renew",code)).status,200);
+   assert.equal((await f.notify("subscription.disable",code)).status,503);
+   f.sub.status="cancelled";
+   assert.equal((await f.notify("subscription.disable",code)).status,200);
+   assert.deepEqual(f.changes.map(r=>r.p_kind),["renewed","non-renewing","cancelled"]);
+   assert.ok(f.changes.slice(1).every(c=>c.p_end===null));
+   assert.equal(f.settled.length,0);
+ });
+}
+test("a failed invoice never grants time or rolls back a recovered subscription",async()=>{
+ const f=fixture();
+ const bill={domain:"test",invoice_code:"INV_failure",subscription:{subscription_code:f.sub.subscription_code},updatedAt:new Date().toISOString()};
+ f.sub.status="attention";
+ assert.equal((await f.notify("invoice.payment_failed",bill)).status,200);
+ assert.equal(f.changes[0].p_kind,"failed");
+ assert.equal(f.changes[0].p_end,null);
+ f.sub.status="active";
+ assert.equal((await (await f.notify("invoice.payment_failed",bill)).json()).ignored,true);
+ assert.equal(f.changes.length,1);
+});
+test("only matching signed test events, subscriptions and transactions can renew",async()=>{
+ const bill={domain:"test",invoice_code:"INV_fixture",subscription:{subscription_code:"SUB_fixture"},
+   amount:19900,paid:true,status:"success",transaction:{reference:"renewal-starter"}};
+ for(const change of [
+   ({sub})=>sub.domain="live",({sub})=>sub.amount=49900,({sub})=>sub.plan.interval="weekly",
+   ({sub})=>sub.customer.email="wrong",({subscription})=>subscription.current=false,
+   ({renewal})=>renewal.status="failed",({renewal})=>renewal.reference="different",
+   ({renewal})=>renewal.domain="live",({renewal})=>renewal.amount=99900,
+   ({renewal})=>renewal.customer={customer_code:"CUS_other"},({renewal})=>renewal.currency="USD"
+ ]){
+   const f=fixture("starter",{},change);
+   await f.notify("invoice.update",bill);
+   assert.equal(f.changes.length,0);assert.equal(f.settled.length,0);
+ }
+ const f=fixture();
+ assert.equal((await f.notify("invoice.update",{...bill,domain:"live"})).status,400);
+ assert.equal((await f.post({event:"invoice.update",data:bill},{},"/webhook")).status,401);
+ await f.notify("invoice.update",{...bill,transaction:{reference:ref}});
+ assert.equal(f.changes.length,0);
 });

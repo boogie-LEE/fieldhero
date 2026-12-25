@@ -119,6 +119,56 @@ export function handler(env:Env,send:typeof fetch){
    const applied=await rpc("settle",{...args,p_subscription:code,p_paid_at:t.paid_at,p_end:sub.next_payment_date});
    return reply({verified:true,duplicate:!applied});
  }
+ // Lifecycle events never reuse initial checkout activation. A signed notification
+ // identifies the subscription. Paystack's current test records decide the change.
+ async function lifecycle(event:string,d:any){
+   if(!["subscription.not_renew","subscription.disable","invoice.payment_failed","invoice.update"].includes(event))
+     return reply({ignored:true});
+   if(d?.domain!==undefined&&d.domain!=="test")return reply({error:"Test events only"},400);
+   const invoice=event.startsWith("invoice.");
+   const code=invoice?d?.subscription?.subscription_code:d?.subscription_code;
+   if(typeof code!=="string"||!/^SUB_[A-Za-z0-9]+$/.test(code))return reply({ignored:true});
+   const a=await rpc("subscription",{p_code:code});
+   if(!a||!a.current)return reply({ignored:true});
+   const sub=await gateway("/subscription/"+code);
+   if(!validTier(a.plan)||a.amount!==prices[a.plan as Tier]||sub?.domain!=="test"||sub.subscription_code!==code||
+      sub.customer?.email?.toLowerCase()!==emailFor(a.business_id)||!/^CUS_[A-Za-z0-9]+$/.test(sub.customer?.customer_code)||
+      sub.plan?.plan_code!==a.provider_plan||sub.plan?.currency!=="ZAR"||sub.plan?.interval!=="monthly"||
+      Number(sub.amount)!==a.amount||Number(sub.plan?.amount)!==a.amount)
+     throw Error("Sandbox subscription mismatch");
+   const record=async(kind:string,time:string|null=null,ref:string|null=null,end:string|null=null)=>{
+     const changed=await rpc("record_event",{p_code:code,p_workspace:a.business_id,p_plan:a.provider_plan,p_amount:a.amount,
+       p_domain:sub.domain,p_currency:sub.plan.currency,p_kind:kind,p_reference:ref,
+       p_invoice:invoice?d.invoice_code:null,p_time:time,p_end:end});
+     return reply({received:true,changed});
+   };
+   if(!invoice){
+     if(sub.status==="cancelled"||sub.status==="complete")return await record("cancelled");
+     if(sub.status==="non-renewing"&&event==="subscription.not_renew")return await record("non-renewing");
+     return reply({error:"Awaiting provider cancellation status"},503);
+   }
+   if(event==="invoice.payment_failed"){
+     if(sub.status!=="attention")return reply({ignored:true});
+     const when=d.updatedAt||d.updated_at||d.createdAt||d.created_at||d.period_start;
+     if(typeof when!=="string"||!Number.isFinite(Date.parse(when)))throw Error("Invalid failure time");
+     return await record("failed",when);
+   }
+   if(d.paid!==true||d.status!=="success")return reply({ignored:true});
+   const ref=d.transaction?.reference;
+   if(ref===a.initial_ref)return reply({ignored:true});
+   if(typeof ref!=="string"||!/^[A-Za-z0-9.=_-]{1,150}$/.test(ref)||ref.startsWith("fh-test-")||
+      !/^INV_[A-Za-z0-9]+$/.test(d.invoice_code)||Number(d.amount)!==a.amount)throw Error("Invalid invoice");
+   const t=await gateway("/transaction/verify/"+encodeURIComponent(ref));
+   if(t?.domain!=="test"||t.status!=="success"||t.reference!==ref||t.currency!=="ZAR"||Number(t.amount)!==a.amount||
+      t.customer?.customer_code!==sub.customer.customer_code||t.customer?.email?.toLowerCase()!==emailFor(a.business_id)||
+      (t.plan_object?.plan_code&&t.plan_object.plan_code!==a.provider_plan)||!Number.isFinite(Date.parse(t.paid_at)))
+     throw Error("Renewal transaction mismatch");
+   if(!Number.isFinite(Date.parse(sub.next_payment_date))||sub.status!=="active"){
+     if(Date.parse(t.paid_at)<Date.parse(a.period_end)-86400000)return reply({ignored:true});
+     throw Error("Awaiting provider period");
+   }
+   return await record("renewed",t.paid_at,ref,sub.next_payment_date);
+ }
  return async function handle(req:Request):Promise<Response>{
    const url=new URL(req.url);
    const path=url.pathname.split("/").pop();
@@ -139,7 +189,8 @@ export function handler(env:Env,send:typeof fetch){
        if(raw.length>131072)return reply({error:"Too large"},413);
        if(!await signed(req.headers,raw,key,signing))return reply({error:"Invalid signature"},401);
        const e=JSON.parse(new TextDecoder().decode(raw));
-       if(e.event!=="charge.success"||!validRef(e.data?.reference))return reply({ignored:true});
+       if(e.event!=="charge.success")return await lifecycle(e.event,e.data);
+       if(!validRef(e.data?.reference))return reply({ignored:true});
        if(e.data.domain!=="test")return reply({error:"Test events only"},400);
        return await verify(e.data.reference);
      }
