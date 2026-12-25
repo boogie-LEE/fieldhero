@@ -57,7 +57,11 @@ const server=http.createServer(async(req,res)=>{
    if(!manager||u.searchParams.get("business_id")!=="eq."+business||u.searchParams.get("id")!=="eq."+job||!["before_photo_url","after_photo_url"].includes(field)||!pictures.has(body[field]))return send({},403);
    jobs[0][field]=body[field];return send([{id:job}]);
  }
- if(path==="/rest/v1/jobs"&&req.method==="POST"){if(!manager||!Array.isArray(body)||body.length<2||body.length>12||body.some(x=>x.business_id!==business||x.user_id!==owner||x.customer_id!==customer||x.assigned_employee_id!==null||x.actual_hours!==0||x.status!=="scheduled"||x.auto_invoice!==false))return send({message:"Invalid fictional repeat series"},403);const created=body.map(x=>({...x,id:randomUUID(),created_at:new Date().toISOString(),approval_status:"pending"}));jobs.push(...created);return send(created,201);}
+ if(path==="/rest/v1/jobs"&&req.method==="POST"){if(!manager||!Array.isArray(body)||body.length<2||body.length>12||body.some(x=>x.business_id!==business||x.user_id!==owner||x.customer_id!==customer||x.assigned_employee_id!==null||x.actual_hours!==0||x.status!=="scheduled"||x.auto_invoice!==false))return send({message:"Invalid fictional repeat series"},403);
+   if(body.some(x=>!x.id||jobs.some(j=>j.id===x.id))||new Set(body.map(x=>x.id)).size!==body.length)return send({message:"Missing or duplicate job ID",code:"23505"},409);
+   const created=body.map(x=>({...x,created_at:new Date().toISOString(),approval_status:"pending"}));
+   jobs.push(...created);return send(created,201);
+ }
  if(path==="/rest/v1/invoices"&&req.method==="PATCH"){
    if(!manager||u.searchParams.get("business_id")!=="eq."+business||u.searchParams.get("id")!=="eq."+invoice.id||u.searchParams.get("total")!=="eq.100"||u.searchParams.get("amount_paid")!=="eq.0")return send({message:"Unscoped or stale fictional invoice update"},400);
    // Simulate RLS/concurrent deletion: successful request, zero rows affected.
