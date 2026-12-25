@@ -92,8 +92,8 @@ module.exports=async function workspaceSaveMobile(page,base,fixture){
         await dialog.getByLabel("Date",{exact:true}).fill("2027-01-31");
         await dialog.getByLabel("Repeat frequency").selectOption("monthly");
         await dialog.getByLabel("Number of jobs",{exact:true}).fill("3");
-        assert(await dialog.getByLabel("Assigned employee").isDisabled());
-        assert(await dialog.getByLabel("Actual hours").isDisabled());
+        assert(await dialog.getByLabel("Assigned employee",{exact:true}).isDisabled());
+        assert(await dialog.getByLabel("Actual hours",{exact:true}).isDisabled());
         page.once("dialog",d=>d.accept());
       }
       assert(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1),kind+" form is too wide at 320px");
