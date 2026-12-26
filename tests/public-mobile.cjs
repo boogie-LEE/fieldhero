@@ -17,10 +17,24 @@ module.exports=async function verifyPublicMobile(browser,base,profiles=["iPhone 
       await input.waitFor();
       const title="DeviceFixture"+"a".repeat(73);
       await input.tap();
+      await input.fill("   ");
+      assert(await input.evaluate(el=>el.validity.patternMismatch),device+" must reject whitespace-only titles");
       await input.fill(title);
       await page.getByRole("button",{name:"Add sample job"}).tap();
       await page.getByText(title,{exact:true}).waitFor();
+      const status=page.getByLabel("Status for "+title,{exact:true});
+      await page.waitForFunction(()=>document.activeElement?.tagName==="SELECT");
+      assert(await status.evaluate(el=>{
+        const rect=el.getBoundingClientRect();
+        return document.activeElement===el && rect.top>=0 && rect.bottom<=innerHeight;
+      }),device+" new job status should be visible and focused");
       await widthCheck("job title");
+      const completed=page.locator("section").filter({has:page.getByText("Completed",{exact:true})}).locator("strong");
+      assert.equal(await status.inputValue(),"scheduled");
+      await status.selectOption("in-progress");
+      assert.equal(await completed.innerText(),"1");
+      await status.selectOption("completed");
+      assert.equal(await completed.innerText(),"2");
       await page.getByRole("button",{name:/^customers$/i}).tap();
       await page.getByText("Sample Workshop",{exact:true}).waitFor();
       await page.getByRole("button",{name:/^invoices$/i}).tap();
@@ -31,10 +45,13 @@ module.exports=async function verifyPublicMobile(browser,base,profiles=["iPhone 
       await page.getByRole("button",{name:/^jobs$/i}).tap();
       await page.getByText(title,{exact:true}).waitFor();
       assert.equal(await page.getByText(title,{exact:true}).count(),1);
+      assert.equal(await status.inputValue(),"completed");
       await page.setViewportSize({width,height});
       await widthCheck("jobs portrait");
       await page.getByRole("button",{name:"Reset demo"}).tap();
       await page.getByText(title,{exact:true}).waitFor({state:"detached"});
+      assert.equal(await completed.innerText(),"1");
+      assert.equal(await page.locator("select").count(),3);
       for(const route of ["terms","privacy","paia"]){
         const response=await page.goto(base+"/"+route);
         assert.equal(response.status(),200);
