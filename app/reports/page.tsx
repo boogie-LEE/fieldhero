@@ -137,12 +137,14 @@ export default function ReportsPage() {
       ]);
       if (request.current !== controller) return;
       signal.throwIfAborted();
-      if (current.invoices.some((visible, i) => {
-        const fresh = rows[i];
-        return !fresh || fresh.id !== visible.id || fresh.invoice_number !== visible.invoice_number ||
-          fresh.status !== visible.status || fresh.created_at !== visible.created_at ||
-          fresh.total !== visible.total || fresh.amount_paid !== visible.amount_paid;
-      })) throw new ReportChanged();
+      const completeDetails = rows.length === summary.invoice_count && quotes.length === summary.quote_count &&
+        jobs.length === summary.job_count && current.invoices.every((visible, i) => {
+          const fresh = rows[i];
+          return fresh && fresh.id === visible.id && fresh.invoice_number === visible.invoice_number &&
+            fresh.status === visible.status && fresh.created_at === visible.created_at &&
+            fresh.total === visible.total && fresh.amount_paid === visible.amount_paid;
+        });
+      if (!completeDetails) throw new ReportChanged();
       const csv = reportCsv(summary, rows, quotes, jobs);
       const url = URL.createObjectURL(new Blob([csv], {type:"text/csv;charset=utf-8;"}));
       const link = document.createElement("a");
