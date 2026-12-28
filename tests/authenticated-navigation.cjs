@@ -140,6 +140,7 @@ const counts=async()=>fetch(fixture+"/__counts").then(r=>r.json());
    assert(from.y+from.height<to.y && to.y+to.height<update.y && from.height===to.height);
  }
  await dateStyle.evaluate(el=>el.remove());
+ await require("./report-mobile.cjs")(page,base,fixture,true);
  console.log("Report date alignment passed at 320, 375 and 390px.");
  await page.setViewportSize({width:1440,height:900});
  assert(await page.getByRole("navigation",{name:"Related workspace tools"}).getByRole("link",{name:"Business analytics"}).isVisible());

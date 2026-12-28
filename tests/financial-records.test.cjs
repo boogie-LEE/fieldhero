@@ -122,3 +122,61 @@ test("printed and downloadable documents retain the same rounding and full refer
   assert(printed.includes("RoundingZAR -0.01"));
   assert(printed.includes("TotalZAR 0.01"));
 });
+
+const { validSummary, matchInvoices, reportCsv, reportDate, collectRows, ReportChanged } = load("report-data");
+const stamp = "2026-12-26T22:30:00Z";
+const inv = {id:"inv", invoice_number:"INV-1", status:"partial", created_at:stamp, total:0.30, amount_paid:0.10};
+const quote = {id:"quote", quote_number:'  =X,"sample"', status:"draft", created_at:stamp, total:10};
+const job = {id:"job", title:"Service pump", status:"in-progress", created_at:stamp};
+const report = {invoice_count:1, invoiced:0.30, received:0.10, outstanding:0.20, quote_count:1, quoted:10,
+  job_count:1, active_jobs:1, completed_jobs:0, affected_invoices:1, recorded_payments:-5, expenses:1,
+  materials:3, reconciliation_absolute:1, reconciliation_net:-1, estimated_revenue:99.995};
+
+test("report uses South African times, exact payment cents and escaped CSV fields",()=>{
+  assert.match(reportDate(stamp),/^27 /);
+  assert.match(reportDate("2026-12-26T21:59:59Z"),/^26 /);
+  assert.equal(validSummary(report),true);
+  const csv=reportCsv(report,[inv],[quote],[job]);
+  assert(csv.includes('"0.30","0.10","0.20"'));
+  assert(csv.includes("'  =X,"+'""sample""'));
+  assert.equal(csv.split("\r\n").length,4);
+});
+
+test("equal record counts cannot hide changed payments, quote values, job status or invalid amounts",()=>{
+  for(const change of [{total:1},{amount_paid:0},{status:"draft"},{status:"void"},{status:"cancelled"},
+    {amount_paid:null},{amount_paid:0.101},{total:NaN},{amount_paid:Infinity}]) {
+    assert.throws(()=>reportCsv(report,[{...inv,...change}],[quote],[job]),ReportChanged);
+  }
+  assert.throws(()=>reportCsv(report,[inv],[{...quote,total:20}],[job]),ReportChanged);
+  assert.throws(()=>reportCsv(report,[inv],[quote],[{...job,status:"completed"}]),ReportChanged);
+  assert.equal(validSummary({...report, recorded_payments:null}),false);
+  assert.equal(validSummary({...report, invoice_count:1.5}),false);
+  assert.equal(matchInvoices([inv,inv],{...report,invoice_count:2,invoiced:0.6,received:0.2,outstanding:0.4}),false);
+  assert.equal(matchInvoices([{...inv,amount_paid:0.4}],{...report,received:0.4,outstanding:0}),true);
+});
+
+test("complete report export reads beyond a clipped response without dropping or duplicating rows",async()=>{
+  const source=Array.from({length:1201},(_,i)=>({...inv,id:String(i),invoice_number:"INV-"+i}));
+  const calls=[];
+  const rows=await collectRows(source.length, async(from,to)=>{
+    calls.push(from);
+    assert(to-from===499);
+    return {data:source.slice(from,from+225),count:source.length,error:null};
+  },new AbortController().signal);
+  assert.deepEqual(calls,[0,225,450,675,900,1125]);
+  assert.deepEqual(rows,source);
+  const csv=reportCsv({...report,invoice_count:1201,invoiced:360.30,received:120.10,outstanding:240.20},rows,[quote],[job]);
+  assert.equal(csv.split("\r\n").length,1204);
+  assert(csv.includes('"INV-1200"'));
+  assert.deepEqual(await collectRows(0,async()=>({count:0,data:[],error:null}),new AbortController().signal),[]);
+});
+
+test("broken pages, count changes and cancelled requests cannot produce a partial export",async()=>{
+  for(const next of [{data:[]},{data:[inv]},{count:3},{count:null},{error:{message:"lost"}}]){
+    const get=async offset=>({data:[inv],count:2,error:null,...(offset?next:{})});
+    await assert.rejects(collectRows(2,get,new AbortController().signal));
+  }
+  const ctrl=new AbortController();let calls=0;
+  await assert.rejects(collectRows(2,async()=>{calls++;ctrl.abort();return {data:[inv],count:2,error:null}},ctrl.signal),{name:"AbortError"});
+  assert.equal(calls,1);
+});
