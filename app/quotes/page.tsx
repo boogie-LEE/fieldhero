@@ -1,4 +1,5 @@
 "use client";
+import {whatsappLink} from "@/lib/whatsapp";
 import {lineSubtotal,taxOn,plusTax,validAmount} from "@/lib/record-amounts";
 import { useEffect, useState, useRef, useMemo } from "react";
 import {useWorkspace} from "@/lib/use-workspace";
@@ -51,7 +52,7 @@ export default function QuotesPage() {
     setLoading(true);setLoadError("");
     const [q, c] = await Promise.all([
       (recordFilter?supabase.from("quotes").select("*").eq("business_id",workspace.id).eq("id",recordFilter):supabase.from("quotes").select("*").eq("business_id",workspace.id)).order("created_at", { ascending: false }),
-      supabase.from("customers").select("id,user_id,business_id,name,email,created_at").eq("business_id",workspace.id).order("name"),
+      supabase.from("customers").select("id,user_id,business_id,name,email,phone,whatsapp_opt_in,created_at").eq("business_id",workspace.id).order("name"),
     ]);
     if(sequence!==requestSequence.current||liveScope.current!==scope)return;
     if(q.error||c.error){setLoadError("Unable to load quotes. Please retry.");setLoading(false);return;}
@@ -209,6 +210,7 @@ export default function QuotesPage() {
           <ul className="divide-y divide-slate-100">
             {items.map((q) => {
               const c = customerById.get(q.customer_id);
+              const share=c&&whatsappLink(c.phone,!!c.whatsapp_opt_in,"Quotation "+q.quote_number+" · "+money(q.total,currency)+" · Valid until "+formatDate(q.valid_until));
               return (
                 <li key={q.id} className="p-4 flex flex-wrap items-center gap-3">
                   <div className="flex-1 min-w-0">
@@ -222,6 +224,7 @@ export default function QuotesPage() {
                   <div className="flex flex-wrap gap-1">
                     <button className="btn-secondary" onClick={async () => { const popup = window.open("", "_blank", "width=850,height=900"); if (!popup) { push("Allow popups to print this document", "error"); return; } popup.opener=null; const { data } = await supabase.from("businesses").select("name,email,phone,address,logo_url,bank_details").eq("id", q.business_id).maybeSingle(); if (!data) { popup.close(); push("Business details unavailable", "error"); return; } if (!printDocument({title:"Quotation", reference:q.quote_number || "", customer:c?.name || "", business:data.name, logo:data.logo_url||undefined, bankDetails:data.bank_details||undefined, contact:[data.email,data.phone].filter(Boolean).join(" · "), address:data.address || undefined, dueDate:q.valid_until || undefined, currency, items:q.line_items, subtotal:q.subtotal, tax:q.tax, total:q.total, notes:q.notes || undefined },popup)) push("Allow popups to print this document", "error"); }}>Print / PDF</button><button className="btn-secondary" onClick={async()=>{try{const {data,error}=await supabase.from("businesses").select("name,email,phone,address,logo_url,bank_details").eq("id",q.business_id).single();if(error||!data)throw Error("Business details unavailable");const {downloadDocumentPDF}=await import("@/lib/download-pdf");await downloadDocumentPDF({title:"Quotation",reference:q.quote_number||"",business:data.name,customer:c?.name||"",currency,contact:[data.email,data.phone].filter(Boolean).join(" · "),address:data.address||undefined,logo:data.logo_url||undefined,bankDetails:data.bank_details||undefined,items:q.line_items,subtotal:q.subtotal,tax:q.tax,total:q.total,notes:q.notes||undefined,dueDate:q.valid_until||undefined});push("PDF generated")}catch(e){push(e instanceof Error?e.message:"PDF download failed","error")}}}>Download PDF</button>
                       <button className="btn-secondary" onClick={() => emailQuote(q)}>Email</button>
+                    {share&&<a className="btn-secondary" target="_blank" rel="noopener noreferrer" href={share}>WhatsApp quote</a>}
                     {q.status==="accepted"&&<><button className="btn-primary" disabled={!!converting} onClick={()=>createJob(q)}>{converting===q.id?"Preparing…":q.job_id?"Open linked job":"Create job"}</button>{!q.job_id&&<button className="btn-secondary" disabled={!!converting} onClick={()=>convertToInvoice(q)}>Review invoice directly</button>}</>}
                     {q.status==="accepted"?<button className="btn-secondary" onClick={()=>revise(q)}>New revision</button>:<button aria-label="Edit quote" className="min-h-11 min-w-11 grid place-items-center rounded hover:bg-slate-100" onClick={() => openEdit(q)}><Pencil className="h-3.5 w-3.5" /></button>}
                     {q.status!=="accepted"&&<button aria-label="Delete quote" className="p-1.5 rounded hover:bg-red-50 text-red-600" onClick={() => setDelTarget(q)}><Trash2 className="h-3.5 w-3.5" /></button>}

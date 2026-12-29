@@ -96,6 +96,7 @@ export default function EmployeesPage() {
       <div className="flex flex-col sm:flex-row sm:items-center gap-3 justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Employees</h1>
+          <a className="text-sm text-brand-600 underline" href="/inventory?view=team">Shifts & staff access</a>
           <p className="text-sm text-slate-500 mt-1">Assign jobs to your team.</p>
         </div>
         <button className="btn-primary self-start sm:self-auto" onClick={openNew}><Plus className="h-4 w-4" /> Add employee</button>
