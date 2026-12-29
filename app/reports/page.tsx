@@ -158,6 +158,7 @@ export default function ReportsPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Financial reports</h1>
+          <a className="text-sm text-brand-600 underline" href="/inventory?view=results">Sales, costs & stock profit</a>
           <p className="text-sm text-slate-500 mt-1">Review invoices, payment changes, quotes and job activity in South African time.</p>
         </div>
         <button className="btn-secondary" onClick={exportCsv} disabled={!loaded || loading || !completeDetails}>

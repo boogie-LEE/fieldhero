@@ -100,6 +100,10 @@ export default function DashboardPage() {
           {Object.entries(presets).map(([key,p])=><option key={key} value={key}>{p.name}</option>)}</select>
         </label>
         <Link href="/inventory" className="btn-primary">{terms.stock}</Link>
+        <Link href="/inventory?view=sell" className="btn-secondary">Record sale</Link>
+        <Link href="/inventory?view=events" className="btn-secondary">Events & hiring</Link>
+        <Link href="/inventory?view=results" className="btn-secondary">Register profit</Link>
+        <Link href="/inventory?view=alerts" className="btn-secondary">Stock & payment alerts</Link>
         {notice&&<p className="w-full text-sm" role="status">{notice}</p>}
       </section>}
       {manager&&<section className="card p-3 sm:p-4"><h2 className="font-semibold mb-3">Quick actions</h2><div className="flex flex-wrap gap-2"><Link href="/customers?new=1" className="btn-secondary">Add customer</Link><Link href="/jobs?new=1" className="btn-primary">New {terms.one}</Link><Link href="/employees" className="btn-secondary">Manage employees</Link></div></section>}

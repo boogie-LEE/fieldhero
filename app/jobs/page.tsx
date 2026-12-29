@@ -232,6 +232,7 @@ export default function JobsPage() {
       <div className="flex flex-col sm:flex-row sm:items-center gap-3 justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">{terms.jobs}</h1>
+          <a className="text-sm text-brand-600 underline" href="/inventory?view=events">Events, tickets & contractors</a>
           <p className="text-sm text-slate-500 mt-1">Track, schedule and approve work.</p>
         </div>
         {canManage&&<button className="btn-primary self-start sm:self-auto" onClick={openNew} disabled={customers.length === 0}>
