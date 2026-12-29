@@ -3,6 +3,7 @@ import {lineSubtotal,taxOn,plusTax,validAmount} from "@/lib/record-amounts";
 import { useEffect, useState, useRef, useMemo } from "react";
 import {useWorkspace} from "@/lib/use-workspace";
 import Link from "next/link";
+import {useCopy} from "@/components/pilot/Language";
 import {whatsappLink} from "@/lib/whatsapp";
 import { Modal } from "@/components/ui/Modal";
 import {useRecordDraft} from "@/components/RecordDrafts";
@@ -28,6 +29,7 @@ function invoiceStatus(total: number, amountPaid: number, dueDate?: string | nul
 }
 
 export default function InvoicesPage() {
+  const tr=useCopy();
   const { push } = useToast();
   const currency = useBusinessCurrency();
   const role = useBusinessRole();
@@ -234,6 +236,13 @@ export default function InvoicesPage() {
           <ul className="grid grid-cols-1 xl:grid-cols-2 gap-4">
             {visible.map((i) => {
               const c = customerById.get(i.customer_id);
+              const balance=Math.max(0,Math.round(Number(i.total)*100)-Math.round(Number(i.amount_paid||0)*100))/100;
+              const summary=c&&!["draft","void","cancelled"].includes(i.status)&&whatsappLink(c.phone,!!c.whatsapp_opt_in,[
+                tr("Beta example"), tr("Invoice")+" "+i.invoice_number,
+                tr("Total")+" "+money(i.total,currency),tr("Paid")+" "+money(i.amount_paid,currency),
+                tr("Balance")+" "+money(balance,currency),
+                ...(balance>0&&i.due_date?[tr("Due")+" "+formatDate(i.due_date)]:[])
+              ].join("\n"));
               return (
                 <li key={i.id} className="card p-4 sm:p-5">
                   <div className="flex flex-col gap-4">
@@ -252,9 +261,10 @@ export default function InvoicesPage() {
                     </div>
                     <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 border-t border-slate-200 pt-4">
                       <button className="btn-secondary" onClick={async () => { const popup = window.open("", "_blank", "width=850,height=900"); if (!popup) { push("Allow popups to print this document", "error"); return; } popup.opener=null; const { data } = await supabase.from("businesses").select("name,email,phone,address,logo_url,bank_details").eq("id", i.business_id).maybeSingle(); if (!data) { popup.close(); push("Business details unavailable", "error"); return; } if (!printDocument({title:"Invoice", reference:i.invoice_number || "", customer:c?.name || "", business:data.name, logo:data.logo_url||undefined, bankDetails:data.bank_details||undefined, contact:[data.email,data.phone].filter(Boolean).join(" · "), address:data.address || undefined, dueDate:i.due_date || undefined, currency, items:i.line_items, subtotal:i.subtotal, tax:i.tax, total:i.total, paid:i.amount_paid },popup)) push("Allow popups to print this document", "error"); }}>Print / PDF</button><button className="btn-secondary" onClick={async()=>{try{const {data,error}=await supabase.from("businesses").select("name,email,phone,address,logo_url,bank_details").eq("id",i.business_id).single();if(error||!data)throw Error("Business details unavailable");const {downloadDocumentPDF}=await import("@/lib/download-pdf");await downloadDocumentPDF({title:"Invoice",reference:i.invoice_number||"",business:data.name,customer:c?.name||"",currency,contact:[data.email,data.phone].filter(Boolean).join(" · "),address:data.address||undefined,logo:data.logo_url||undefined,bankDetails:data.bank_details||undefined,items:i.line_items,subtotal:i.subtotal,tax:i.tax,total:i.total,paid:i.amount_paid,dueDate:i.due_date||undefined});push("PDF generated")}catch(e){push(e instanceof Error?e.message:"PDF download failed","error")}}}>Download PDF</button>
+                      {summary&&<a className="btn-secondary text-xs" href={summary} target="_blank" rel="noopener noreferrer">{tr("WhatsApp invoice")}</a>}
                       {i.status==="draft"&&<button className="btn-primary" onClick={()=>issueDraft(i)}>Issue reviewed draft</button>}{!["paid","draft","void","cancelled"].includes(i.status) && (
                         <>
-                          {c&&whatsappLink(c.phone,!!c.whatsapp_opt_in,"Hello "+c.name+", a reminder that invoice "+i.invoice_number+" has an outstanding balance of "+money(Math.max(0,Number(i.total)-Number(i.amount_paid||0)),currency)+". Please contact us with any questions.")&&<a className="btn-secondary" target="_blank" rel="noopener noreferrer" href={whatsappLink(c.phone,!!c.whatsapp_opt_in,"Hello "+c.name+", a reminder that invoice "+i.invoice_number+" has an outstanding balance of "+money(Math.max(0,Number(i.total)-Number(i.amount_paid||0)),currency)+". Please contact us with any questions.")!}>WhatsApp reminder</a>}<button className="btn-secondary text-xs" onClick={() => reminder(i)}><Bell className="h-3.5 w-3.5" /> Remind</button>
+                          {c&&whatsappLink(c.phone,!!c.whatsapp_opt_in,"Hello "+c.name+", a reminder that invoice "+i.invoice_number+" has an outstanding balance of "+money(Math.max(0,Number(i.total)-Number(i.amount_paid||0)),currency)+". Please contact us with any questions.")&&<a className="btn-secondary" target="_blank" rel="noopener noreferrer" href={whatsappLink(c.phone,!!c.whatsapp_opt_in,"Hello "+c.name+", a reminder that invoice "+i.invoice_number+" has an outstanding balance of "+money(Math.max(0,Number(i.total)-Number(i.amount_paid||0)),currency)+". Please contact us with any questions.")!}>{tr("WhatsApp reminder")}</a>}<button className="btn-secondary text-xs" onClick={() => reminder(i)}><Bell className="h-3.5 w-3.5" /> Remind</button>
                           <button className="btn-secondary text-xs text-emerald-700" onClick={() => { if(window.confirm("Record this invoice as fully paid? Only confirm if payment has actually been received.")) void markPaid(i); }}><CheckCircle2 className="h-3.5 w-3.5" /> Paid</button>
                         </>
                       )}
@@ -306,3 +316,4 @@ export default function InvoicesPage() {
     </div>
   );
 }
+

@@ -2074,5 +2074,41 @@
  "Credit": [
   "Krediet",
   "Ikhredithi"
+ ],
+ "Checking connection…": [
+  "Verbinding word nagegaan…",
+  "Kuhlolwa uxhumano…"
+ ],
+ "Connection unavailable. Drafts stay on this device.": [
+  "Verbinding onbeskikbaar. Konsepte bly op die toestel.",
+  "Akukho uxhumano. Izinhlaka zihlala kule divayisi."
+ ],
+ "WhatsApp invoice": [
+  "WhatsApp-faktuur",
+  "I-invoyisi ye-WhatsApp"
+ ],
+ "WhatsApp quote": [
+  "WhatsApp-kwotasie",
+  "Isilinganiso se-WhatsApp"
+ ],
+ "WhatsApp reminder": [
+  "WhatsApp-herinnering",
+  "Isikhumbuzo se-WhatsApp"
+ ],
+ "Valid until": [
+  "Geldig tot",
+  "Kusebenza kuze kube"
+ ],
+ "Balance": [
+  "Saldo",
+  "Okusele"
+ ],
+ "Beta example": [
+  "Toetsvoorbeeld",
+  "Isibonelo sokuhlola"
+ ],
+ "Offline workspace ready": [
+  "Vanlyn werkruimte gereed",
+  "Indawo yokusebenza isilungile"
  ]
 }

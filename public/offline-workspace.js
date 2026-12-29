@@ -45,14 +45,22 @@ const stock=OfflineStock.install({
  }
 });
 const say=s=>{$("status").textContent=t(s)};
-function connection(){$("connection").dataset.online=String(navigator.onLine);$("connection").textContent=navigator.onLine?t("Online — pending drafts can sync"):t("Offline — encrypted local workspace")}
+function connection(reachable){
+ const label=$("connection");
+ label.dataset.online=String(navigator.onLine&&reachable===true);
+ label.textContent=!navigator.onLine?t("Offline — encrypted local workspace"):
+  reachable===true?t("Online — pending drafts can sync"):reachable===false?t("Connection unavailable. Drafts stay on this device."):t("Offline workspace ready");
+}
 function lock(){$("language").hidden=false;conflict=null;stock.reset();$("lockedLayout").hidden=false;$("stats").hidden=true;$("pass").type="password";$("showPass").textContent=t("Show");$("showPass").setAttribute("aria-pressed","false");$("showPass").setAttribute("aria-label",t("Show passphrase"));generation++;key=null;state=null;version=null;clearTimeout(timer);$("workspace").hidden=true;$("records").replaceChildren();$("pending").replaceChildren();$("customer").replaceChildren();$("title").textContent="";$("lease").textContent="";$("draft").reset();$("pass").value="";say(t("Workspace locked."));}
 function touch(){if(!state)return;clearTimeout(timer);timer=setTimeout(lock,300000);}
 async function derive(pass,s){const m=await crypto.subtle.importKey("raw",enc.encode(pass),"PBKDF2",false,["deriveKey"]);return crypto.subtle.deriveKey({name:"PBKDF2",salt:s,iterations:600000,hash:"SHA-256"},m,{name:"AES-GCM",length:256},false,["encrypt","decrypt"]);}
 async function save(next,g){const k=key,iv=crypto.getRandomValues(new Uint8Array(12));const bytes=await crypto.subtle.encrypt({name:"AES-GCM",iv,additionalData:enc.encode(store)},k,enc.encode(JSON.stringify(next)));if(g!==generation)throw Error("Workspace locked");const record=JSON.stringify({salt:pack(salt),iv:pack(iv),data:pack(new Uint8Array(bytes))});
 if(!navigator.locks)throw Error("This browser does not support safe offline writes. Use a current browser.");
 await navigator.locks.request(store,()=>{if(g!==generation||localStorage.getItem(store)!==version)throw Error(t("Workspace changed in another tab. Lock and reopen."));localStorage.setItem(store,record);version=record;state=next;});}
-async function request(url,options){const r=await fetch(url,{cache:"no-store",credentials:"same-origin",signal:AbortSignal.timeout(20000),...options});if(!r.headers.get("content-type")?.includes("application/json"))throw Error("Sign in online and reopen this workspace.");const data=await r.json();if(!r.ok){const e=Error(data.error||"Request failed");e.status=r.status;throw e}return data;}
+async function request(url,options){let r;
+ try{r=await fetch(url,{cache:"no-store",credentials:"same-origin",signal:AbortSignal.timeout(20000),...options})}
+ catch{connection(false);throw Error(t("Connection unavailable. Drafts stay on this device."))}
+ connection(r.status<500);if(!r.headers.get("content-type")?.includes("application/json"))throw Error("Sign in online and reopen this workspace.");const data=await r.json();if(!r.ok){const e=Error(data.error||"Request failed");e.status=r.status;throw e}return data;}
 function element(tag,text){const el=document.createElement(tag);el.textContent=text;return el}
 function validLease(s){return Date.now()<s.expires&&Date.now()>=s.expires-8*3600000}
 function render(){if(!state)return;const selected=$("customer").value;const s=state.snapshot,valid=validLease(s),manage=["owner","admin","manager"].includes(s.role);
