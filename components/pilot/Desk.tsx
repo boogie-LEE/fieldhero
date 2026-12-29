@@ -24,7 +24,7 @@ export default function Desk({business,industry="service",capability}:Props){
  const [busy,setBusy]=useState(false),[message,say]=useState(""),[error,fail]=useState("");
  const [url,share]=useState(""),[pending,queue]=useState<Command|null>(null),[done,finish]=useState(false);
  const [receipt,setReceipt]=useState(""),[reload,key]=useState(0);
- const lock=useRef(false),cache=useRef<Snapshot|null>(null),top=useRef<HTMLDivElement>(null);
+ const completed=useRef(false),lock=useRef(false),cache=useRef<Snapshot|null>(null),top=useRef<HTMLDivElement>(null);
  const keyName=business?"fh-pilot-draft:"+business:"";
  const t=words[lang];
  const load=useCallback(async()=>{
@@ -46,15 +46,15 @@ export default function Desk({business,industry="service",capability}:Props){
    const draft=keyName&&sessionStorage.getItem(keyName);if(draft)queue(JSON.parse(draft));
   }catch{}
   void refresh();
-  function online(){if(!lock.current)void refresh()}
+  function online(){if(!completed.current&&!lock.current)void refresh()}
   window.addEventListener("online",online);return()=>window.removeEventListener("online",online);
  },[load,keyName]);
  useEffect(()=>{
-   if(!data)return;
+   if(!data||done)return;
    const remaining=Date.parse(data.expires)-Date.now();
    const id=setTimeout(()=>{cache.current=null;setData(null);fail("This access period has ended.")},Math.max(0,remaining));
    return()=>clearTimeout(id)
- },[data]);
+ },[data,done]);
  async function refresh(){
    if(lock.current)return;
    lock.current=true;setBusy(true);fail("");
@@ -89,7 +89,7 @@ export default function Desk({business,industry="service",capability}:Props){
    const r=result as Result;
    say(t[9]+(command.kind==="sale"?" · "+rand(r.total):command.kind==="cashup"?" · Cash difference "+rand(r.difference):command.kind==="admit"?" · "+r.guest:""));
    if(command.kind==="sale"&&business)setReceipt(String(command.id));
-   if(data.role==="contractor"){finish(true);return true}
+   if(data.role==="contractor"){completed.current=true;finish(true);return true}
    if(retry)key(v=>v+1);
    try{await load()}catch{fail("Saved. Refresh to see the latest balances.")}
    return true;
