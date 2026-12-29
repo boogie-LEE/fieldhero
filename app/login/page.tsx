@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 
@@ -15,6 +15,14 @@ export default function LoginPage() {
   const [show,setShow]=useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+
+  // The main site sends only the tester number. Never treat a hint as a session.
+  useEffect(() => {
+    const match = /^#tester=T(0[1-9]|1[0-9]|20)$/.exec(window.location.hash);
+    if (!match) return;
+    setEmail((current) => current || `pilot${match[1]}@fieldhero.example`);
+    window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+  }, []);
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
