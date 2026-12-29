@@ -1,0 +1,2078 @@
+{
+ "Stock": [
+  "Voorraad",
+  "Isitoko"
+ ],
+ "Sell": [
+  "Verkoop",
+  "Thengisa"
+ ],
+ "Team": [
+  "Span",
+  "Ithimba"
+ ],
+ "Events": [
+  "Geleenthede",
+  "Imicimbi"
+ ],
+ "Results": [
+  "Resultate",
+  "Imiphumela"
+ ],
+ "Alerts": [
+  "Kennisgewings",
+  "Izaziso"
+ ],
+ "Refresh": [
+  "Herlaai",
+  "Vuselela"
+ ],
+ "Employee": [
+  "Werknemer",
+  "Isisebenzi"
+ ],
+ "Job or event": [
+  "Werk of geleentheid",
+  "Umsebenzi noma umcimbi"
+ ],
+ "Saved": [
+  "Gestoor",
+  "Kulondoloziwe"
+ ],
+ "Clock in": [
+  "Klok in",
+  "Ngena emsebenzini"
+ ],
+ "Clock out": [
+  "Klok uit",
+  "Phuma emsebenzini"
+ ],
+ "Language": [
+  "Taal",
+  "Ulimi"
+ ],
+ "Add product": [
+  "Voeg produk by",
+  "Faka umkhiqizo"
+ ],
+ "Category": [
+  "Kategorie",
+  "Isigaba"
+ ],
+ "Brand": [
+  "Handelsmerk",
+  "Uhlobo lomkhiqizo"
+ ],
+ "Select or enter a brand": [
+  "Kies of tik ’n handelsmerk",
+  "Khetha noma ubhale uhlobo"
+ ],
+ "Optional": [
+  "Opsioneel",
+  "Akuphoqelekile"
+ ],
+ "Product": [
+  "Produk",
+  "Umkhiqizo"
+ ],
+ "Lager": [
+  "Lager",
+  "Ubhiya"
+ ],
+ "Item name": [
+  "Itemnaam",
+  "Igama lento"
+ ],
+ "Variant / size": [
+  "Soort / grootte",
+  "Uhlobo / usayizi"
+ ],
+ "Grade, size or type": [
+  "Graad, grootte of soort",
+  "Ibanga, usayizi noma uhlobo"
+ ],
+ "Unique stock code (SKU)": [
+  "Unieke voorraadkode (SKU)",
+  "Ikhodi yesitoko (SKU)"
+ ],
+ "Barcode": [
+  "Strepieskode",
+  "Ibhakhodi"
+ ],
+ "Branch / store": [
+  "Tak / winkel",
+  "Igatsha / isitolo"
+ ],
+ "Supplier": [
+  "Verskaffer",
+  "Umphakeli"
+ ],
+ "Smallest unit": [
+  "Kleinste eenheid",
+  "Iyunithi encane kunazo zonke"
+ ],
+ "Pack name": [
+  "Verpakkingsnaam",
+  "Igama lephakethe"
+ ],
+ "Units in a sealed pack": [
+  "Eenhede per verseëlde pak",
+  "Amayunithi ephaketheni elivaliwe"
+ ],
+ "Selling price per unit": [
+  "Verkoopprys per eenheid",
+  "Intengo ngeyunithi"
+ ],
+ "Selling price per pack": [
+  "Verkoopprys per pak",
+  "Intengo ngephakethe"
+ ],
+ "Reorder at (units)": [
+  "Herbestel by (eenhede)",
+  "Oda futhi uma sekusele (amayunithi)"
+ ],
+ "Expiry date": [
+  "Vervaldatum",
+  "Usuku lokuphelelwa yisikhathi"
+ ],
+ "Save product": [
+  "Stoor produk",
+  "Londoloza umkhiqizo"
+ ],
+ "Use a separate code per variant or expiry batch. Choose a small enough unit for whole counts, such as grams. Record purchases after saving.": [
+  "Gebruik ’n aparte kode per soort of vervaldatum. Kies ’n klein eenheid soos gram om in heelgetalle te tel. Teken aankope aan nadat jy gestoor het.",
+  "Sebenzisa ikhodi ehlukile ngohlobo noma ngosuku lokuphelelwa yisikhathi. Sebenzisa amayunithi amancane njengamagremu ukuze ubale ngezinombolo eziphelele. Londoloza bese ufaka okuthengile."
+ ],
+ "Prices & reorder level": [
+  "Pryse en herbestelvlak",
+  "Amanani nezinga lokuphinda u-ode"
+ ],
+ "Receive purchase": [
+  "Ontvang aankope",
+  "Yamukela okuthengiwe"
+ ],
+ "Open packs": [
+  "Maak pakke oop",
+  "Vula amaphakethe"
+ ],
+ "Employee use": [
+  "Werknemerverbruik",
+  "Okusetshenziswe isisebenzi"
+ ],
+ "Damage / loss": [
+  "Skade / verlies",
+  "Umonakalo / ukulahleka"
+ ],
+ "Physical count": [
+  "Fisiese telling",
+  "Ukubala ngesandla"
+ ],
+ "Transfer to branch": [
+  "Dra na ’n tak oor",
+  "Dlulisela egatsheni"
+ ],
+ "Stock movement": [
+  "Voorraadbeweging",
+  "Ukushintsha kwesitoko"
+ ],
+ "Enter the actual sealed and loose counts. Saving replaces the balance and records the difference.": [
+  "Vul die werklike getal verseëlde pakke en los eenhede in. Die nuwe telling vervang die saldo en die verskil word aangeteken.",
+  "Faka amaphakethe avaliwe namayunithi axegayo owabalile. Inani elisha lithatha indawo yelidala bese kubhalwa umehluko."
+ ],
+ "Select an employee above before recording use.": [
+  "Kies eers ’n werknemer hier bo.",
+  "Khetha isisebenzi ngenhla ngaphambi kokurekhoda okusetshenzisiwe."
+ ],
+ "Sealed ·": [
+  "Verseël ·",
+  "Okuvaliwe ·"
+ ],
+ "Loose ·": [
+  "Los ·",
+  "Okuxegayo ·"
+ ],
+ "Total cost of this receipt": [
+  "Totale koste van hierdie aflewering",
+  "Izindleko eziphelele zalokhu okulethiwe"
+ ],
+ "Destination branch": [
+  "Ontvangende tak",
+  "Igatsha elamukelayo"
+ ],
+ "Supplier / reference": [
+  "Verskaffer / verwysing",
+  "Umphakeli / inkomba"
+ ],
+ "Reason or note": [
+  "Rede of nota",
+  "Isizathu noma inothi"
+ ],
+ "Record purchase": [
+  "Teken aankoop aan",
+  "Rekhoda okuthengiwe"
+ ],
+ "Update prices & threshold": [
+  "Werk pryse en vlak by",
+  "Buyekeza amanani nezinga"
+ ],
+ "Record employee use": [
+  "Teken verbruik aan",
+  "Rekhoda ukusetshenziswa yisisebenzi"
+ ],
+ "Find stock": [
+  "Soek voorraad",
+  "Sesha isitoko"
+ ],
+ "Brand, code, branch…": [
+  "Handelsmerk, kode, tak…",
+  "Uhlobo, ikhodi, igatsha…"
+ ],
+ "Close form": [
+  "Sluit vorm",
+  "Vala ifomu"
+ ],
+ "+ Product": [
+  "+ Produk",
+  "+ Umkhiqizo"
+ ],
+ "No matches.": [
+  "Geen resultate nie.",
+  "Akukho okufanayo."
+ ],
+ "No detailed stock yet.": [
+  "Nog geen gedetailleerde voorraad nie.",
+  "Ayikho imininingwane yesitoko okwamanje."
+ ],
+ "Reorder": [
+  "Herbestel",
+  "Oda futhi"
+ ],
+ "loose": [
+  "los",
+  "okuxegayo"
+ ],
+ "on hand ·": [
+  "beskikbaar ·",
+  "okusele ·"
+ ],
+ "per": [
+  "per",
+  "ku"
+ ],
+ "Stock value": [
+  "Voorraadwaarde",
+  "Inani lesitoko"
+ ],
+ "Sold ·": [
+  "Verkoop ·",
+  "Okudayisiwe ·"
+ ],
+ "Used or lost ·": [
+  "Gebruik of verloor ·",
+  "Okusetshenzisiwe noma okulahlekile ·"
+ ],
+ "Expiry": [
+  "Vervaldatum",
+  "Kuphelelwa yisikhathi"
+ ],
+ "About": [
+  "Ongeveer",
+  "Cishe"
+ ],
+ "days left at the last 7 days’ rate": [
+  "dae oor teen die vorige 7 dae se tempo",
+  "izinsuku ezisele ngesilinganiso sezinsuku ezingu-7"
+ ],
+ "No recent usage forecast": [
+  "Geen onlangse verbruiksraming nie",
+  "Asikho isibikezelo sokusetshenziswa"
+ ],
+ "Close": [
+  "Sluit",
+  "Vala"
+ ],
+ "Log withdrawal": [
+  "Teken onttrekking aan",
+  "Rekhoda okuthathiwe"
+ ],
+ "Move stock & history": [
+  "Voorraadbeweging en geskiedenis",
+  "Hambisa isitoko nomlando"
+ ],
+ "received": [
+  "ontvang",
+  "okwamukelwe"
+ ],
+ "Find a product or scan its code": [
+  "Soek ’n produk of skandeer die kode",
+  "Sesha umkhiqizo noma uskene ikhodi"
+ ],
+ "Saved bundles": [
+  "Gestoorde kombinasies",
+  "Amaqoqo alondoloziwe"
+ ],
+ "Start with an empty basket. Current prices apply.": [
+  "Begin met ’n leë mandjie. Huidige pryse geld.",
+  "Qala ngobhasikidi ongenalutho. Kusebenza amanani amanje."
+ ],
+ "No matching stock. Receive a purchase in Stock first.": [
+  "Geen passende voorraad nie. Teken eers ’n aankoop by Voorraad aan.",
+  "Asikho isitoko esifanayo. Faka okuthengile ku-Isitoko kuqala."
+ ],
+ "available": [
+  "beskikbaar",
+  "okutholakalayo"
+ ],
+ "+ 6 loose": [
+  "+ 6 los",
+  "+ 6 okuxegayo"
+ ],
+ "Show all products": [
+  "Wys alle produkte",
+  "Bonisa yonke imikhiqizo"
+ ],
+ "Basket": [
+  "Mandjie",
+  "Ubhasikidi"
+ ],
+ "Clear": [
+  "Maak leeg",
+  "Sula"
+ ],
+ "Stock changed. Clear this basket and check the updated quantities.": [
+  "Voorraad het verander. Maak die mandjie leeg en kyk na die nuwe hoeveelhede.",
+  "Isitoko sishintshile. Sula ubhasikidi bese uhlola amanani amasha."
+ ],
+ "Save bundle on sale (optional name)": [
+  "Stoor kombinasie by verkoop (opsionele naam)",
+  "Londoloza iqoqo uma uthengisa (igama liyakhethwa)"
+ ],
+ "Insufficient sealed packs or available units": [
+  "Te min verseëlde pakke of beskikbare eenhede",
+  "Awekho amaphakethe avaliwe noma amayunithi anele"
+ ],
+ "Discount (R)": [
+  "Afslag (R)",
+  "Isaphulelo (R)"
+ ],
+ "Payment method": [
+  "Betaalmetode",
+  "Indlela yokukhokha"
+ ],
+ "Record sale": [
+  "Teken verkoop aan",
+  "Rekhoda ukuthengisa"
+ ],
+ "Simulated payments only. No money moves.": [
+  "Slegs toetsbetalings. Geen geld word oorgeplaas nie.",
+  "Izinkokhelo zokuhlola kuphela. Ayikho imali edluliswayo."
+ ],
+ "Reconcile cash": [
+  "Rekonsilieer kontant",
+  "Qhathanisa imali etholiwe"
+ ],
+ "Cash since last count, excluding float": [
+  "Kontant sedert laaste telling, sonder wisselgeld",
+  "Imali kusukela ekubalweni kokugcina, ngaphandle kwemali yokuqala"
+ ],
+ "Close cash period": [
+  "Sluit kastydperk af",
+  "Vala isikhathi sekheshi"
+ ],
+ "CASH": [
+  "KONTANT",
+  "UKHESHI"
+ ],
+ "CARD": [
+  "KAART",
+  "IKHADI"
+ ],
+ "SPLIT": [
+  "VERDEEL",
+  "HLUKANISA"
+ ],
+ "packs": [
+  "pakke",
+  "amaphakethe"
+ ],
+ "singles": [
+  "los eenhede",
+  "amayunithi"
+ ],
+ "Scan photo": [
+  "Skandeer foto",
+  "Skena isithombe"
+ ],
+ "Reading…": [
+  "Lees…",
+  "Kuyafundwa…"
+ ],
+ "Try a clearer photo or enter the code.": [
+  "Probeer ’n duideliker foto of tik die kode in.",
+  "Zama isithombe esicacile noma ufake ikhodi."
+ ],
+ "Admission QR": [
+  "Toegangs-QR",
+  "I-QR yokungena"
+ ],
+ "Show QR ticket": [
+  "Wys QR-kaartjie",
+  "Bonisa ithikithi le-QR"
+ ],
+ "· Fee": [
+  "· Fooi",
+  "· Inkokhelo"
+ ],
+ "· Paid": [
+  "· Betaal",
+  "· Okukhokhiwe"
+ ],
+ "Revoke link": [
+  "Trek skakel terug",
+  "Hoxisa isixhumanisi"
+ ],
+ "Deposit or instalment": [
+  "Deposito of paaiement",
+  "Idiphozithi noma isitolimende"
+ ],
+ "Record payment": [
+  "Teken betaling aan",
+  "Rekhoda inkokhelo"
+ ],
+ "Attendance & staff access": [
+  "Bywoning en personeeltoegang",
+  "Ukuba khona nokufinyelela kwabasebenzi"
+ ],
+ "Choose an employee above or": [
+  "Kies ’n werknemer hier bo of",
+  "Khetha isisebenzi ngenhla noma"
+ ],
+ "add one": [
+  "voeg een by",
+  "usifake"
+ ],
+ "Issue a 12-hour link for this employee. Both roles can clock in and log stock use. Cashiers can also record sales. Only managers can discount, refund or approve.": [
+  "Skep ’n skakel vir 12 uur. Albei rolle kan inklok en voorraadverbruik aanteken. Kassiere kan ook verkope aanteken. Slegs bestuurders mag afslag, terugbetalings en goedkeurings hanteer.",
+  "Yakha isixhumanisi samahora angu-12. Bobabili bangangena emsebenzini futhi babhale isitoko abasisebenzisayo. Okheshiya bangarekhoda ukuthengisa. Abaphathi kuphela abanganikeza izaphulelo, babuyise imali noma bagunyaze."
+ ],
+ "Create": [
+  "Skep",
+  "Dala"
+ ],
+ "link": [
+  "skakel",
+  "isixhumanisi"
+ ],
+ "Schedule a shift": [
+  "Beplan ’n skof",
+  "Hlela ishifu"
+ ],
+ "Start (SAST)": [
+  "Begin (SAST)",
+  "Qala (SAST)"
+ ],
+ "End (SAST)": [
+  "Einde (SAST)",
+  "Phela (SAST)"
+ ],
+ "Commission on net shift sales (%)": [
+  "Kommissie op netto skofverkope (%)",
+  "Ikhomishini kokuthengisiwe kweshifu ngemuva kokudonswa (%)"
+ ],
+ "Schedule shift": [
+  "Skeduleer skof",
+  "Londoloza ishifu"
+ ],
+ "Wages use the employee’s hourly rate. Commission uses sales less tax and refunds during a clocked shift that starts in the scheduled window. Review late refunds separately.": [
+  "Lone gebruik die uurtarief. Kommissie gebruik verkope minus belasting en terugbetalings tydens ’n skof wat binne die beplande tyd begin. Kontroleer latere terugbetalings apart.",
+  "Amaholo asebenzisa isilinganiso sehora. Ikhomishini ibalwa kokudayisiwe kususwe intela nezimbuyiselo ngesikhathi seshifu eqale ngesikhathi esihleliwe. Hlola izimbuyiselo zakamuva ngokwehlukana."
+ ],
+ "Awaiting review ·": [
+  "Wag op hersiening ·",
+  "Kulindwe ukubuyekezwa ·"
+ ],
+ "min · Wage": [
+  "min · Loon",
+  "imizuzu · Iholo"
+ ],
+ "· Commission": [
+  "· Kommissie",
+  "· Ikhomishini"
+ ],
+ "Approve record": [
+  "Keur inskrywing goed",
+  "Gunyaza irekhodi"
+ ],
+ "Shift history": [
+  "Skofgeskiedenis",
+  "Umlando wamashifu"
+ ],
+ "· Estimated": [
+  "· Beraam",
+  "· Isilinganiso"
+ ],
+ "Choose a booking above or": [
+  "Kies ’n bespreking hier bo of",
+  "Khetha ukubhukha ngenhla noma"
+ ],
+ "create a job or event": [
+  "skep ’n werk of geleentheid",
+  "udale umsebenzi noma umcimbi"
+ ],
+ "to manage contractors, budgets and guests.": [
+  "om kontrakteurs, begrotings en gaste te bestuur.",
+  "ukuze uphathe osonkontileka, izabelomali nezivakashi."
+ ],
+ "Budget & event results": [
+  "Begroting en geleentheidsuitslae",
+  "Isabelomali nemiphumela yomcimbi"
+ ],
+ "Budget": [
+  "Begroting",
+  "Isabelomali"
+ ],
+ "· Committed costs": [
+  "· Verbinde koste",
+  "· Izindleko ezibophezelwe"
+ ],
+ "· Result": [
+  "· Resultaat",
+  "· Umphumela"
+ ],
+ "Includes linked sales, tickets and accepted contractor fees. Deposits reduce the balance owed.": [
+  "Sluit gekoppelde verkope, kaartjies en aanvaarde kontrakfooie in. Deposito’s verminder die uitstaande bedrag.",
+  "Kufaka ukuthengisa okuxhunyiwe, amathikithi nemali yosonkontileka eyamukelwe. Amadiphozithi anciphisa isikweletu."
+ ],
+ "Event budget": [
+  "Geleentheidsbegroting",
+  "Isabelomali somcimbi"
+ ],
+ "Set budget": [
+  "Stel begroting",
+  "Setha isabelomali"
+ ],
+ "Hire a contractor": [
+  "Huur ’n kontrakteur",
+  "Qasha usonkontileka"
+ ],
+ "Contractor or stage name": [
+  "Kontrakteur of verhoognaam",
+  "Usonkontileka noma igama lasesiteji"
+ ],
+ "Agreed fee": [
+  "Ooreengekome fooi",
+  "Imali okuvunyelwene ngayo"
+ ],
+ "Scope, times & terms visible to the contractor": [
+  "Werk, tye en voorwaardes vir die kontrakteur",
+  "Umsebenzi, izikhathi nemigomo ebonwa usonkontileka"
+ ],
+ "Use fictional details. A single-use link lasts up to 72 hours.": [
+  "Gebruik denkbeeldige besonderhede. Die eenmalige skakel werk vir tot 72 uur.",
+  "Sebenzisa imininingwane eqanjiwe. Isixhumanisi sisebenza kanye kungakapheli amahora angu-72."
+ ],
+ "Create hiring link": [
+  "Skep huurskakel",
+  "Dala isixhumanisi sokuqasha"
+ ],
+ "Guest list ·": [
+  "Gastelys ·",
+  "Uhlu lwezivakashi ·"
+ ],
+ "admitted": [
+  "toegelaat",
+  "abangenile"
+ ],
+ "Guest or reservation name": [
+  "Gas- of besprekingsnaam",
+  "Igama lesivakashi noma lokubhukha"
+ ],
+ "Entry type": [
+  "Tipe toegang",
+  "Uhlobo lokungena"
+ ],
+ "Paid ticket": [
+  "Betaalde kaartjie",
+  "Ithikithi elikhokhelwe"
+ ],
+ "Guest": [
+  "Gas",
+  "Isivakashi"
+ ],
+ "Reservation": [
+  "Bespreking",
+  "Ukubhukha"
+ ],
+ "Ticket received": [
+  "Kaartjiegeld ontvang",
+  "Imali yethikithi etholiwe"
+ ],
+ "Add to list": [
+  "Voeg by lys",
+  "Faka ohlwini"
+ ],
+ "Ticket code": [
+  "Kaartjiekode",
+  "Ikhodi yethikithi"
+ ],
+ "Check in": [
+  "Teken in",
+  "Ngenisa"
+ ],
+ "Admitted": [
+  "Toegelaat",
+  "Kungenisiwe"
+ ],
+ "contractor": [
+  "kontrakteur",
+  "usonkontileka"
+ ],
+ "cashier": [
+  "kassier",
+  "ukheshiya"
+ ],
+ "stock": [
+  "voorraad",
+  "isitoko"
+ ],
+ "expires": [
+  "verval",
+  "siphelelwa yisikhathi"
+ ],
+ "expired": [
+  "verval",
+  "siphelelwe yisikhathi"
+ ],
+ "accept": [
+  "aanvaar",
+  "kwamukelwe"
+ ],
+ "decline": [
+  "geweier",
+  "kwenqatshiwe"
+ ],
+ "revoke": [
+  "teruggetrek",
+  "kuhoxisiwe"
+ ],
+ "ticket": [
+  "kaartjie",
+  "ithikithi"
+ ],
+ "guest": [
+  "gas",
+  "isivakashi"
+ ],
+ "reservation": [
+  "bespreking",
+  "ukubhukha"
+ ],
+ "FieldHero · Beta receipt": [
+  "FieldHero · Beta-kwitansie",
+  "FieldHero · Irisidi lokuhlola"
+ ],
+ "Owner": [
+  "Eienaar",
+  "Umnikazi"
+ ],
+ "packs +": [
+  "pakke +",
+  "amaphakethe +"
+ ],
+ "units ·": [
+  "eenhede ·",
+  "amayunithi ·"
+ ],
+ "Discount": [
+  "Afslag",
+  "Isaphulelo"
+ ],
+ "Total": [
+  "Totaal",
+  "Isamba"
+ ],
+ "Included tax": [
+  "Belasting ingesluit",
+  "Intela efakiwe"
+ ],
+ "Cash": [
+  "Kontant",
+  "Ukheshi"
+ ],
+ "Card": [
+  "Kaart",
+  "Ikhadi"
+ ],
+ "· Card": [
+  "· Kaart",
+  "· Ikhadi"
+ ],
+ "Simulation only": [
+  "Slegs ’n toets",
+  "Ukuhlola kuphela"
+ ],
+ "Save receipt": [
+  "Stoor kwitansie",
+  "Londoloza irisidi"
+ ],
+ "Net sales": [
+  "Netto verkope",
+  "Isamba sokuthengisa ngemuva kokudonswa"
+ ],
+ "Tax included": [
+  "Belasting ingesluit",
+  "Intela efakiwe"
+ ],
+ "Cost of goods sold": [
+  "Koste van verkope",
+  "Izindleko zezimpahla ezithengisiwe"
+ ],
+ "Gross profit": [
+  "Bruto wins",
+  "Inzuzo yokuqala"
+ ],
+ "Ticket receipts": [
+  "Kaartjie-inkomste",
+  "Imali yamathikithi"
+ ],
+ "Stock usage & losses": [
+  "Verbruik en verliese",
+  "Isitoko esisetshenzisiwe nesilahlekile"
+ ],
+ "Operating expenses": [
+  "Bedryfsuitgawes",
+  "Izindleko zokusebenza"
+ ],
+ "Approved pay": [
+  "Goedgekeurde lone",
+  "Amaholo agunyaziwe"
+ ],
+ "Contract fees": [
+  "Kontrakfooie",
+  "Imali yezinkontileka"
+ ],
+ "Estimated result": [
+  "Beraamde resultaat",
+  "Umphumela olinganisiwe"
+ ],
+ "Stock on hand": [
+  "Voorraad voorhande",
+  "Isitoko esisele"
+ ],
+ "Register · all branches": [
+  "Kasregister · alle takke",
+  "Irejista · wonke amagatsha"
+ ],
+ "Accountant CSV": [
+  "CSV vir boekhouer",
+  "I-CSV yomgcini wamabhuku"
+ ],
+ "All pilot dates ·": [
+  "Hele toetstydperk ·",
+  "Zonke izinsuku zokuhlola ·"
+ ],
+ "% gross margin": [
+  "% bruto winsmarge",
+  "% isilinganiso senzuzo yokuqala"
+ ],
+ "No net sales": [
+  "Geen netto verkope nie",
+  "Akukho ukuthengisa okusele"
+ ],
+ "Register sales use tax-inclusive prices at the workspace rate. Ticket receipts are shown separately. Purchases become stock, then cost of sales or usage as units leave. Includes existing operating expenses. Invoice revenue stays in": [
+  "Pryse sluit belasting teen die besigheid se koers in. Kaartjiegeld verskyn apart. Aankope word voorraad en tel eers as koste wanneer dit verkoop of gebruik word. Bedryfsuitgawes is ingesluit. Faktuurinkomste verskyn in",
+  "Amanani afaka intela yebhizinisi. Imali yamathikithi iboniswa ngokwehlukana. Okuthengiwe kubalwa njengesitoko kuze kuthengiswe noma kusetshenziswe. Kufaka izindleko zokusebenza. Imali yama-invoyisi itholakala ku"
+ ],
+ "Financial reports": [
+  "Finansiële verslae",
+  "Imibiko yezimali"
+ ],
+ ". Record each cost once. This is a beta estimate.": [
+  ". Teken elke koste een keer aan. Dit is ’n toetsraming.",
+  ". Rekhoda izindleko kanye kuphela. Lesi yisilinganiso sokuhlola."
+ ],
+ "Gross profit by product": [
+  "Bruto wins per produk",
+  "Inzuzo yokuqala ngomkhiqizo"
+ ],
+ "Net": [
+  "Netto",
+  "Isamba ngemva kokudonsa"
+ ],
+ "· Cost": [
+  "· Koste",
+  "· Izindleko"
+ ],
+ "· Gross": [
+  "· Bruto",
+  "· Inzuzo yokuqala"
+ ],
+ "Log an operating expense": [
+  "Teken ’n bedryfsuitgawe aan",
+  "Rekhoda izindleko zokusebenza"
+ ],
+ "Description": [
+  "Beskrywing",
+  "Incazelo"
+ ],
+ "Expense": [
+  "Uitgawe",
+  "Izindleko"
+ ],
+ "Save expense": [
+  "Stoor uitgawe",
+  "Londoloza izindleko"
+ ],
+ "Audit trail ·": [
+  "Ouditspoor ·",
+  "Umlando wamarekhodi ·"
+ ],
+ "· Actor": [
+  "· Gebruiker",
+  "· Umsebenzisi"
+ ],
+ "Expected": [
+  "Verwag",
+  "Okulindelekile"
+ ],
+ "· Difference": [
+  "· Verskil",
+  "· Umehluko"
+ ],
+ "· Balance": [
+  "· Saldo",
+  "· Okusele"
+ ],
+ "Refunded": [
+  "Terugbetaal",
+  "Kubuyiselwe imali"
+ ],
+ "Return this full sale to stock and reverse the payments?": [
+  "Plaas die volle verkoop terug in voorraad en keer die betalings om?",
+  "Buyisela konke okuthengisiwe esitokweni bese uhoxisa izinkokhelo?"
+ ],
+ "Return reason": [
+  "Rede vir teruggawe",
+  "Isizathu sokubuyisa"
+ ],
+ "Refund full sale": [
+  "Betaal volle verkoop terug",
+  "Buyisela yonke imali"
+ ],
+ "Show more": [
+  "Wys meer",
+  "Bonisa okwengeziwe"
+ ],
+ "· Reorder at": [
+  "· Bestel weer by",
+  "· Phinda u-ode uma sekusele"
+ ],
+ ", now": [
+  ", nou",
+  ", manje"
+ ],
+ "· Expiry": [
+  "· Vervaldatum",
+  "· Kuphelelwa yisikhathi"
+ ],
+ "Outstanding invoices ·": [
+  "Uitstaande fakture ·",
+  "Ama-invoyisi angakhokhiwe ·"
+ ],
+ "Last cash difference ·": [
+  "Laaste kontantverskil ·",
+  "Umehluko wokugcina wemali ·"
+ ],
+ "Review count ·": [
+  "Hersien telling ·",
+  "Buyekeza ukubala ·"
+ ],
+ "units": [
+  "eenhede",
+  "amayunithi"
+ ],
+ "Sales fell": [
+  "Verkope het gedaal met",
+  "Ukuthengisa kwehle ngo"
+ ],
+ "% yesterday": [
+  "% gister",
+  "% izolo"
+ ],
+ "Alerts ·": [
+  "Kennisgewings ·",
+  "Izaziso ·"
+ ],
+ "Nothing needs attention.": [
+  "Niks verg aandag nie.",
+  "Akukho okudinga ukunakwa."
+ ],
+ "Alert settings": [
+  "Kennisgewinginstellings",
+  "Izilungiselelo zezaziso"
+ ],
+ "Event and expiry notice (days)": [
+  "Kennis van geleenthede en vervaldatums (dae)",
+  "Isaziso somcimbi nokuphelelwa yisikhathi (izinsuku)"
+ ],
+ "Daily sales drop (%)": [
+  "Daling in daaglikse verkope (%)",
+  "Ukwehla kokuthengisa kosuku (%)"
+ ],
+ "Outstanding invoices above": [
+  "Uitstaande fakture bo",
+  "Ama-invoyisi angakhokhiwe angaphezu kuka"
+ ],
+ "Cash difference above": [
+  "Kontantverskil bo",
+  "Umehluko wemali ongaphezu kuka"
+ ],
+ "Save thresholds": [
+  "Stoor drempels",
+  "Londoloza imikhawulo"
+ ],
+ "Could not refresh. Check your connection and retry.": [
+  "Kon nie herlaai nie. Gaan die verbinding na en probeer weer.",
+  "Akukwazanga ukuvuselelwa. Hlola uxhumano bese uzama futhi."
+ ],
+ "This access period has ended.": [
+  "Die toegangstyd het verstryk.",
+  "Isikhathi sokufinyelela siphelile."
+ ],
+ "Unavailable. Retry shortly.": [
+  "Nie beskikbaar nie. Probeer binnekort weer.",
+  "Akutholakali. Zama futhi maduze."
+ ],
+ "Could not save. Check the details and refresh.": [
+  "Kon nie stoor nie. Gaan besonderhede na en herlaai.",
+  "Akulondolozekanga. Hlola imininingwane bese uvuselela."
+ ],
+ "· Cash difference": [
+  "· Kontantverskil",
+  "· Umehluko wemali"
+ ],
+ "Saved. Refresh to see the latest balances.": [
+  "Gestoor. Herlaai vir die nuutste saldo’s.",
+  "Kulondoloziwe. Vuselela ukuze ubone okusele."
+ ],
+ "Link unconfirmed. Refresh and revoke any unused link before retrying.": [
+  "Skakel onbevestig. Herlaai en trek ongebruikte skakels terug voordat jy weer probeer.",
+  "Isixhumanisi asiqinisekisiwe. Vuselela bese uhoxisa izixhumanisi ezingasetshenziswanga ngaphambi kokuzama futhi."
+ ],
+ "Save unconfirmed. Keep this tab open and retry the same record when connected.": [
+  "Stooraksie onbevestig. Hou die oortjie oop en probeer dieselfde inskrywing weer wanneer jy verbind is.",
+  "Ukulondoloza akuqinisekisiwe. Gcina leli khasi livuliwe bese uphinda uzama irekhodi elifanayo uma usuxhumekile."
+ ],
+ "Unconfirmed ·": [
+  "Onbevestig ·",
+  "Akuqinisekisiwe ·"
+ ],
+ "Check the audit trail before discarding. A retry uses the original reference and rejects changed stock.": [
+  "Gaan die ouditspoor na voor jy weggooi. ’n Nuwe poging gebruik dieselfde verwysing en weier veranderde voorraad.",
+  "Hlola umlando ngaphambi kokulahla. Ukuphinda uzame kusebenzisa inkomba yokuqala futhi kwenqaba isitoko esishintshile."
+ ],
+ "Retry sync": [
+  "Probeer weer sinkroniseer",
+  "Phinda uvumelanise"
+ ],
+ "Remove this local draft only? A saved transaction will remain in the register.": [
+  "Verwyder net die plaaslike konsep? ’n Gestoorde transaksie bly in die register.",
+  "Susa lolu hlaka lwedivayisi kuphela? Okulondoloziwe kusala kurejista."
+ ],
+ "Discard draft": [
+  "Gooi konsep weg",
+  "Lahla uhlaka"
+ ],
+ "Private beta link": [
+  "Private toetsskakel",
+  "Isixhumanisi sokuhlola esiyimfihlo"
+ ],
+ "Anyone holding this link can act in the assigned role. Share privately with a consenting tester only. The link is shown once.": [
+  "Enigiemand met die skakel kan die rol gebruik. Deel privaat met ’n toetser wat instem. Die skakel verskyn net een keer.",
+  "Noma ubani onesixhumanisi angasebenzisa le ndima. Yabelana ngasese nomhloli ovumile kuphela. Isixhumanisi siboniswa kanye."
+ ],
+ "Private link": [
+  "Private skakel",
+  "Isixhumanisi esiyimfihlo"
+ ],
+ "Link copied": [
+  "Skakel gekopieer",
+  "Isixhumanisi sikopishiwe"
+ ],
+ "Select and copy the link above.": [
+  "Kies en kopieer die skakel hier bo.",
+  "Khetha bese ukopisha isixhumanisi ngenhla."
+ ],
+ "Copy link": [
+  "Kopieer skakel",
+  "Kopisha isixhumanisi"
+ ],
+ "Hide link": [
+  "Versteek skakel",
+  "Fihla isixhumanisi"
+ ],
+ "Loading…": [
+  "Laai…",
+  "Kuyalayishwa…"
+ ],
+ "Fee ·": [
+  "Fooi ·",
+  "Inkokhelo ·"
+ ],
+ "Respond by": [
+  "Antwoord teen",
+  "Phendula ngaphambi kuka"
+ ],
+ "SAST. This is a fictional beta booking.": [
+  "SAST. Dit is ’n denkbeeldige toetsbespreking.",
+  "SAST. Lokhu ukubhukha okuqanjiwe kokuhlola."
+ ],
+ "Accept terms": [
+  "Aanvaar voorwaardes",
+  "Yamukela imigomo"
+ ],
+ "Decline": [
+  "Wys van die hand",
+  "Yenqaba"
+ ],
+ "Register": [
+  "Kasregister",
+  "Irejista"
+ ],
+ "Prepare encrypted stock & sales for offline use": [
+  "Berei beveiligde voorraad en verkope vir vanlyn gebruik voor",
+  "Lungisa isitoko nokuthengisa okuvikelekile ukuze ukusebenzise ungaxhunyiwe"
+ ],
+ "Select employee": [
+  "Kies werknemer",
+  "Khetha isisebenzi"
+ ],
+ "Select booking": [
+  "Kies bespreking",
+  "Khetha ukubhukha"
+ ],
+ "Response recorded. You can close this page.": [
+  "Antwoord aangeteken. Jy kan die blad sluit.",
+  "Impendulo irekhodiwe. Ungavala leli khasi."
+ ],
+ "Saved. Existing stock units and quantities are unchanged.": [
+  "Gestoor. Bestaande eenhede en hoeveelhede is onveranderd.",
+  "Kulondoloziwe. Amayunithi namanani esitoko akashintshile."
+ ],
+ "Could not save business type. Please retry.": [
+  "Kon nie besigheidstipe stoor nie. Probeer weer.",
+  "Uhlobo lwebhizinisi alulondolozekanga. Zama futhi."
+ ],
+ "Unable to load workspace summary.": [
+  "Kon nie opsomming laai nie.",
+  "Ayikwazanga ukulayisha isifinyezo."
+ ],
+ "Dashboard unavailable.": [
+  "Kontrolepaneel onbeskikbaar.",
+  "Ibhodi alitholakali."
+ ],
+ "Payments received": [
+  "Betalings ontvang",
+  "Izinkokhelo ezitholakele"
+ ],
+ "Outstanding balance": [
+  "Uitstaande saldo",
+  "Imali esakweletwa"
+ ],
+ "Dashboard": [
+  "Kontrolepaneel",
+  "Ibhodi lokuphatha"
+ ],
+ "Here's what's happening with your business.": [
+  "Hier is ’n oorsig van jou besigheid.",
+  "Nakhu okwenzeka ebhizinisini lakho."
+ ],
+ "Dashboard data could not be loaded:": [
+  "Paneeldata kon nie laai nie",
+  "Imininingwane ayikwazanga ukulayishwa"
+ ],
+ "Business type": [
+  "Besigheidstipe",
+  "Uhlobo lwebhizinisi"
+ ],
+ "Events & hiring": [
+  "Geleenthede en aanstellings",
+  "Imicimbi nokuqasha"
+ ],
+ "Register profit": [
+  "Kaswins",
+  "Inzuzo yerejista"
+ ],
+ "Shifts & staff access": [
+  "Skofte en personeeltoegang",
+  "Amashifu nokufinyelela kwabasebenzi"
+ ],
+ "Offline stock & sales": [
+  "Vanlyn voorraad en verkope",
+  "Isitoko nokuthengisa ngaphandle kwe-inthanethi"
+ ],
+ "Stock & payment alerts": [
+  "Voorraad- en betalingskennisgewings",
+  "Izaziso zesitoko nezinkokhelo"
+ ],
+ "Quick actions": [
+  "Vinnige aksies",
+  "Izenzo ezisheshayo"
+ ],
+ "Add customer": [
+  "Voeg klant by",
+  "Faka ikhasimende"
+ ],
+ "New": [
+  "Nuwe",
+  "Okusha"
+ ],
+ "Manage employees": [
+  "Bestuur werknemers",
+  "Phatha abasebenzi"
+ ],
+ "Recent": [
+  "Onlangs",
+  "Okwakamuva"
+ ],
+ "View all": [
+  "Wys alles",
+  "Bonisa konke"
+ ],
+ "Unable to load recent jobs. Refresh after checking your connection.": [
+  "Kon nie onlangse werk laai nie. Kontroleer jou verbinding en herlaai.",
+  "Imisebenzi yakamuva ayilayishekile. Hlola uxhumano bese uvuselela."
+ ],
+ "No": [
+  "Geen",
+  "Akukho"
+ ],
+ "yet.": [
+  "tot dusver nie.",
+  "okwamanje."
+ ],
+ "Create your first": [
+  "Skep jou eerste",
+  "Dala okokuqala"
+ ],
+ "View assigned jobs": [
+  "Wys toegewese werk",
+  "Buka imisebenzi eyabelwe"
+ ],
+ "Unscheduled": [
+  "Nie geskeduleer nie",
+  "Akuhleliwe"
+ ],
+ "FieldHero · Private beta": [
+  "FieldHero · Private toets",
+  "FieldHero · Ukuhlola okuyimfihlo"
+ ],
+ "Sample data only. No charges. Keep your link private.": [
+  "Net toetsdata. Geen koste. Hou jou skakel privaat.",
+  "Imininingwane yokuhlola kuphela. Akukhokhiswa mali. Gcina isixhumanisi sakho siyimfihlo."
+ ],
+ "Open your original invitation to continue.": [
+  "Maak die oorspronklike uitnodiging oop om voort te gaan.",
+  "Vula isimemo sakho sokuqala ukuze uqhubeke."
+ ],
+ "Use your assigned beta login.": [
+  "Gebruik jou toegewysde toetsbesonderhede.",
+  "Sebenzisa imininingwane yokuhlola oyinikeziwe."
+ ],
+ "FieldHero beta": [
+  "FieldHero-toets",
+  "Ukuhlola i-FieldHero"
+ ],
+ "The first tester to sign in starts the shared 20 days. Everyone finishes together. Use your assigned login and fictional data only.": [
+  "Die eerste toetser begin die gedeelde 20 dae. Almal eindig saam. Gebruik net jou toegewysde aanmelding en denkbeeldige data.",
+  "Umhloli wokuqala ongenayo uqala izinsuku ezingu-20 zabo bonke. Wonke umuntu uqeda ngesikhathi esifanayo. Sebenzisa imininingwane oyinikeziwe nedatha eqanjiwe kuphela."
+ ],
+ "Email": [
+  "E-pos",
+  "I-imeyili"
+ ],
+ "Password": [
+  "Wagwoord",
+  "Iphasiwedi"
+ ],
+ "Show password": [
+  "Wys wagwoord",
+  "Bonisa iphasiwedi"
+ ],
+ "Signing in...": [
+  "Meld aan…",
+  "Kuyangena…"
+ ],
+ "Sign in": [
+  "Meld aan",
+  "Ngena"
+ ],
+ "Service business": [
+  "Diensonderneming",
+  "Ibhizinisi lezinsiza"
+ ],
+ "Club & entertainment": [
+  "Klub en vermaak",
+  "Iklabhu nokuzijabulisa"
+ ],
+ "Poultry farm": [
+  "Pluimveeplaas",
+  "Ipulazi lezinkukhu"
+ ],
+ "Retail shop": [
+  "Kleinhandelwinkel",
+  "Isitolo sokudayisa"
+ ],
+ "Construction": [
+  "Konstruksie",
+  "Ukwakha"
+ ],
+ "Cleaning": [
+  "Skoonmaak",
+  "Ukuhlanza"
+ ],
+ "Landscaping": [
+  "Tuinontwerp",
+  "Ukuhlelwa kwezingadi"
+ ],
+ "Agriculture": [
+  "Landbou",
+  "Ezolimo"
+ ],
+ "Inventory": [
+  "Voorraad",
+  "Isitoko"
+ ],
+ "Bar stock": [
+  "Kroegvoorraad",
+  "Isitoko sebha"
+ ],
+ "Feed & livestock": [
+  "Voer en vee",
+  "Ukudla nemfuyo"
+ ],
+ "Shop stock": [
+  "Winkelvoorraad",
+  "Isitoko sesitolo"
+ ],
+ "Site materials": [
+  "Bouterreinmateriaal",
+  "Izinto zokwakha"
+ ],
+ "Cleaning supplies": [
+  "Skoonmaakmiddels",
+  "Izinto zokuhlanza"
+ ],
+ "Garden supplies": [
+  "Tuinbenodigdhede",
+  "Izinto zengadi"
+ ],
+ "Farm stock": [
+  "Plaasvoorraad",
+  "Isitoko sepulazi"
+ ],
+ "Events & bookings": [
+  "Geleenthede en besprekings",
+  "Imicimbi nokubhukha"
+ ],
+ "Orders & deliveries": [
+  "Bestellings en aflewerings",
+  "Ama-oda nokulethwa"
+ ],
+ "Orders": [
+  "Bestellings",
+  "Ama-oda"
+ ],
+ "Projects": [
+  "Projekte",
+  "Amaphrojekthi"
+ ],
+ "Cleaning visits": [
+  "Skoonmaakbesoeke",
+  "Izikhathi zokuhlanza"
+ ],
+ "Site visits": [
+  "Terreinbesoeke",
+  "Ukuvakashela isiza"
+ ],
+ "Harvests & deliveries": [
+  "Oeste en aflewerings",
+  "Isivuno nokulethwa"
+ ],
+ "Guests": [
+  "Gaste",
+  "Izivakashi"
+ ],
+ "Buyers": [
+  "Kopers",
+  "Abathengi"
+ ],
+ "Shoppers": [
+  "Kopers",
+  "Abathengi"
+ ],
+ "Clients": [
+  "Kliënte",
+  "Amakhasimende"
+ ],
+ "event": [
+  "geleentheid",
+  "umcimbi"
+ ],
+ "order": [
+  "bestelling",
+  "i-oda"
+ ],
+ "project": [
+  "projek",
+  "iphrojekthi"
+ ],
+ "visit": [
+  "besoek",
+  "ukuvakasha"
+ ],
+ "delivery": [
+  "aflewering",
+  "ukulethwa"
+ ],
+ "Stock & sales": [
+  "Voorraad en verkope",
+  "Isitoko nokuthengisa"
+ ],
+ "Record one product per entry. Payments are simulated. Totals are estimates until sync.": [
+  "Teken een produk per inskrywing aan. Betalings is toetse. Totale is ramings totdat dit sinkroniseer.",
+  "Faka umkhiqizo owodwa ngesikhathi. Izinkokhelo ngezokuhlola. Izamba ziyizilinganiso kuze kuvumelaniswe."
+ ],
+ "Product and branch": [
+  "Produk en tak",
+  "Umkhiqizo negatsha"
+ ],
+ "Movement": [
+  "Beweging",
+  "Ukushintsha"
+ ],
+ "Sale": [
+  "Verkoop",
+  "Ukuthengisa"
+ ],
+ "Purchase": [
+  "Aankoop",
+  "Ukuthenga"
+ ],
+ "Sealed packs": [
+  "Verseëlde pakke",
+  "Amaphakethe avaliwe"
+ ],
+ "Loose units": [
+  "Los eenhede",
+  "Amayunithi axegayo"
+ ],
+ "Total cost (R)": [
+  "Totale koste (R)",
+  "Izindleko eziphelele (R)"
+ ],
+ "Save stock draft": [
+  "Stoor voorraadkonsep",
+  "Londoloza uhlaka lwesitoko"
+ ],
+ "Stock changed. Review the pending entry before continuing.": [
+  "Voorraad het verander. Hersien die hangende inskrywing voor jy voortgaan.",
+  "Isitoko sishintshile. Buyekeza irekhodi elilindile ngaphambi kokuqhubeka."
+ ],
+ "Enter whole quantities.": [
+  "Voer heelgetalle in.",
+  "Faka izinombolo eziphelele."
+ ],
+ "Enter a quantity.": [
+  "Voer ’n hoeveelheid in.",
+  "Faka inani."
+ ],
+ "Check number of units": [
+  "Kontroleer die aantal eenhede",
+  "Hlola inani lamayunithi"
+ ],
+ "Set the selling price first": [
+  "Stel eers die verkoopprys in",
+  "Faka intengo kuqala"
+ ],
+ "Sale exceeds pilot limit": [
+  "Verkoop oorskry die toetslimiet",
+  "Isamba sidlula umkhawulo wokuhlola"
+ ],
+ "Receive stock online first.": [
+  "Ontvang eers voorraad aanlyn.",
+  "Yamukela isitoko ku-inthanethi kuqala."
+ ],
+ "After sync": [
+  "Na sinkronisering",
+  "Ngemuva kokuvumelanisa"
+ ],
+ "Review change": [
+  "Hersien verandering",
+  "Buyekeza ushintsho"
+ ],
+ "Price changed. Check the sale online before recording it again.": [
+  "Prys het verander. Kontroleer die verkoop aanlyn voor jy dit weer aanteken.",
+  "Intengo ishintshile. Hlola ukuthengisa ku-inthanethi ngaphambi kokukurekhoda futhi."
+ ],
+ "Current stock": [
+  "Huidige voorraad",
+  "Isitoko samanje"
+ ],
+ "Apply to the updated stock?": [
+  "Pas toe op die nuwe voorraad?",
+  "Sebenzisa esitokweni esibuyekeziwe?"
+ ],
+ "Replace the balance with this physical count?": [
+  "Vervang die saldo met die fisiese telling?",
+  "Shintsha inani libe yilokhu okubaliwe?"
+ ],
+ "Return to FieldHero ↗": [
+  "Terug na FieldHero ↗",
+  "Buyela ku-FieldHero ↗"
+ ],
+ "FieldHero • Enterprise workspace": [
+  "FieldHero • Ondernemingswerkruimte",
+  "FieldHero • Indawo yokusebenza yebhizinisi"
+ ],
+ "Work anywhere.": [
+  "Werk oral.",
+  "Sebenza noma kuphi."
+ ],
+ "Stay in control.": [
+  "Bly in beheer.",
+  "Hlala ulawula."
+ ],
+ "Your encrypted field workspace keeps essential records and drafts available even when the connection drops.": [
+  "Jou beveiligde werkruimte hou belangrike rekords en konsepte beskikbaar selfs wanneer die verbinding verbreek word.",
+  "Indawo yakho evikelekile igcina amarekhodi abalulekile nezinhlaka zifinyeleleka ngisho noma uxhumano lunqamuka."
+ ],
+ "Encrypted locally": [
+  "Plaaslik geënkripteer",
+  "Kuvikelwe kudivayisi"
+ ],
+ "Sync on reconnect": [
+  "Sinkroniseer met herverbinding",
+  "Vumelanisa uma uxhumano lubuya"
+ ],
+ "Conflict protection": [
+  "Konflikbeskerming",
+  "Ukuvikela ekushayisaneni"
+ ],
+ "Built for the field": [
+  "Vir werk in die veld",
+  "Kwenzelwe umsebenzi wasensimini"
+ ],
+ "View cached jobs and customers, update job status, and keep authorized drafts ready for synchronization.": [
+  "Bekyk gestoorde werk en klante, werk statusse by en hou toegelate konsepte gereed om te sinkroniseer.",
+  "Buka imisebenzi namakhasimende alondoloziwe, buyekeza isimo somsebenzi bese ugcina izinhlaka ezivunyelwe zilungele ukuvumelanisa."
+ ],
+ "Secure access": [
+  "Veilige toegang",
+  "Ukungena okuvikelekile"
+ ],
+ "Unlock your workspace": [
+  "Ontsluit jou werkruimte",
+  "Vula indawo yakho yokusebenza"
+ ],
+ "Enter your separate offline passphrase to access your encrypted local data.": [
+  "Gebruik jou aparte vanlyn wagfrase om plaaslike data te ontsluit.",
+  "Faka ibinzana lakho eliyimfihlo ukuze uvule idatha egcinwe kudivayisi."
+ ],
+ "Offline passphrase": [
+  "Vanlyn wagfrase",
+  "Ibinzana eliyimfihlo langaphandle kwe-inthanethi"
+ ],
+ "At least 12 characters": [
+  "Minstens 12 karakters",
+  "Okungenani izinhlamvu ezingu-12"
+ ],
+ "Show": [
+  "Wys",
+  "Bonisa"
+ ],
+ "Hide": [
+  "Versteek",
+  "Fihla"
+ ],
+ "Show passphrase": [
+  "Wys wagfrase",
+  "Bonisa ibinzana"
+ ],
+ "Hide passphrase": [
+  "Versteek wagfrase",
+  "Fihla ibinzana"
+ ],
+ "Use a strong, separate passphrase on a trusted device. It is not your account password.": [
+  "Gebruik ’n sterk, aparte wagfrase op ’n vertroude toestel. Dit verskil van jou rekeningwagwoord.",
+  "Sebenzisa ibinzana eliqinile elihlukile kudivayisi ethembekile. Lehlukile kuphasiwedi ye-akhawunti."
+ ],
+ "Unlock saved workspace": [
+  "Ontsluit gestoorde werkruimte",
+  "Vula indawo elondoloziwe"
+ ],
+ "Download workspace online": [
+  "Laai werkruimte af",
+  "Landa indawo yokusebenza"
+ ],
+ "Forgot your offline passphrase? Account recovery cannot decrypt this vault. Unsynced records cannot be recovered without the passphrase.": [
+  "Wagfrase vergeet? Rekeningherstel kan nie die kluis ontsluit nie. Ongesinkroniseerde rekords vereis die wagfrase.",
+  "Ukhohlwe ibinzana? Ukubuyisa i-akhawunti akuvuli lesi sitoreji. Amarekhodi angakavumelaniswa adinga ibinzana."
+ ],
+ "Getting started": [
+  "Begin hier",
+  "Ukuqala"
+ ],
+ "Your field-ready toolkit": [
+  "Jou gereedskap vir veldwerk",
+  "Amathuluzi akho omsebenzi"
+ ],
+ "Download securely": [
+  "Laai veilig af",
+  "Landa ngokuphepha"
+ ],
+ "Sign in online, then download the records your role and plan permit.": [
+  "Meld aanlyn aan en laai rekords af wat jou rol en plan toelaat.",
+  "Ngena ku-inthanethi bese ulanda amarekhodi avunyelwe indima nohlelo lwakho."
+ ],
+ "Work offline": [
+  "Werk vanlyn",
+  "Sebenza ungaxhunyiwe"
+ ],
+ "Unlock with your passphrase. Cached records expire within eight hours and never beyond your access period.": [
+  "Ontsluit met jou wagfrase. Gestoorde rekords verval binne agt uur of vroeër as jou toegang eindig.",
+  "Vula ngebinzana lakho. Amarekhodi aphelelwa yisikhathi kungakapheli amahora ayisishiyagalombili noma uma ukufinyelela kuphela."
+ ],
+ "Reconnect and sync": [
+  "Herverbind en sinkroniseer",
+  "Xhuma futhi uvumelanise"
+ ],
+ "Drafts are encrypted until uploaded. Conflicting edits pause the queue instead of overwriting online changes.": [
+  "Konsepte bly geënkripteer tot oplaai. Wysigings wat bots, onderbreek die tou om aanlyn veranderings te beskerm.",
+  "Izinhlaka zigcinwa zivikelekile kuze zilayishwe. Izinguquko ezishayisanayo zimisa ulayini ukuze kuvikelwe amarekhodi aku-inthanethi."
+ ],
+ "For security, the vault locks when you leave the page or after five minutes of inactivity.": [
+  "Die kluis sluit as jy die blad verlaat of vyf minute lank onaktief is.",
+  "Isitoreji siyakhiywa uma ushiya ikhasi noma uma kudlula imizuzu emihlanu ungalisebenzisi."
+ ],
+ "Offline dashboard": [
+  "Vanlyn kontrolepaneel",
+  "Ibhodi langaphandle kwe-inthanethi"
+ ],
+ "Sync now": [
+  "Sinkroniseer nou",
+  "Vumelanisa manje"
+ ],
+ "Lock workspace": [
+  "Sluit werkruimte",
+  "Khiya indawo"
+ ],
+ "Pending sync": [
+  "Wag vir sinkronisering",
+  "Kulinde ukuvumelaniswa"
+ ],
+ "Customers": [
+  "Klante",
+  "Amakhasimende"
+ ],
+ "Jobs": [
+  "Werk",
+  "Imisebenzi"
+ ],
+ "Quotes": [
+  "Kwotasies",
+  "Izilinganiso zamanani"
+ ],
+ "Invoices": [
+  "Fakture",
+  "Ama-invoyisi"
+ ],
+ "Cached records": [
+  "Gestoorde rekords",
+  "Amarekhodi agciniwe"
+ ],
+ "Open a module to browse its records. Available changes depend on your role.": [
+  "Maak ’n afdeling oop om rekords te sien. Jou rol bepaal wat jy kan verander.",
+  "Vula isigaba ukuze ubuke amarekhodi. Indima yakho inquma ongakushintsha."
+ ],
+ "Pending operations remain encrypted. Discarding a local operation does not reverse a change already accepted online.": [
+  "Hangende aksies bly geënkripteer. Plaaslike verwydering kanselleer nie ’n aanvaarde aanlyn verandering nie.",
+  "Okulindile kuhlala kuvikelekile. Ukususa okusedivayisini akuhoxisi ushintsho olwamukelwe ku-inthanethi."
+ ],
+ "Create offline draft": [
+  "Skep vanlyn konsep",
+  "Dala uhlaka ungaxhunyiwe"
+ ],
+ "Type": [
+  "Soort",
+  "Uhlobo"
+ ],
+ "Customer": [
+  "Klant",
+  "Ikhasimende"
+ ],
+ "Job": [
+  "Werk",
+  "Umsebenzi"
+ ],
+ "Quote": [
+  "Kwotasie",
+  "Isilinganiso"
+ ],
+ "Invoice": [
+  "Faktuur",
+  "I-invoyisi"
+ ],
+ "Name / description": [
+  "Naam / beskrywing",
+  "Igama / incazelo"
+ ],
+ "Amount before tax": [
+  "Bedrag voor belasting",
+  "Inani ngaphambi kwentela"
+ ],
+ "Notes (jobs and quotes)": [
+  "Notas (werk en kwotasies)",
+  "Amanothi (imisebenzi nezilinganiso)"
+ ],
+ "Invoices synchronize as unissued drafts. Review and issue them online. Current business tax settings apply at sync.": [
+  "Fakture sinkroniseer as konsepte. Hersien en reik hulle aanlyn uit. Die huidige belastinginstellings geld wanneer jy sinkroniseer.",
+  "Ama-invoyisi avumelaniswa njengezinhlaka. Wahlolisise bese uwakhipha ku-inthanethi. Kusebenza izilungiselelo zentela zamanje."
+ ],
+ "Save encrypted draft": [
+  "Stoor beveiligde konsep",
+  "Londoloza uhlaka oluvikelekile"
+ ],
+ "Device security": [
+  "Toestelsekuriteit",
+  "Ukuvikeleka kwedivayisi"
+ ],
+ "Removing this vault deletes unsynced operations from this device, not online records.": [
+  "As jy die kluis verwyder, verloor jy ongesinkroniseerde aksies op hierdie toestel. Aanlyn rekords bly behoue.",
+  "Ukususa lesi sitoreji kususa okungakavumelaniswa kudivayisi. Amarekhodi aku-inthanethi ayagcinwa."
+ ],
+ "Remove saved workspace": [
+  "Verwyder gestoorde werkruimte",
+  "Susa indawo egciniwe"
+ ],
+ "FieldHero • Private business workspace": [
+  "FieldHero • Private besigheidswerkruimte",
+  "FieldHero • Indawo yebhizinisi eyimfihlo"
+ ],
+ "Local access is time-limited • No offline payment processing": [
+  "Plaaslike toegang is tydelik • Geen vanlyn betalingsverwerking",
+  "Ukufinyelela kunesikhathi esinqunyiwe • Akukho ukukhokha kwangempela ungaxhunyiwe"
+ ],
+ "Open free offline assistant & calculators": [
+  "Maak gratis vanlyn assistent en sakrekenaars oop",
+  "Vula umsizi wamahhala nezibali"
+ ],
+ "Online — pending drafts can sync": [
+  "Aanlyn · konsepte kan sinkroniseer",
+  "Kuxhunyiwe · izinhlaka zingavumelaniswa"
+ ],
+ "Offline — encrypted local workspace": [
+  "Vanlyn · beveiligde werkruimte",
+  "Akuxhunyiwe · indawo evikelekile"
+ ],
+ "Workspace locked.": [
+  "Werkruimte gesluit.",
+  "Indawo ikhiyiwe."
+ ],
+ "Workspace unlocked.": [
+  "Werkruimte ontsluit.",
+  "Indawo ivuliwe."
+ ],
+ "Workspace changed in another tab. Lock and reopen.": [
+  "Werkruimte het elders verander. Sluit en heropen.",
+  "Indawo ishintshile kwelinye ikhasi. Khiya bese uvula futhi."
+ ],
+ "Offline workspace expired": [
+  "Vanlyn toegang het verval",
+  "Ukufinyelela kuphelelwe yisikhathi"
+ ],
+ "Cached until": [
+  "Gestoor tot",
+  "Kugcinwe kuze kube"
+ ],
+ "Cached records expired. Reconnect to refresh.": [
+  "Rekords het verval. Herverbind om te herlaai.",
+  "Amarekhodi aphelelwe yisikhathi. Xhuma ukuze uvuselele."
+ ],
+ "Pending": [
+  "Hangend",
+  "Okulindile"
+ ],
+ "Encrypted pending operation": [
+  "Beveiligde hangende aksie",
+  "Umsebenzi olindile ovikelekile"
+ ],
+ "Discard this pending operation": [
+  "Verwyder hierdie hangende aksie",
+  "Lahla lo msebenzi olindile"
+ ],
+ "Discard this local operation? If already accepted online, this will not undo that change. Dependent drafts may need repair.": [
+  "Verwyder die plaaslike aksie? Aanvaarde aanlyn wysigings bly staan. Ander konsepte kan aanpassings verg.",
+  "Lahla lo msebenzi? Izinguquko esezamukelwe ku-inthanethi zizosala. Izinhlaka ezincike kuwo zingadinga ukulungiswa."
+ ],
+ "Local operation discarded.": [
+  "Plaaslike aksie verwyder.",
+  "Umsebenzi ulahliwe."
+ ],
+ "Enter a name or description.": [
+  "Voer ’n naam of beskrywing in.",
+  "Faka igama noma incazelo."
+ ],
+ "Sync existing drafts first.": [
+  "Sinkroniseer eers bestaande konsepte.",
+  "Vumelanisa izinhlaka ezikhona kuqala."
+ ],
+ "Encrypted edit queued.": [
+  "Beveiligde wysiging wag in die tou.",
+  "Ushintsho oluvikelekile lulindile."
+ ],
+ "Encrypted draft queued for synchronization.": [
+  "Beveiligde konsep wag om te sinkroniseer.",
+  "Uhlaka oluvikelekile lulinde ukuvumelaniswa."
+ ],
+ "Use a passphrase of at least 12 characters.": [
+  "Gebruik ’n wagfrase van minstens 12 karakters.",
+  "Sebenzisa ibinzana elinezinhlamvu okungenani ezingu-12."
+ ],
+ "A workspace already exists. Unlock it instead.": [
+  "Daar is reeds ’n werkruimte. Ontsluit dit.",
+  "Indawo isivele ikhona. Yivule."
+ ],
+ "Download your workspace online first.": [
+  "Laai eers jou werkruimte aanlyn af.",
+  "Landa indawo yakho ku-inthanethi kuqala."
+ ],
+ "Prepare your offline workspace": [
+  "Berei jou vanlyn werkruimte voor",
+  "Lungisa indawo yakho yokusebenza"
+ ],
+ "Unlock your saved workspace": [
+  "Ontsluit jou gestoorde werkruimte",
+  "Vula indawo yakho egciniwe"
+ ],
+ "Use your offline passphrase to unlock this device.": [
+  "Gebruik jou vanlyn wagfrase om die toestel te ontsluit.",
+  "Sebenzisa ibinzana lakho ukuze uvule le divayisi."
+ ],
+ "Connect to FieldHero and choose a separate passphrase before downloading.": [
+  "Koppel aan FieldHero en kies ’n aparte wagfrase voordat jy aflaai.",
+  "Xhuma ku-FieldHero bese ukhetha ibinzana elihlukile ngaphambi kokulanda."
+ ],
+ "Workspace refreshed. No pending drafts.": [
+  "Werkruimte bygewerk. Geen hangende konsepte nie.",
+  "Indawo ivuselelwe. Azikho izinhlaka ezilindile."
+ ],
+ "Workspace refreshed and all pending drafts synchronized.": [
+  "Werkruimte bygewerk en alle konsepte gesinkroniseer.",
+  "Indawo ivuselelwe futhi zonke izinhlaka zivumelanisiwe."
+ ],
+ "Sync paused. Unsynced drafts retained.": [
+  "Sinkronisering onderbreek. Konsepte bly gestoor.",
+  "Ukuvumelanisa kumisiwe. Izinhlaka zigciniwe."
+ ],
+ "Stock changed. Refresh and check the count before submitting again.": [
+  "Voorraad het verander. Herlaai en gaan die telling na voor jy weer indien.",
+  "Isitoko sishintshile. Vuselela bese uhlola isibalo ngaphambi kokuthumela futhi."
+ ],
+ "Workspace unavailable or expired": [
+  "Werkruimte onbeskikbaar of verval",
+  "Indawo ayitholakali noma iphelelwe yisikhathi"
+ ],
+ "Link expired, closed or already used": [
+  "Skakel verval, gesluit of reeds gebruik",
+  "Isixhumanisi siphelelwe yisikhathi, sivaliwe noma sesisetshenzisiwe"
+ ],
+ "Link unavailable": [
+  "Skakel onbeskikbaar",
+  "Isixhumanisi asitholakali"
+ ],
+ "Action not permitted": [
+  "Aksie nie toegelaat nie",
+  "Isenzo asivunyelwe"
+ ],
+ "Choose an active employee": [
+  "Kies ’n aktiewe werknemer",
+  "Khetha isisebenzi esisebenzayo"
+ ],
+ "Choose an existing event or job": [
+  "Kies ’n bestaande geleentheid of werk",
+  "Khetha umcimbi noma umsebenzi okhona"
+ ],
+ "Payments must match the sale total": [
+  "Betalings moet by die verkoopstotaal pas",
+  "Izinkokhelo mazilingane nesamba sokuthengisa"
+ ],
+ "Unknown ticket or already admitted": [
+  "Kaartjie onbekend of reeds gebruik",
+  "Ithikithi alaziwa noma selisetshenzisiwe"
+ ],
+ "Invalid or overlapping shift": [
+  "Ongeldige of oorvleuelende skof",
+  "Ishifu ayilungile noma iyashayisana"
+ ],
+ "Already clocked in": [
+  "Reeds ingeklok",
+  "Usuvele ungenile"
+ ],
+ "Clock in first": [
+  "Klok eers in",
+  "Ngena emsebenzini kuqala"
+ ],
+ "SKU or barcode already in use. Transfer stock for another branch.": [
+  "Kode reeds gebruik. Dra voorraad oor na die ander tak.",
+  "Ikhodi isivele isetshenziswa. Dlulisela isitoko kwelinye igatsha."
+ ],
+ "Stock used": [
+  "Voorraad gebruik",
+  "Isitoko esisetshenzisiwe"
+ ],
+ "Loss": [
+  "Verlies",
+  "Ukulahleka"
+ ],
+ "Stocktake": [
+  "Voorraadtelling",
+  "Ukubala isitoko"
+ ],
+ "Cash-up": [
+  "Kasopmaak",
+  "Ukuvala ikheshi"
+ ],
+ "Contract": [
+  "Kontrak",
+  "Inkontileka"
+ ],
+ "Staff link": [
+  "Personeelskakel",
+  "Isixhumanisi sabasebenzi"
+ ],
+ "Check-in": [
+  "Aanmelding",
+  "Ukungena"
+ ],
+ "Refund": [
+  "Terugbetaling",
+  "Ukubuyiswa kwemali"
+ ],
+ "Transfer": [
+  "Oordrag",
+  "Ukudlulisela"
+ ],
+ "Settings": [
+  "Instellings",
+  "Izilungiselelo"
+ ],
+ "Price": [
+  "Prys",
+  "Intengo"
+ ],
+ "Shift": [
+  "Skof",
+  "Ishifu"
+ ],
+ "Approve": [
+  "Keur goed",
+  "Gunyaza"
+ ],
+ "Deposit": [
+  "Deposito",
+  "Idiphozithi"
+ ],
+ "Ticket": [
+  "Kaartjie",
+  "Ithikithi"
+ ],
+ "Open": [
+  "Maak oop",
+  "Vula"
+ ],
+ "Employees": [
+  "Werknemers",
+  "Abasebenzi"
+ ],
+ "Finance & reports": [
+  "Finansies en verslae",
+  "Izimali nemibiko"
+ ],
+ "Work tools": [
+  "Werkgereedskap",
+  "Amathuluzi"
+ ],
+ "Team & communication": [
+  "Span en kommunikasie",
+  "Ithimba nokuxhumana"
+ ],
+ "Finance & insights": [
+  "Finansies en insigte",
+  "Izimali nokuhlaziya"
+ ],
+ "Daily work": [
+  "Daaglikse werk",
+  "Umsebenzi wansuku zonke"
+ ],
+ "Find a page...": [
+  "Soek ’n blad…",
+  "Sesha ikhasi…"
+ ],
+ "No matching pages.": [
+  "Geen ooreenstemmende bladsye nie.",
+  "Awekho amakhasi afanayo."
+ ],
+ "Offline workspace": [
+  "Vanlyn werkruimte",
+  "Sebenza ungaxhunyiwe"
+ ],
+ "Signed in": [
+  "Aangemeld",
+  "Ungenile"
+ ],
+ "Sign out": [
+  "Meld af",
+  "Phuma"
+ ],
+ "Workspace": [
+  "Werkruimte",
+  "Indawo yokusebenza"
+ ],
+ "Appearance": [
+  "Voorkoms",
+  "Ukubukeka"
+ ],
+ "System": [
+  "Stelsel",
+  "Isistimu"
+ ],
+ "Light": [
+  "Lig",
+  "Okukhanyayo"
+ ],
+ "Dark": [
+  "Donker",
+  "Okumnyama"
+ ],
+ "20-day beta": [
+  "20 dae se toetsing",
+  "Ukuhlola kwezinsuku ezingu-20"
+ ],
+ "· Ends": [
+  "· Eindig",
+  "· Kuphela"
+ ],
+ "Sample data only. No charges.": [
+  "Slegs toetsdata. Geen koste nie.",
+  "Idatha yokuhlola kuphela. Akukhokhiswa mali."
+ ],
+ "Beta workspace unavailable": [
+  "Toetswerkruimte onbeskikbaar",
+  "Indawo yokuhlola ayitholakali"
+ ],
+ "Check your connection and try again. Access ends for everyone 20 days after the first tester signs in.": [
+  "Gaan jou verbinding na en probeer weer. Toegang eindig vir almal 20 dae ná die eerste aanmelding.",
+  "Hlola uxhumano uzame futhi. Ukufinyelela kwabo bonke kuphela ngemva kwezinsuku ezingu-20 kungene umuntu wokuqala."
+ ],
+ "Checking your workspace access…": [
+  "Kontroleer toegang…",
+  "Kuhlolwa ukufinyelela…"
+ ],
+ "Retry": [
+  "Probeer weer",
+  "Zama futhi"
+ ],
+ "More": [
+  "Meer",
+  "Okunye"
+ ],
+ "Home": [
+  "Tuis",
+  "Ekhaya"
+ ],
+ "Other inventory tools": [
+  "Ander voorraadgereedskap",
+  "Amanye amathuluzi esitoko"
+ ],
+ "Basic inventory has its own balances. Keep each product in one register. Stock and sales above share the detailed register.": [
+  "Basiese voorraad het aparte saldo’s. Hou elke produk in een register. Voorraad en verkope hier bo gebruik dieselfde volledige register.",
+  "Isitoko esiyisisekelo sinezibalo zaso. Gcina umkhiqizo ngamunye kurejista eyodwa. Isitoko nokuthengisa okungenhla kusebenzisa irejista enemininingwane."
+ ],
+ "Return to detailed stock": [
+  "Terug na volledige voorraad",
+  "Buyela emininingwaneni yesitoko"
+ ],
+ "Open basic inventory": [
+  "Maak basiese voorraad oop",
+  "Vula isitoko esiyisisekelo"
+ ],
+ "Use a whole number for this unit.": [
+  "Gebruik ’n heelgetal vir die eenheid.",
+  "Sebenzisa inombolo ephelele yale yunithi."
+ ],
+ "Check quantity or amount": [
+  "Gaan hoeveelheid of bedrag na",
+  "Hlola inani noma isamba"
+ ],
+ "Employee required": [
+  "Werknemer vereis",
+  "Kudingeka isisebenzi"
+ ],
+ "Record a reason": [
+  "Teken ’n rede aan",
+  "Rekhoda isizathu"
+ ],
+ "Choose a different branch": [
+  "Kies ’n ander tak",
+  "Khetha elinye igatsha"
+ ],
+ "Sale already refunded or unavailable": [
+  "Verkoop reeds terugbetaal of onbeskikbaar",
+  "Imali isibuyisiwe noma ukuthengisa akutholakali"
+ ],
+ "Select an event or job": [
+  "Kies ’n geleentheid of werk",
+  "Khetha umcimbi noma umsebenzi"
+ ],
+ "Payment exceeds contract balance": [
+  "Betaling oorskry kontraksaldo",
+  "Inkokhelo idlula isikweletu senkontileka"
+ ],
+ "Product changed. Refresh first.": [
+  "Produk verander. Herlaai eers.",
+  "Umkhiqizo ushintshile. Vuselela kuqala."
+ ],
+ "Select sealed packs to open": [
+  "Kies geslote pakke om oop te maak",
+  "Khetha amaphakethe avaliwe ozowavula"
+ ],
+ "Sign in online first.": [
+  "Meld eers aanlyn aan.",
+  "Ngena ku-inthanethi kuqala."
+ ],
+ "Change job status": [
+  "Verander werkstatus",
+  "Shintsha isimo somsebenzi"
+ ],
+ "Edit customer name": [
+  "Wysig klantnaam",
+  "Hlela igama lekhasimende"
+ ],
+ "New customer name": [
+  "Nuwe klantnaam",
+  "Igama elisha lekhasimende"
+ ],
+ "Paid": [
+  "Betaal",
+  "Okukhokhiwe"
+ ],
+ "Due": [
+  "Verskuldig",
+  "Okukweletwayo"
+ ],
+ "Credit": [
+  "Krediet",
+  "Ikhredithi"
+ ]
+}

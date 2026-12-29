@@ -1,4 +1,5 @@
 "use client";
+import {useCopy,LanguagePicker} from "@/components/pilot/Language";
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -9,6 +10,7 @@ import { getAuthErrorMessage } from "@/lib/supabase/config";
 
 
 export default function LoginPage() {
+ const tr=useCopy();
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -29,7 +31,7 @@ export default function LoginPage() {
     if (loading) return;
 
     const address=email.trim().toLowerCase();
-    if(!/^pilot(0[1-9]|1[0-9]|20)@fieldhero\.example$/i.test(address)){setError("Use your assigned beta login.");return;}
+    if(!/^pilot(0[1-9]|1[0-9]|20)@fieldhero\.example$/i.test(address)){setError(tr("Use your assigned beta login."));return;}
     setLoading(true);
     setError("");
 
@@ -58,11 +60,11 @@ export default function LoginPage() {
           <span className="font-bold text-lg">FieldHero</span>
         </Link>
         <section className="card p-6 sm:p-9">
-          <h1 className="text-2xl font-bold tracking-tight">FieldHero beta</h1>
-          <p className="text-sm text-slate-500 mt-3">The first tester to sign in starts the shared 20 days. Everyone finishes together. Use your assigned login and fictional data only.</p>
+          <LanguagePicker/><h1 className="text-2xl font-bold tracking-tight">{tr("FieldHero beta")}</h1>
+          <p className="text-sm text-slate-500 mt-3">{tr("The first tester to sign in starts the shared 20 days. Everyone finishes together. Use your assigned login and fictional data only.")}</p>
           <form onSubmit={onSubmit} className="mt-8 space-y-6">
             <div>
-              <label className="label" htmlFor="email">Email</label>
+              <label className="label" htmlFor="email">{tr("Email")}</label>
               <input
                 id="email"
                 className="input"
@@ -74,7 +76,7 @@ export default function LoginPage() {
               />
             </div>
             <div>
-              <label className="label" htmlFor="password">Password</label>
+              <label className="label" htmlFor="password">{tr("Password")}</label>
               <input
                 id="password"
                 className="input"
@@ -85,14 +87,14 @@ export default function LoginPage() {
                 onChange={(e) => setPassword(e.target.value)}
               />
             </div>
-            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={show} onChange={e=>setShow(e.target.checked)} />Show password</label>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={show} onChange={e=>setShow(e.target.checked)} />{tr("Show password")}</label>
             {error && (
               <p role="alert" className="text-sm text-red-700 bg-red-50 rounded-lg px-3 py-2">
-                {error}
+                {tr(error)}
               </p>
             )}
             <button type="submit" className="btn-primary w-full" disabled={loading}>
-              {loading ? "Signing in..." : "Sign in"}
+              {loading ? tr("Signing in...") : tr("Sign in")}
             </button>
           </form>
         </section>
