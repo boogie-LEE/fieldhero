@@ -6,6 +6,7 @@ const base="http://127.0.0.1:3000", fixture="http://127.0.0.1:54321";
 (async()=>{
   const browser=await webkit.launch({headless:true});
   try{
+    await require("./beta-login.cjs")(browser,base);
     await require("./public-mobile.cjs")(browser,base,["iPhone 13 Mini"]);
     const ctx=await browser.newContext({...devices["iPhone 13 Mini"],serviceWorkers:"block",reducedMotion:"reduce"});
     const page=await ctx.newPage();
