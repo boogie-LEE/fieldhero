@@ -17,15 +17,25 @@ export async function GET(req:NextRequest){
  const businessId=m.data.business_id,role=m.data.role,manage=managers.includes(role);
  const billing=await db.rpc("workspace_billing_status",{p_business:businessId});if(billing.error||!billing.data?.enterprise)return reply({error:"Enterprise or an active trial is required for offline access"},403);
  const expires=offlineLeaseEnd(billing.data,role);if(expires===null)return reply({error:"Offline access period has ended"},403);
- const [business,customers,jobs,quotes,invoices]=await Promise.all([
+ const [business,customers,jobs,quotes,invoices,desk]=await Promise.all([
  db.from("businesses").select("name,currency_code,tax_rate").eq("id",businessId).single(),
  db.from("customers").select("id,name",{count:"exact"}).eq("business_id",businessId).order("name").order("id").limit(1000),
  db.from("jobs").select("id,title,status,customer_id,scheduled_date",{count:"exact"}).eq("business_id",businessId).order("created_at",{ascending:false}).order("id").limit(1000),
  manage?db.from("quotes").select("id,quote_number,status,total,customer_id",{count:"exact"}).eq("business_id",businessId).order("id").limit(1000):Promise.resolve({data:[],error:null,count:0}),
- manage?db.from("invoices").select("id,invoice_number,status,total,amount_paid,customer_id",{count:"exact"}).eq("business_id",businessId).order("id").limit(1000):Promise.resolve({data:[],error:null,count:0})
+ manage?db.from("invoices").select("id,invoice_number,status,total,amount_paid,customer_id",{count:"exact"}).eq("business_id",businessId).order("id").limit(1000):Promise.resolve({data:[],error:null,count:0}),
+ // Skip the historic register on mobile. Only the current stock and staff lists are needed.
+ manage?db.rpc("pilot_desk",{p:{kind:"read",business:businessId,after:Number.MAX_SAFE_INTEGER}}):Promise.resolve({data:null,error:null})
  ]);
  if([business,customers,jobs,quotes,invoices].some(x=>x.error))return reply({error:"Unable to download workspace records"},503);
- return reply({userId:user.id,businessId,role,business:business.data,customers:customers.data,jobs:jobs.data,quotes:quotes.data,invoices:invoices.data,recordCounts:{customers:customers.count,jobs:jobs.count,quotes:quotes.count,invoices:invoices.count},expires});
+ if(manage&&(desk.error||desk.data?.role!=="owner"||!Array.isArray(desk.data.products)||!Array.isArray(desk.data.employees)))
+   return reply({error:"Could not refresh stock. Your existing workspace is unchanged."},503);
+ const register=manage?{
+   products:desk.data.products.map((i:{id:string;label:string;branch:string;sku:string;size:number;sealed:number;loose:number;rev:number;meta:{unit:string;pack:string;price:number;packPrice:number}})=>({
+    id:i.id,label:i.label,branch:i.branch,sku:i.sku,size:i.size,sealed:i.sealed,loose:i.loose,rev:i.rev,
+    unit:i.meta.unit,pack:i.meta.pack,price:i.meta.price,packPrice:i.meta.packPrice})),
+   employees:desk.data.employees.map((e:{id:string;name:string})=>({id:e.id,name:e.name}))
+ }:null;
+ return reply({register,userId:user.id,businessId,role,business:business.data,customers:customers.data,jobs:jobs.data,quotes:quotes.data,invoices:invoices.data,recordCounts:{customers:customers.count,jobs:jobs.count,quotes:quotes.count,invoices:invoices.count},expires});
 }
 export async function POST(req:NextRequest){
  if(req.headers.get("origin")!==req.nextUrl.origin)return reply({error:"Invalid origin"},403);
@@ -43,6 +53,25 @@ export async function POST(req:NextRequest){
  return reply({id:d.id,saved:true,alreadySaved:result.data.alreadySaved===true});
  }
  if(!managers.includes(m.data.role))return reply({error:"Only managers can create these drafts"},403);
+ if(d.kind==="register"){
+  const x=d.operation;
+  if(!x||!["buy","open","withdraw","waste","count","sale"].includes(x.kind)||
+   !Array.isArray(x.lines)||x.lines.length!==1||!uuid.test(x.lines[0]?.item)||
+   !Number.isSafeInteger(x.lines[0]?.rev)||x.lines[0].rev<0||
+   (x.emp&&!uuid.test(x.emp))||(x.event&&!uuid.test(x.event)))
+    return reply({error:"Invalid stock draft"},400);
+  const l=x.lines[0];
+  const p={kind:x.kind,id:d.id,business:d.businessId,emp:x.emp||"",event:x.event||"",note:str(x.note),
+    lines:[{item:l.item,rev:l.rev,packs:l.packs,singles:l.singles,cost:l.cost}],
+    cash:x.cash,card:x.card,eft:x.eft,discount:0};
+  // The original operation id and revision must survive every retry, including lost responses.
+  const result=await db.rpc("pilot_desk",{p});
+  if(result.error||result.data?.lines?.[0]?.item!==l.item){
+    const msg=result.error?.code==="P0001"?result.error.message:"Stock update unconfirmed. Draft retained.";
+    return reply({error:msg},result.error?.code==="P0001"?409:503);
+  }
+  return reply({id:d.id,saved:true});
+ }
  const table=({customer:"customers",job:"jobs",quote:"quotes",invoice:"invoices"} as Record<string,string>)[d.kind];
  if(!["customers","jobs","quotes","invoices"].includes(table))return reply({error:"Unsupported draft"},400);
  const existing=await db.from(table).select("id,user_id").eq("id",d.id).eq("business_id",d.businessId).maybeSingle();
