@@ -1,7 +1,7 @@
 "use client";
 import {useCopy,LanguagePicker} from "@/components/pilot/Language";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 
@@ -12,6 +12,8 @@ import { getAuthErrorMessage } from "@/lib/supabase/config";
 export default function LoginPage() {
  const tr=useCopy();
   const router = useRouter();
+  const emailInput=useRef<HTMLInputElement>(null);
+  const passwordInput=useRef<HTMLInputElement>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [show,setShow]=useState(false);
@@ -30,7 +32,9 @@ export default function LoginPage() {
     e.preventDefault();
     if (loading) return;
 
-    const address=email.trim().toLowerCase();
+    // Password managers can populate the DOM without triggering a React change.
+    const address=(emailInput.current?.value??email).trim().toLowerCase();
+    const submittedPassword=passwordInput.current?.value??password;
     if(!/^pilot(0[1-9]|1[0-9]|20)@fieldhero\.example$/i.test(address)){setError(tr("Use your assigned beta login."));return;}
     setLoading(true);
     setError("");
@@ -39,7 +43,7 @@ export default function LoginPage() {
       const supabase = createClient();
       const { error: signInError } = await supabase.auth.signInWithPassword({
         email: address,
-        password: password.trim(),
+        password: submittedPassword.trim(),
       });
 
       if (signInError) throw signInError;
@@ -55,7 +59,7 @@ export default function LoginPage() {
   return (
     <main className="fh-auth min-h-screen grid place-items-center px-5 py-12">
       <div className="w-full max-w-lg">
-        <Link href="/" className="flex items-center gap-2 justify-center mb-8">
+        <Link href="/login" className="flex items-center gap-2 justify-center mb-8">
           <img src="/fieldhero-icon.svg" width={48} height={48} alt=""/>
           <span className="font-bold text-lg">FieldHero</span>
         </Link>
@@ -66,7 +70,7 @@ export default function LoginPage() {
             <div>
               <label className="label" htmlFor="email">{tr("Email")}</label>
               <input
-                id="email"
+                id="email" ref={emailInput} name="email"
                 className="input"
                 type="email"
                 autoComplete="email" autoCapitalize="none" spellCheck={false} autoCorrect="off"
@@ -78,7 +82,7 @@ export default function LoginPage() {
             <div>
               <label className="label" htmlFor="password">{tr("Password")}</label>
               <input
-                id="password"
+                id="password" ref={passwordInput} name="password"
                 className="input"
                 type={show?"text":"password"} autoCapitalize="none" spellCheck={false} autoCorrect="off"
                 autoComplete="current-password"

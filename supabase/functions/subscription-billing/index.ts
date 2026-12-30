@@ -11,11 +11,11 @@ const subCode=(v:unknown):v is string=>typeof v==="string"&&/^SUB_[A-Za-z0-9]+$/
 const planCode=(p:Plan)=>Deno.env.get("PAYSTACK_"+p.toUpperCase()+"_PLAN")||"";
 const key=()=>Deno.env.get("PAYSTACK_LIVE_SECRET_KEY")||"";
 const db=()=>createClient(Deno.env.get("SUPABASE_URL")!,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,{auth:{persistSession:false,autoRefreshToken:false}});
-async function gateway(path:string,body?:unknown){const secret=key();if(!secret.startsWith("sk_live_"))throw Error("Live checkout is not configured");const r=await fetch("https://api.paystack.co"+path,{method:body?"POST":"GET",headers:{Authorization:"Bearer "+secret,"Content-Type":"application/json"},body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(12000)});const j=await r.json();if(!r.ok||!j.status)throw Error("Paystack request could not be completed");return j.data}
+async function gateway(path:string,body?:unknown){const secret=key();if(!secret.startsWith("sk_live_"))throw Error("Live checkout is not configured");const r=await fetch("https://api.paystack.co"+path,{method:body?"POST":"GET",headers:{Authorization:"Bearer "+secret,"Content-Type":"application/json"},body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(12000)});const j=await r.json();if(!r.ok||!j.status){console.warn("Billing gateway HTTP status",r.status);throw Error("Paystack request could not be completed");}return j.data}
 async function validatePlan(p:Plan){
  const code=planCode(p);if(!/^PLN_[A-Za-z0-9]+$/.test(code))throw Error("Live plan not configured");
  const x=await gateway("/plan/"+encodeURIComponent(code));
- if(x.plan_code!==code||x.domain!=="live"||Number(x.amount)!==plans[p]||x.currency!=="ZAR"||x.interval!=="monthly"||Number(x.invoice_limit||0)!==0)throw Error("Live plan configuration does not match FieldHero prices");
+ if(x.plan_code!==code||x.domain!=="live"||Number(x.amount)!==plans[p]||x.currency!=="ZAR"||x.interval!=="monthly"||Number(x.invoice_limit||0)!==0){console.warn("Billing plan mismatch",p,JSON.stringify({codeMatches:x.plan_code===code,live:x.domain==="live",amountMatches:Number(x.amount)===plans[p],currencyMatches:x.currency==="ZAR",monthly:x.interval==="monthly",unlimited:Number(x.invoice_limit||0)===0}));throw Error("Live plan configuration does not match FieldHero prices");}
  return x;
 }
 function checkoutURL(v:unknown){if(typeof v!=="string")throw Error("Invalid checkout URL");const u=new URL(v);if(u.origin!=="https://checkout.paystack.com"||u.username||u.password||u.hash)throw Error("Invalid checkout URL");return u.href}
@@ -100,7 +100,8 @@ Deno.serve(async req=>{
  if(m.error||!m.data||!["owner","admin"].includes(m.data.role))return reply({error:"Owner or admin access required"},403);
  if(d.action==="config"){
  const ready:Record<string,boolean>={starter:false,pro:false,enterprise:false};
- if(key().startsWith("sk_live_"))await Promise.all((Object.keys(plans) as Plan[]).map(async p=>{try{await validatePlan(p);ready[p]=true}catch{}}));
+ if(key().startsWith("sk_live_"))await Promise.all((Object.keys(plans) as Plan[]).map(async p=>{try{await validatePlan(p);ready[p]=true}catch(e){console.warn("Billing validation failed",p,e instanceof Error&&["Live plan not configured","Live plan configuration does not match FieldHero prices","Paystack request could not be completed","Live checkout is not configured"].includes(e.message)?e.message:"Network or runtime failure");}}));
+ else console.warn("Billing live key prefix invalid");
  const pending=await client.from("subscription_checkout_attempts").select("reference,plan,user_id").eq("business_id",d.business).eq("state","pending").maybeSingle();
  const link=await client.from("provider_subscription_links").select("plan").eq("business_id",d.business).maybeSingle();
  if(pending.error||link.error)throw Error("Billing records unavailable");

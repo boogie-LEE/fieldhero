@@ -32,3 +32,17 @@ export function plusTax(subtotal: number, tax: number) {
   if (!validAmount(subtotal) || !validAmount(tax)) return NaN;
   return toAmount(BigInt(Math.round(subtotal * 100)) + BigInt(Math.round(tax * 100)), BigInt(1));
 }
+
+// Round the aggregate only once for accounting. Explain any difference between
+// that subtotal and the individual amounts shown at two decimal places.
+export function documentAmounts(items: {qty: number|string; rate: number|string}[], subtotal: number) {
+  const amounts = items.map(item => {
+    const value = lineSubtotal([item]);
+    // Preserve rendering for legacy records outside the current input limits.
+    return Number.isFinite(value) ? value : Number(item.qty) * Number(item.rate);
+  });
+  const cents = amounts.reduce((sum, value) => sum + Math.round(value * 100), 0);
+  const adjustment = Number.isSafeInteger(cents) && lineSubtotal(items) === Number(subtotal)
+    ? (Math.round(Number(subtotal) * 100) - cents) / 100 : 0;
+  return {amounts, adjustment};
+}

@@ -1,4 +1,5 @@
 "use client";
+import {pilotPages} from "@/lib/pilot-routes";
 import {useCopy} from "@/components/pilot/Language";
 import { createContext,useContext,useState, useEffect, useRef, useMemo } from "react";
 import Link,{useLinkStatus} from "next/link";
@@ -10,11 +11,11 @@ import {
 import { createClient } from "@/lib/supabase/client";
 import { ToastProvider } from "@/components/ui/Toast";
 import {RecordDraftProvider} from "@/components/RecordDrafts";
-import {labels,presets} from "@/lib/pilot-labels";
+import {labels} from "@/lib/pilot-labels";
 import ConnectionStatus from "@/components/ConnectionStatus";
 import {Search} from "lucide-react";
 import {playMode} from "@/lib/play-mode";
-import BillingNotices from "@/components/BillingNotices";
+
 import { useBilling,BillingProvider } from "@/lib/use-billing";
 import {WorkspaceProvider} from "@/lib/use-workspace";
 import { featureForPage } from "@/lib/billing-plans";
@@ -58,12 +59,12 @@ const nav = [
 
 const primaryPages=["/dashboard","/jobs","/schedule","/customers","/quotes","/invoices","/search"];
 const navGroups=[
- {label:"Work tools",pages:["/inventory","/portal-management"]},
- {label:"Team & communication",pages:["/employees","/timesheets","/leave","/notifications","/announcements"]},
- {label:"Finance & insights",pages:["/reports","/subscriptions"]},
+ {label:"Work tools",pages:["/inventory","/checklists","/signatures","/portal-management"]},
+ {label:"Team & communication",pages:["/employees","/employee-performance","/timesheets","/leave","/notifications","/announcements"]},
+ {label:"Finance & insights",pages:["/reports","/finance","/analytics","/payments","/subscriptions"]},
  {label:"Optional tools",pages:["/scanner","/live-gps","/messages","/whatsapp-notifications"]},
  {label:"Tools & settings",pages:["/assistant","/settings","/security","/data-export"]},
- {label:"Help & setup",pages:["/onboarding","/support"]},
+ {label:"Help & setup",pages:["/home","/onboarding","/support"]},
 ];
 
 const relatedGroups=[
@@ -85,7 +86,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const router = useRouter();
   const feature=featureForPage(path);
-  const billingExempt=["/subscriptions","/security","/payments","/data-export","/support"].includes(path);
+
   const allowed=!!billing?.active&&(feature==="core"||(feature==="pro"&&billing.pro)||(feature==="enterprise"&&billing.enterprise));
   const supabase = useMemo(()=>createClient(),[]);
   const [open, setOpen] = useState(false);
@@ -117,9 +118,9 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
   useEffect(() => { setOpen(false);setSearch("");setCreateOpen(false); }, [path]);
   const mobileOpen=open&&!desktop;
   const terminology=labels(workspace?.industry);
-  const visibleNav=nav.map(n=>({...n,label:tr(n.href==="/jobs"?terminology.jobs:n.href==="/customers"?terminology.customers:n.href==="/inventory"?terminology.stock:n.label)})).filter(n=>["/inventory","/dashboard","/login","/jobs","/customers","/quotes","/invoices","/employees","/api/offline","/offline-workspace.html","/offline-workspace.js","/offline.html","/offline-notebook.js","/offline-assistant.html","/offline-assistant.js","/manifest.webmanifest","/sw.js","/reports"].includes(n.href)).filter(n=>!playMode||!["/payments","/subscriptions"].includes(n.href)).filter(n=>n.label.toLowerCase().includes(search.trim().toLowerCase())).filter(n=>!["/payments","/subscriptions","/data-export"].includes(n.href)||["owner","admin"].includes(memberRole)).filter(n=>["owner","admin","manager"].includes(memberRole)||["/messages","/checklists","/leave","/scanner","/support","/onboarding","/security","/announcements","/notifications","/schedule","/timesheets","/live-gps","/home","/dashboard","/jobs","/customers","/search"].includes(n.href));
+  const visibleNav=nav.map(n=>({...n,label:tr(n.href==="/jobs"?terminology.jobs:n.href==="/customers"?terminology.customers:n.href==="/inventory"?terminology.stock:n.label)})).filter(n=>pilotPages.has(n.href)).filter(n=>!playMode||!["/payments","/subscriptions"].includes(n.href)).filter(n=>n.label.toLowerCase().includes(search.trim().toLowerCase())).filter(n=>!["/payments","/subscriptions","/data-export"].includes(n.href)||["owner","admin"].includes(memberRole)).filter(n=>["owner","admin","manager"].includes(memberRole)||["/messages","/checklists","/leave","/scanner","/support","/onboarding","/security","/announcements","/notifications","/schedule","/timesheets","/live-gps","/home","/dashboard","/jobs","/customers","/search"].includes(n.href));
   const isActive=(href:string)=>path===href||path.startsWith(href+"/");
-  function navLinks(pages:string[]){return pages.map(href=>visibleNav.find(n=>n.href===href)).filter((n):n is (typeof nav)[number]=>!!n).map(n=><Link key={n.href} href={n.href} prefetch={primaryPages.includes(n.href)?undefined:false} onMouseEnter={()=>{if(!primaryPages.includes(n.href))router.prefetch(n.href)}} onFocus={()=>{if(!primaryPages.includes(n.href))router.prefetch(n.href)}} onClick={()=>setOpen(false)} aria-current={isActive(n.href)?"page":undefined} className={"fieldhero-nav flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium "+(isActive(n.href)?"bg-brand-50 text-brand-700":"text-slate-600 hover:bg-slate-100")}><n.icon className="h-[18px] w-[18px]"/><span className="min-w-0 flex-1">{n.label}</span><PendingLink/>{billing&&!["/subscriptions","/security","/payments","/data-export","/support"].includes(n.href)&&(!billing.active||(featureForPage(n.href)==="pro"&&!billing.pro)||(featureForPage(n.href)==="enterprise"&&!billing.enterprise))&&<span className="text-[10px] text-slate-500">Locked</span>}</Link>)}
+  function navLinks(pages:string[]){return pages.map(href=>visibleNav.find(n=>n.href===href)).filter((n):n is (typeof nav)[number]=>!!n).map(n=><Link key={n.href} href={n.href} prefetch={(desktop||mobileOpen)&&primaryPages.includes(n.href)?undefined:false} onMouseEnter={()=>{if(!primaryPages.includes(n.href))router.prefetch(n.href)}} onFocus={()=>{if(!primaryPages.includes(n.href))router.prefetch(n.href)}} onClick={()=>setOpen(false)} aria-current={isActive(n.href)?"page":undefined} className={"fieldhero-nav flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium "+(isActive(n.href)?"bg-brand-50 text-brand-700":"text-slate-600 hover:bg-slate-100")}><n.icon className="h-[18px] w-[18px]"/><span className="min-w-0 flex-1">{n.label}</span><PendingLink/>{billing&&(!billing.active||(featureForPage(n.href)==="pro"&&!billing.pro)||(featureForPage(n.href)==="enterprise"&&!billing.enterprise))&&<span className="text-[10px] text-slate-500">Locked</span>}</Link>)}
 
   function openNavigation(){opener.current=document.activeElement instanceof HTMLElement?document.activeElement:null;setProfileOpen(false);setOpen(true)}
   useEffect(() => {
@@ -155,7 +156,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
       <div className="min-h-screen flex bg-slate-50">
         <aside
           id="fh-sidebar" ref={sidebarRef} aria-label="Main navigation" role={mobileOpen?"dialog":undefined} aria-modal={mobileOpen?true:undefined}
-          className={`fh-sidebar fixed z-50 left-0 w-64 max-w-[85vw] bg-white border-r border-slate-200 flex flex-col transition-transform duration-300 ease-out md:translate-x-0 md:visible ${
+          className={`fh-sidebar fixed z-50 left-0 w-64 max-w-[85vw] bg-white border-r border-slate-200 flex flex-col transition-transform duration-150 motion-reduce:transition-none ease-out md:translate-x-0 md:visible ${
             open ? "translate-x-0 visible" : "-translate-x-full invisible"
           }`}
         >
@@ -178,7 +179,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
             {!search.trim()&&navGroups.map(group=>{const links=navLinks(group.pages);if(!links.length)return null;const show=!!search.trim()||(expanded[group.label]??group.pages.some(href=>isActive(href)||relatedGroups.some(g=>g.includes(href)&&g.some(isActive))));return <section key={group.label} className="fh-nav-group"><button type="button" className="fh-nav-group-trigger" aria-expanded={show} onClick={()=>{if(search.trim())setSearch("");setExpanded(old=>({...old,[group.label]:!show}))}}>{tr(group.label)}<ChevronDown size={16} className={show?"rotate-180":""}/></button>{show&&<div className="space-y-0.5">{links}</div>}</section>})}
             {!visibleNav.length&&<p className="p-3 text-sm text-slate-500">{tr("No matching pages.")}</p>}
           </nav>
-          <div className="fh-sidebar-footer shrink-0 p-3 border-t border-slate-100">{!playMode&&(billing?.enterprise?<a href="/offline-workspace.html" className="btn-secondary w-full mb-2">{tr("Offline workspace")}</a>:<span className="block text-xs text-slate-500 px-3 py-2">Offline workspace · Enterprise</span>)}
+          <div className="fh-sidebar-footer shrink-0 p-3 border-t border-slate-100">{!playMode&&(billing?.active&&billing.enterprise?<a href="/offline-workspace.html" className="btn-secondary w-full mb-2">{tr("Offline workspace")}</a>:<span className="block text-xs text-slate-500 px-3 py-2">Offline workspace · Enterprise</span>)}
             <div className="px-3 py-2 mb-1">
               <p className="text-xs text-slate-500">{tr("Signed in")}</p>
               <p className="text-sm font-medium truncate">{email}</p>
@@ -216,11 +217,12 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
                 <div className="px-3 py-2 border-b border-slate-200"><p className="text-xs text-slate-500">{tr("Signed in")}</p><p className="text-sm font-semibold break-all">{email||"Account"}</p><p className="text-xs capitalize text-slate-500 mt-1">{memberRole==="loading"?"":memberRole}</p></div>
                 <label className="block px-3 py-2 text-xs text-slate-500">{tr("Appearance")}<select className="input w-full" aria-label="Appearance" value={theme} onChange={e=>{const value=e.target.value;if(value==="system"||value==="light"||value==="dark"){setTheme(value);try{localStorage.setItem("fh-theme",value);}catch{}}}}><option value="system">{tr("System")}</option><option value="light">{tr("Light")}</option><option value="dark">{tr("Dark")}</option></select></label>{!playMode&&<details className="px-3 py-2 text-sm"><summary className="cursor-pointer font-medium">Install FieldHero</summary><p className="mt-2 text-xs text-slate-500">Use your browser menu to install the app or add it to your home screen. Open the installed app to use more screen space.</p></details>}
 
+                {allowed&&<Link href="/settings" className="block px-3 py-2 text-sm rounded-xl hover:bg-slate-100">{tr("Business settings")}</Link>}
                 <button type="button" className="w-full flex items-center gap-3 px-3 py-3 rounded-xl text-red-600" onClick={logout}><LogOut size={18}/> {tr("Sign out")}</button>
               </div>}
             </div>
           </header>
-          <main className="flex-1 min-w-0 p-4 sm:p-6 md:p-8 max-w-[1400px] w-full mx-auto pb-24 md:pb-6"><div className="fieldhero-page space-y-4 sm:space-y-6"><ConnectionStatus/><div className="card p-3 text-sm"><strong>{tr("20-day beta")}</strong>{billing?.period_end && <> {tr("· Ends")} {new Date(billing.period_end).toLocaleString("en-ZA",{timeZone:"Africa/Johannesburg",month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"})} SAST</>}<p className="mt-1">{tr("Sample data only. No charges.")} <a className="underline" href="/offline-workspace.html">{tr("Offline workspace")}</a></p></div>{(billingExempt||allowed)?<div key={identity||"no-workspace"} data-fh-page-content className="space-y-4 sm:space-y-6"><RecordDraftProvider>{relatedGroups.filter(g=>g.some(isActive)).map((g,i)=><nav key={i} aria-label="Related workspace tools" className="flex flex-wrap gap-2">{g.filter(href=>!isActive(href)).map(href=>visibleNav.find(n=>n.href===href)).filter((n):n is (typeof nav)[number]=>!!n).map(n=><Link key={n.href} href={n.href} prefetch={false} className="btn-secondary text-xs">{n.label}{billing&&((featureForPage(n.href)==="pro"&&!billing.pro)||(featureForPage(n.href)==="enterprise"&&!billing.enterprise))?" · Locked":""}</Link>)}</nav>)}{children}</RecordDraftProvider></div>:!billing&&!billingError?<div role="status" className="space-y-3"><p className="text-sm text-slate-500">{tr("Checking your workspace access…")}</p><div className="card h-20 animate-pulse"/><div className="card h-32 animate-pulse"/></div>:<section className="card p-6 space-y-4"><h1 className="text-xl font-bold">{tr("Beta workspace unavailable")}</h1><p>{tr("Check your connection and try again. Access ends for everyone 20 days after the first tester signs in.")}</p><button type="button" className="btn-secondary" onClick={()=>window.location.reload()}>{tr("Retry")}</button></section>}</div></main>
+          <main className="flex-1 min-w-0 p-4 sm:p-6 md:p-8 max-w-[1400px] w-full mx-auto pb-24 md:pb-6"><div className="fieldhero-page space-y-4 sm:space-y-6"><ConnectionStatus/><div className="card p-3 text-sm"><strong>{tr("20-day beta")}</strong>{billing?.period_end && <> {tr("· Ends")} {new Date(billing.period_end).toLocaleString("en-ZA",{timeZone:"Africa/Johannesburg",month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"})} SAST</>}<p className="mt-1">{tr("Sample data only. No charges.")} {allowed&&<a className="underline" href="/offline-workspace.html">{tr("Offline workspace")}</a>}</p></div>{allowed?<div key={identity||"no-workspace"} data-fh-page-content className="space-y-4 sm:space-y-6"><RecordDraftProvider>{relatedGroups.filter(g=>g.some(isActive)).map((g,i)=><nav key={i} aria-label="Related workspace tools" className="flex flex-wrap gap-2">{g.filter(href=>!isActive(href)).map(href=>visibleNav.find(n=>n.href===href)).filter((n):n is (typeof nav)[number]=>!!n).map(n=><Link key={n.href} href={n.href} prefetch={false} className="btn-secondary text-xs">{n.label}{billing&&((featureForPage(n.href)==="pro"&&!billing.pro)||(featureForPage(n.href)==="enterprise"&&!billing.enterprise))?" · Locked":""}</Link>)}</nav>)}{children}</RecordDraftProvider></div>:!billing&&!billingError?<div role="status" className="space-y-3"><p className="text-sm text-slate-500">{tr("Checking your workspace access…")}</p><div className="card h-20 animate-pulse"/><div className="card h-32 animate-pulse"/></div>:<section className="card p-6 space-y-4"><h1 className="text-xl font-bold">{tr("Beta workspace unavailable")}</h1><p>{tr("Check your connection and try again. Access ends for everyone 20 days after the first tester signs in.")}</p><button type="button" className="btn-secondary" onClick={()=>window.location.reload()}>{tr("Retry")}</button></section>}</div></main>
           <nav aria-label="Mobile navigation" className="fh-bottom md:hidden">{nav.filter(n=>["/dashboard","/jobs","/customers"].includes(n.href)).sort((a,b)=>["/dashboard","/jobs","/customers"].indexOf(a.href)-["/dashboard","/jobs","/customers"].indexOf(b.href)).map(n=><Link key={n.href} href={n.href} aria-current={path===n.href?"page":undefined}><n.icon size={20}/><span>{n.href==="/jobs"?tr(terminology.jobs).split(" ")[0]:n.href==="/customers"?tr(terminology.customers):tr("Home")}</span><PendingLink/></Link>)}<button aria-expanded={mobileOpen} aria-controls="fh-sidebar" onClick={openNavigation}><Menu size={20}/><span>{tr("More")}</span></button></nav>
         </div>
       </div>

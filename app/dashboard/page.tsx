@@ -110,7 +110,12 @@ export default function DashboardPage() {
         <Link href="/inventory?view=alerts" className="btn-secondary">{tr("Stock & payment alerts")}</Link>
         {notice&&<p className="w-full text-sm" role="status">{notice}</p>}
       </section>}
-      {manager&&<section className="card p-3 sm:p-4"><h2 className="font-semibold mb-3">{tr("Quick actions")}</h2><div className="flex flex-wrap gap-2"><Link href="/customers?new=1" className="btn-secondary">{tr("Add customer")}</Link><Link href="/jobs?new=1" className="btn-primary">{tr("New")} {tr(terms.one)}</Link><Link href="/employees" className="btn-secondary">{tr("Manage employees")}</Link></div></section>}
+      {manager&&<section className="card p-3 sm:p-4"><h2 className="font-semibold mb-3">{tr("Quick actions")}</h2><div className="flex flex-wrap gap-2"><Link href="/customers?new=1" className="btn-secondary">{tr("Add customer")}</Link><Link href="/jobs?new=1" className="btn-primary">{tr("New")} {tr(terms.one)}</Link><Link href="/employees" className="btn-secondary">{tr("Manage employees")}</Link>
+        <Link href="/schedule" className="btn-secondary">{tr("Scheduling")}</Link>
+        <Link href="/search" className="btn-secondary">{tr("Search records")}</Link>
+        <Link href="/finance" className="btn-secondary">{tr("Expenses & payment history")}</Link>
+        <Link href="/reports" className="btn-secondary">{tr("Financial reports")}</Link>
+        <Link href="/settings" className="btn-secondary">{tr("Business settings")}</Link></div></section>}
       <div className="card">
         <div className="flex items-center justify-between p-3 sm:p-5 border-b border-slate-100">
           <h2 className="font-semibold">{tr("Recent")} {tr(terms.jobs).toLowerCase()}</h2>
