@@ -1,5 +1,6 @@
 "use client";
 
+import { predictablePassword } from "@/lib/new-password";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -26,6 +27,10 @@ export default function SignupPage() {
 
     if(form.full_name.trim().length<2||form.business_name.trim().length<2){setError("Enter your full name and business name.");return;}
     if(form.password.trim().length<12){setError("Choose a unique password with at least 12 characters, excluding leading and trailing spaces.");return;}
+    if(predictablePassword(form.password,form.email)){
+      setError("Choose a less predictable password. Avoid your email address, repeated patterns and common words followed by numbers.");
+      return;
+    }
     setLoading(true);
     setError("");
     setMessage("");

@@ -114,7 +114,7 @@ export default function SettingsPage() {
     }
 
     setSaving(true);
-    const { error } = await supabase
+    const { error, data:saved } = await supabase
       .from("businesses")
       .update({
         name: form.name.trim(),
@@ -126,10 +126,10 @@ export default function SettingsPage() {
         tax_rate: Number(form.tax_rate),
         updated_at: new Date().toISOString(),
       })
-      .eq("id", form.id);
+      .eq("id", form.id).select("id").maybeSingle();
 
-    if (error) {
-      push(error.message, "error");
+    if (error || !saved) {
+      push(error?.message || "Changes could not be confirmed. Refresh and retry.", "error");
     } else {
       window.dispatchEvent(new Event("fh-business-updated"));
       setBusinessCurrency(form.currency_code);
@@ -149,6 +149,7 @@ export default function SettingsPage() {
         <p className="text-sm text-slate-500 mt-1">Manage the details and financial defaults for this workspace.</p>
       </div>
 
+      <p className="text-sm">Use sample details only. <a href="/dashboard" className="underline">Change business type on your dashboard</a>.</p>
       <CompanyBranding/>
       {loading ? (
         <div className="card h-64 animate-pulse" />

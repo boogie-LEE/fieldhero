@@ -20,8 +20,8 @@ export function LineItemsEditor({ items, onChange }: { items: LineItem[]; onChan
             <span className="label sm:sr-only">Description</span>
             <input className="input block min-w-0 w-full" required placeholder="Description" aria-label={`Description for line ${i + 1}`} value={it.description} onChange={(e) => update(i, { description: e.target.value })} />
           </label>
-          <label className="min-w-0"><span className="label sm:sr-only">Quantity</span><input className="input w-full min-w-0" type="number" min="0.01" step="0.01" aria-label={`Quantity for line ${i + 1}`} placeholder="Qty" value={it.qty} onChange={(e) => update(i, { qty: e.target.value === "" ? 0 : Number(e.target.value) })} /></label>
-          <label className="min-w-0"><span className="label sm:sr-only">Rate ({currency})</span><input className="input w-full min-w-0" type="number" min="0" step="0.01" aria-label={`Rate for line ${i + 1}`} placeholder="Rate" value={it.rate} onChange={(e) => update(i, { rate: e.target.value === "" ? 0 : Number(e.target.value) })} /></label>
+          <label className="min-w-0"><span className="label sm:sr-only">Quantity</span><input className="input w-full min-w-0" type="number" inputMode="decimal" min="0.01" step="0.01" aria-label={`Quantity for line ${i + 1}`} placeholder="Qty" value={it.qty} onChange={(e) => update(i, { qty: e.target.value === "" ? 0 : Number(e.target.value) })} /></label>
+          <label className="min-w-0"><span className="label sm:sr-only">Rate ({currency})</span><input className="input w-full min-w-0" type="number" inputMode="decimal" min="0" step="0.01" aria-label={`Rate for line ${i + 1}`} placeholder="Rate" value={it.rate} onChange={(e) => update(i, { rate: e.target.value === "" ? 0 : Number(e.target.value) })} /></label>
           <button type="button" aria-label={`Remove line ${i + 1}`} className="min-h-11 min-w-11 grid place-items-center rounded hover:bg-red-50 text-red-600 shrink-0" onClick={() => onChange(items.filter((_, x) => x !== i))}>
             <Trash2 className="h-4 w-4" />
           </button>

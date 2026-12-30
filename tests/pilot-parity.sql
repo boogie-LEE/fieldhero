@@ -1,0 +1,46 @@
+-- Run ONLY in a disposable pilot fixture. No credentials or real identities.
+begin;
+select set_config('test.workspace',bid::text,true),set_config('request.jwt.claim.sub',uid::text,true) from pilot.seats where n=1;
+select set_config('test.second',bid::text,true),set_config('test.actor',uid::text,true) from pilot.seats where n=2;
+set local role authenticated;
+do $$
+declare b uuid:=current_setting('test.workspace')::uuid; e uuid; c uuid; j uuid; i uuid; q uuid; shift uuid; tmpl uuid; checklist uuid; announcement uuid; summary jsonb; denied boolean:=false;
+begin
+ update public.businesses set name='Example shop' where id=b;
+ if not found then raise exception 'Settings unavailable'; end if;
+ insert into public.customers(name,business_id,user_id) values('Example',b,auth.uid()) returning id into c;
+ insert into public.employees(name,business_id,user_id,active,working_start,working_end) values('Tester',b,auth.uid(),true,'08:00','17:00') returning id into e;
+ insert into public.jobs(title,business_id,user_id,customer_id,scheduled_date,status,estimated_hours,labor_rate) values('Inspection',b,auth.uid(),c,current_date,'scheduled',2,50) returning id into j;
+ insert into public.jobs(title,business_id,user_id,customer_id,scheduled_date,status,assigned_employee_id) values('Complete',b,auth.uid(),c,current_date,'completed',e);
+ insert into public.invoices(business_id,user_id,customer_id,status,total,amount_paid,invoice_number) values(b,auth.uid(),c,'sent',115,50,'EXAMPLE'),(b,auth.uid(),c,'draft',300,0,'EXAMPLE2');
+ insert into public.expenses(business_id,amount,incurred_on,description,category) values(b,12,current_date,'Fixture','Materials');
+ summary:=public.workspace_dashboard_summary(b);
+ if (summary->>'jobs')::int<>1 or (summary->>'outstanding')::numeric<>65 or (summary->>'revenue')::numeric<>50 then raise exception 'Dashboard mismatch';end if;
+ summary:=public.workspace_financial_summary(b);
+ if (summary->>'invoiced')::numeric<>115 or (summary->>'expenses')::numeric<>12 then raise exception 'Totals mismatch';end if;
+ if jsonb_array_length(public.workspace_monthly_analytics(b))<>6 then raise exception 'Month count';end if;
+ if public.employee_performance_summary(b,current_date,current_date)->0->>'completed'<>'1' then raise exception 'Staff results';end if;
+ shift:=public.clock_in_employee(b,e,j);
+ perform public.clock_out_employee(b,shift,'Fixture');
+ perform public.review_timesheet(b,shift,true,'Test');
+ tmpl:=public.create_checklist_template(b,'Inspection','["Test"]'::jsonb);
+ checklist:=public.assign_checklist(b,j,tmpl);
+ perform public.submit_checklist(b,checklist,'[0]','done');
+ perform public.assistant_suggest_employees(b,j,current_date,'12:00',1);
+ perform public.assistant_financial_summary(b,current_date,current_date);
+ perform public.save_assistant_conversation(b,gen_random_uuid(),0,'Example','[{"role":"user","text":"Inspection","source":"local"}]');
+ perform public.request_leave(b,e,current_date+2,current_date+2,'annual','Fixture');
+ announcement:=public.publish_announcement(b,'Fixture','Example','update','normal',null,null);
+ perform public.announcement_inbox(b);
+ perform public.export_workspace_section(b,'employee_timesheets');
+ perform set_config('request.jwt.claim.sub',current_setting('test.actor'),true);
+ if exists(select from public.employee_timesheets where business_id=b) or exists(select from public.assistant_conversations where business_id=b) or exists(select from public.invoice_payment_history where business_id=b) then raise exception 'RLS scope'; end if;
+ begin perform public.workspace_financial_summary(b);exception when insufficient_privilege then denied:=true;end;
+ if not denied then raise exception 'Wrong tenant permitted';end if;
+ denied:=false;
+ begin perform public.clock_in_employee(b,e,j);exception when raise_exception then denied:=true;end;
+ if not denied then raise exception 'Cross-business shift';end if;
+ perform set_config('request.jwt.claim.sub','',true);
+ if pilot.manages(b) or exists(select from public.job_checklists) then raise exception 'Missing session'; end if;
+end $$;
+rollback;

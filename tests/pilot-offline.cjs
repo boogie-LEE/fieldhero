@@ -46,7 +46,7 @@ test("The offline install includes only public resources and both language varia
  const words=JSON.parse(read("public/pilot-copy.json"));
  for(const file of ["/offline-stock.js","/offline-workspace.js","/pilot-copy.json","/offline-workspace.html"]){
    assert(files.includes(file));
-   for(const source of ["middleware.ts","lib/supabase/middleware.ts"])assert(read(source).includes('"'+file+'"'));
+   for(const source of ["lib/pilot-routes.ts","lib/supabase/middleware.ts"])assert(read(source).includes('"'+file+'"'));
  }
  assert(!files.some(p=>p.startsWith("/api/")||p.includes("inventory")||p.includes("pilot-pass")));
  for(const word of ["Stock","Sell","Team","Events","Results","Alerts","Save stock draft","Review change","Record sale","Record employee use","Hire a contractor","Cash","Accountant CSV","Save product"]){
