@@ -23,7 +23,7 @@ revoke all on function pilot.audit(uuid,text,text) from public,anon,authenticate
 
 -- The beta has a private trigger-maintained payment journal.
 create function pilot.payment_changes() returns table(id uuid,business_id uuid,invoice_id uuid,amount_change numeric,recorded_at timestamptz)
- language sql stable security definer set search_path='' as $$ 
+ language sql stable security definer set search_path='' as $$
  select id,bid as business_id,invoice as invoice_id,amount as amount_change,at_time as recorded_at
  from pilot.journal where pilot.manages(bid);
 $$;
