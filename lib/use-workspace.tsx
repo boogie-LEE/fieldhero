@@ -17,7 +17,60 @@ function loadWorkspace(db:Client):Promise<Workspace>{
  })();pending.set(db,request);void request.then(()=>{if(pending.get(db)===request)pending.delete(db)},()=>{if(pending.get(db)===request)pending.delete(db)});return request;
 }
 function useWorkspaceState(enabled:boolean){const db=useMemo(()=>createClient(),[]);const [workspace,setWorkspace]=useState<Workspace|null>(null),[error,setError]=useState("");
- useEffect(()=>{if(!enabled)return;let active=true,seq=0,knownUser:string|undefined;const refresh=()=>{const id=++seq;void loadWorkspace(db).then(w=>{if(active&&id===seq){knownUser=w.userId;setError("");setWorkspace(w)}},e=>{if(active&&id===seq){setWorkspace(null);setError(e.message)}})};const changed=()=>{invalidateOnce(db);refresh()};refresh();let timer:ReturnType<typeof setTimeout>|undefined;const {data:{subscription}}=db.auth.onAuthStateChange((event,session)=>{if(event==="SIGNED_IN"&&session?.user.id===knownUser)return;if(event==="SIGNED_OUT"||event==="SIGNED_IN"||event==="USER_UPDATED"){knownUser=session?.user.id;seq++;invalidateOnce(db);setWorkspace(null);setError(event==="SIGNED_OUT"?"Sign in again.":"");if(timer)clearTimeout(timer);if(event!=="SIGNED_OUT")timer=setTimeout(refresh,0);}});window.addEventListener("fh-business-updated",changed);return()=>{active=false;subscription.unsubscribe();if(timer)clearTimeout(timer);window.removeEventListener("fh-business-updated",changed)}},[db,enabled]);
+ useEffect(()=>{
+   if(!enabled)return;
+   let active=true,sequence=0,expectedUser:string|undefined;
+   let timer:ReturnType<typeof setTimeout>|undefined;
+   const refresh=async()=>{
+     const attempt=++sequence;
+     try{
+       const next=await loadWorkspace(db);
+       if(!active||attempt!==sequence)return;
+       if(expectedUser && next.userId!==expectedUser)throw Error("Sign in again.");
+       expectedUser=next.userId;
+       setError("");
+       setWorkspace(next);
+     }catch(e){
+       if(!active||attempt!==sequence)return;
+       // A sign-in can resolve while the first getUser is still reading an older
+       // session. Retry once with the current identity before showing any data.
+       if(attempt===1 && expectedUser){timer=setTimeout(refresh,0);return}
+       setWorkspace(null);
+       setError(e instanceof Error?e.message:"Workspace unavailable.");
+     }
+   };
+   const changed=()=>{invalidateOnce(db);void refresh()};
+   void refresh();
+   const {data:{subscription}}=db.auth.onAuthStateChange((event,session)=>{
+     if(!active)return;
+     const userId=session?.user.id;
+     if(event==="SIGNED_IN" && userId){
+       if(userId===expectedUser)return;
+       if(!expectedUser && sequence===1 && pending.has(db)){
+         // Initial SIGNED_IN and getUser often overlap on a mobile reload.
+         // Finish the verified request only if its identity matches the event.
+         expectedUser=userId;
+         return;
+       }
+     }
+     if(event==="SIGNED_OUT"||event==="SIGNED_IN"||event==="USER_UPDATED"){
+       expectedUser=event==="SIGNED_OUT"?undefined:userId;
+       sequence++;
+       invalidateOnce(db);
+       setWorkspace(null);
+       setError(event==="SIGNED_OUT"?"Sign in again.":"");
+       if(timer)clearTimeout(timer);
+       if(event!=="SIGNED_OUT")timer=setTimeout(refresh,0);
+     }
+   });
+   window.addEventListener("fh-business-updated",changed);
+   return()=>{
+     active=false;
+     subscription.unsubscribe();
+     if(timer)clearTimeout(timer);
+     window.removeEventListener("fh-business-updated",changed);
+   };
+ },[db,enabled]);
  return {db,workspace,error,manage:!!workspace&&["owner","admin","manager"].includes(workspace.role)};
 }
 
