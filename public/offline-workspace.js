@@ -576,6 +576,8 @@ if(lang!=="en"){
 }
 const pack=b=>btoa(Array.from(b,x=>String.fromCharCode(x)).join("")),unpack=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 let key=null,salt=null,state=null,version=null,busy=false,generation=0,timer,leaseTimer;
+let retryTimer,retryCount=0;
+const retryDelays=[10000,30000,60000];
 let edit=null,prepared=false,conflict=null,paused=false,uploading=false,recordSource=null;
 const manages=s=>["owner","admin","manager"].includes(s.role);
 const say=(msg,kind="info")=>{
@@ -588,15 +590,15 @@ function showError(field,message){
 }
 // When the worker serves the offline shell for a failed navigation, the
 // address is still the requested page. The phone may still report Wi-Fi.
-let reachable=location.pathname==="/offline-workspace.html";
+let reachable=location.pathname==="/offline-workspace.html"?null:false;
 function connection(result){
- if(typeof result==="boolean")reachable=result;
- const online=navigator.onLine&&reachable!==false;
+ if(typeof result==="boolean"||result===null)reachable=result;
+ const online=navigator.onLine&&reachable===true;
  $("connection").dataset.online=String(online);
- $("connection").textContent=t(!navigator.onLine?"Offline":online?"Online":"No connection");
+ $("connection").textContent=t(!navigator.onLine?"Offline":online?"Online":reachable===null?"Checking connection":"No connection");
  $("setup").disabled=busy||!navigator.onLine||prepared;
  $("unlock").disabled=busy||!prepared;
- if(!prepared)$("accessDescription").textContent=t(online?
+ if(!prepared)$("accessDescription").textContent=t(navigator.onLine&&reachable!==false?
    "Save a copy of your records while you have signal. You can work for up to 8 hours offline.":
    "Connect to the internet and sign in once to prepare this device.");
  if(state)updateControls();
@@ -621,7 +623,7 @@ function resetEdit(){
  edit=null;$("editor").reset();$("editName").textContent=$("editHint").textContent="";
 }
 function lock(){
- generation++;clearTimeout(timer);clearTimeout(leaseTimer);
+ generation++;clearTimeout(timer);clearTimeout(leaseTimer);cancelRetry();
  key=state=salt=version=conflict=recordSource=null;
  busy=uploading=paused=false;
  resetEdit();stock?.reset();
@@ -640,15 +642,37 @@ await navigator.locks.request(store,()=>{if(g!==generation||localStorage.getItem
 
 async function request(url,options){
  const g=generation;
- let r;
- try{r=await fetch(url,{cache:"no-store",credentials:"same-origin",signal:AbortSignal.timeout(20000),...options})}
- catch{if(g===generation)connection(false);throw Error("Check your signal and try again.")}
+ let r,data;
+ try{
+   r=await fetch(url,{cache:"no-store",credentials:"same-origin",signal:AbortSignal.timeout(20000),...options});
+   if(g!==generation)throw Error("Workspace locked.");
+   data=r.headers.get("content-type")?.includes("application/json")?await r.json():null;
+ }catch{
+   if(g!==generation)throw Error("Workspace locked.");
+   connection(false);
+   // A lost response body is also a transport failure. Do not automatically
+   // retry an explicit HTTP rejection, including permission or stock conflicts.
+   throw Object.assign(Error("Check your signal and try again."),
+     r&&!r.ok?{status:r.status}:{transientNetwork:true});
+ }
  if(g!==generation)throw Error("Workspace locked.");
  connection(r.status<500);
- const json=r.headers.get("content-type")?.includes("application/json");
- const data=json?await r.json():null;
  if(!r.ok||!data)throw Object.assign(Error(data?.error||"Sign in online and reopen this workspace."),{status:r.status});
  return data;
+}
+function cancelRetry(reset=true){
+ clearTimeout(retryTimer);retryTimer=undefined;
+ if(reset)retryCount=0;
+}
+function scheduleRetry(g){
+ if(g!==generation||!state?.queue.length||!validLease(state.snapshot)||!navigator.onLine||retryCount>=retryDelays.length)return;
+ cancelRetry(false);
+ retryTimer=setTimeout(()=>{
+   retryTimer=undefined;
+   if(g!==generation||!state?.queue.length||!validLease(state.snapshot)||!navigator.onLine||busy||edit)return;
+   retryCount++;
+   void sync(false,true);
+ },retryDelays[retryCount]);
 }
 function element(tag,text){const el=document.createElement(tag);el.textContent=text;return el}
 function validLease(s){return Date.now()<s.expires&&Date.now()>=s.expires-8*3600000}
@@ -936,8 +960,9 @@ async function refreshSnapshot(snap,g){
  await save({...state,snapshot:fresh},g);
  return g===generation;
 }
-async function sync(opening=false){
+async function sync(opening=false,retrying=false){
  if(!state||busy||!navigator.onLine||edit)return;
+ cancelRetry(!retrying);
  busy=uploading=true;conflict=null;paused=false;
  const g=generation,snap=state.snapshot,total=state.queue.length;
  if(!opening)updateControls();
@@ -975,6 +1000,9 @@ async function sync(opening=false){
      const first=state.queue[0];
      if(first&&e.status===409&&(first.kind!=="register"||e.message.startsWith("Stock changed.")))conflict=first.id;
      say(t("Sync paused.")+" "+(first?t("Review the first waiting change.")+" ":"")+failure(e),"wait");
+     // Wi-Fi can lose internet access without an offline event. Retry the same
+     // operation ID a bounded number of times after transient transport errors.
+     if(e.transientNetwork===true)scheduleRetry(g);
    }
  }finally{
    if(g===generation){busy=uploading=false;render()}
@@ -1013,8 +1041,8 @@ for(const button of document.querySelectorAll("[data-go]"))button.onclick=()=>{
  if(target.tagName==="DETAILS")target.open=true;
  target.scrollIntoView({block:"start"});
 };
-window.addEventListener("online",()=>{connection(true);void sync()});
-window.addEventListener("offline",()=>{connection(false);if(state?.queue.length)say("Saved on this device. Waiting to sync.","wait")});
+window.addEventListener("online",()=>{connection(null);void sync()});
+window.addEventListener("offline",()=>{cancelRetry();connection(false);if(state?.queue.length)say("Saved on this device. Waiting to sync.","wait")});
 window.addEventListener("storage",e=>{if(e.key===null||e.key===store||e.key==="fh-offline-lock")lock()});
 document.addEventListener("visibilitychange",()=>{if(document.hidden)lock()});
 window.addEventListener("pagehide",lock);
