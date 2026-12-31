@@ -1,0 +1,90 @@
+-- DRAFT: isolated rehearsal required; DO NOT run against either live project.
+-- Founder requested leave dates, owner/manager review, alternate-date approval and in-app employee alerts.
+-- Generate a migration with the Supabase CLI after a successful isolated rehearsal.
+begin;
+alter table public.leave_requests add column original_start_date date, add column original_end_date date;
+alter table public.leave_requests add constraint leave_original_dates_pair check (
+ (original_start_date is null and original_end_date is null) or
+ (original_start_date is not null and original_end_date is not null and original_end_date>=original_start_date)
+);
+create table public.leave_update_events(
+ id uuid primary key default gen_random_uuid(),
+ business_id uuid not null references public.businesses(id) on delete cascade,
+ request_id uuid not null references public.leave_requests(id) on delete cascade,
+ recipient_id uuid not null,
+ kind text not null check(kind in ('pending','approved','rejected')),
+ created_at timestamptz not null default now()
+);
+alter table public.leave_update_events enable row level security;
+revoke all on public.leave_update_events from public,anon,authenticated;
+grant select on public.leave_update_events to authenticated;
+create policy leave_update_recipient on public.leave_update_events for select to authenticated
+ using(recipient_id=(select auth.uid()) and coalesce(fieldhero_private.employee_feature(business_id,'leave','pro'),false));
+create index leave_events_recipient_recent on public.leave_update_events(business_id,recipient_id,created_at desc,id desc);
+-- Only minimal events (never medical notes or payment data) are published; recording uses authenticated RLS.
+do $$begin
+ if not exists(select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='leave_update_events') then
+  alter publication supabase_realtime add table public.leave_update_events;
+ end if;
+end$$;
+create function fieldhero_private.emit_leave_update() returns trigger language plpgsql security definer set search_path='' as $$
+begin
+ if tg_op='INSERT' and new.status='pending' then
+  insert into public.leave_update_events(business_id,request_id,recipient_id,kind)
+    select new.business_id,new.id,m.user_id,'pending' from public.business_members m
+    where m.business_id=new.business_id and m.role in ('owner','manager') and m.user_id<>new.requested_by;
+ elsif tg_op='UPDATE' and new.status in ('approved','rejected') and new.status is distinct from old.status then
+  insert into public.leave_update_events(business_id,request_id,recipient_id,kind)
+    values(new.business_id,new.id,new.requested_by,new.status);
+ end if;
+ return new;
+end$$;
+revoke all on function fieldhero_private.emit_leave_update() from public,anon,authenticated;
+create trigger leave_update_event after insert or update of status on public.leave_requests for each row execute function fieldhero_private.emit_leave_update();
+-- Retain the original request and its duration; the same transactional schedule lock protects review.
+create function fieldhero_private.review_leave_checked(p_business uuid,p_id uuid,p_action text,p_note text,p_start date,p_end date) returns void
+language plpgsql security definer set search_path='' as $$
+declare target uuid;req public.leave_requests%rowtype;start_day date;end_day date;alternative boolean;
+begin
+ if auth.uid() is null or not (coalesce(public.billing_feature_allowed(p_business,'pro'),false)) then raise exception 'Access denied';end if;
+ if p_action is null or p_action not in ('approved','rejected','withdrawn') or length(coalesce(p_note,''))>1000 then raise exception 'Invalid action';end if;
+ alternative:=p_start is not null or p_end is not null;
+ if alternative and (p_action<>'approved' or p_start is null or p_end is null or length(trim(coalesce(p_note,'')))=0) then raise exception 'Alternative approval needs dates and a review note';end if;
+ if p_action='withdrawn' then
+  if not (coalesce(fieldhero_private.employee_feature(p_business,'leave','pro'),false)) then raise exception 'Access denied';end if;
+  update public.leave_requests set status='withdrawn' where business_id=p_business and id=p_id and requested_by=auth.uid() and status='pending';
+  if not found then raise exception 'Request unavailable';end if;
+  perform fieldhero_private.audit(p_business,'leave.withdrawn',p_id::text);return;
+ end if;
+ if not exists(select 1 from public.business_members m where m.business_id=p_business and m.user_id=auth.uid() and m.role in ('owner','manager')) then raise exception 'Owner or manager required';end if;
+ select employee_id into target from public.leave_requests where business_id=p_business and id=p_id and status='pending' and requested_by<>auth.uid();
+ if not found then raise exception 'Request unavailable';end if;
+ perform pg_advisory_xact_lock(hashtextextended(p_business::text,20261207));
+ perform 1 from public.employees where business_id=p_business and id=target and active for update;
+ if not found then raise exception 'Active employee required';end if;
+ select * into req from public.leave_requests where business_id=p_business and id=p_id and employee_id=target and status='pending' and requested_by<>auth.uid() for update;
+ if not found then raise exception 'Request unavailable';end if;
+ start_day:=coalesce(p_start,req.start_date);end_day:=coalesce(p_end,req.end_date);
+ if alternative and (start_day < (now() at time zone 'Africa/Johannesburg')::date or end_day-start_day<>req.end_date-req.start_date or start_day=req.start_date) then raise exception 'Choose a different future date with the same duration';end if;
+ if p_action='approved' then
+  if exists(select 1 from public.leave_requests l where l.business_id=p_business and l.employee_id=target and l.id<>p_id and l.status in ('pending','approved') and l.start_date<=end_day and l.end_date>=start_day) then raise exception 'Overlapping leave request';end if;
+  if exists(select 1 from public.jobs j where j.business_id=p_business and j.assigned_employee_id=target and j.status in ('scheduled','in-progress') and j.scheduled_date between start_day and end_day) then raise exception 'Reschedule the assigned jobs before approving leave';end if;
+ end if;
+ update public.leave_requests set status=p_action,review_note=coalesce(p_note,''),reviewed_by=auth.uid(),reviewed_at=now(),
+  original_start_date=case when alternative then req.start_date else req.original_start_date end,
+  original_end_date=case when alternative then req.end_date else req.original_end_date end,
+  start_date=start_day,end_date=end_day where business_id=p_business and id=p_id and status='pending';
+ if not found then raise exception 'Request unavailable';end if;
+ perform fieldhero_private.audit(p_business,case when alternative then 'leave.approved_alternative' else 'leave.'||p_action end,p_id::text);
+end$$;
+revoke all on function fieldhero_private.review_leave_checked(uuid,uuid,text,text,date,date) from public,anon,authenticated;
+create or replace function public.review_leave(p_business uuid,p_id uuid,p_action text,p_note text default '') returns void
+language sql security definer set search_path='' as $$select fieldhero_private.review_leave_checked(p_business,p_id,p_action,p_note,null,null)$$;
+revoke all on function public.review_leave(uuid,uuid,text,text) from public,anon,authenticated;
+grant execute on function public.review_leave(uuid,uuid,text,text) to authenticated;
+create function public.review_leave_alternative(p_business uuid,p_id uuid,p_start date,p_end date,p_note text) returns void
+language sql security definer set search_path='' as $$select fieldhero_private.review_leave_checked(p_business,p_id,'approved',p_note,p_start,p_end)$$;
+revoke all on function public.review_leave_alternative(uuid,uuid,date,date,text) from public,anon,authenticated;
+grant execute on function public.review_leave_alternative(uuid,uuid,date,date,text) to authenticated;
+commit;
+-- Rollback is a separately reviewed migration. Do not delete notification history or original dates.
