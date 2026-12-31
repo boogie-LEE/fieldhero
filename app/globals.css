@@ -213,3 +213,11 @@ body{line-height:1.55}
   .fh-access-summary > div { display:flex; gap:8px; justify-content:space-between; align-items:baseline; }
   .fh-access-summary strong { max-width:62%; text-align:right; font-size:14px; }
 }
+
+/* Keep the icon and label still while a mobile route is loading. */
+@media (max-width:767px) {
+  .fh-bottom > a { position:relative; }
+  .fh-bottom > a .fh-link-pending { position:absolute; top:5px; right:6px; }
+  .fh-modal-panel [role="alert"],.fh-modal-body .text-red-600 { overflow-wrap:anywhere; scroll-margin-block:16px 84px; }
+  .fh-modal-body :is(.btn-primary,.btn-secondary) { min-height:44px; max-width:100%; white-space:normal; }
+}

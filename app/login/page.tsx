@@ -35,7 +35,7 @@ export default function LoginPage() {
     // Password managers can populate the DOM without triggering a React change.
     const address=(emailInput.current?.value??email).trim().toLowerCase();
     const submittedPassword=passwordInput.current?.value??password;
-    if(!/^pilot(0[1-9]|1[0-9]|20)@fieldhero\.example$/i.test(address)){setError(tr("Use your assigned beta login."));return;}
+    if(!/^pilot(0[1-9]|1[0-9]|20)@fieldhero\.example$/i.test(address)){setError(tr("Use the email on your private tester card."));emailInput.current?.focus();return;}
     setLoading(true);
     setError("");
 
@@ -65,15 +65,15 @@ export default function LoginPage() {
         </Link>
         <section className="card p-6 sm:p-9">
           <LanguagePicker/><h1 className="text-2xl font-bold tracking-tight">{tr("FieldHero beta")}</h1>
-          <p className="text-sm text-slate-500 mt-3">{tr("The first tester to sign in starts the shared 20 days. Everyone finishes together. Use your assigned login and fictional data only.")}</p>
-          <form onSubmit={onSubmit} className="mt-8 space-y-6">
+          <p className="text-sm text-slate-500 mt-3">{tr("Sign in with your private tester card. Use sample data only.")}</p>
+          <form onSubmit={onSubmit} className="mt-5 space-y-4">
             <div>
               <label className="label" htmlFor="email">{tr("Email")}</label>
               <input
                 id="email" ref={emailInput} name="email"
                 className="input"
                 type="email"
-                autoComplete="email" autoCapitalize="none" spellCheck={false} autoCorrect="off"
+                aria-describedby={error?"login-error":undefined} autoComplete="email" autoCapitalize="none" spellCheck={false} autoCorrect="off"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -85,15 +85,15 @@ export default function LoginPage() {
                 id="password" ref={passwordInput} name="password"
                 className="input"
                 type={show?"text":"password"} autoCapitalize="none" spellCheck={false} autoCorrect="off"
-                autoComplete="current-password"
+                aria-describedby={error?"login-error":undefined} autoComplete="current-password"
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
               />
             </div>
-            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={show} onChange={e=>setShow(e.target.checked)} />{tr("Show password")}</label>
+            <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={show} onChange={e=>setShow(e.target.checked)} />{tr("Show password")}</label>
             {error && (
-              <p role="alert" className="text-sm text-red-700 bg-red-50 rounded-lg px-3 py-2">
+              <p role="alert" id="login-error" className="break-words text-sm text-red-700 bg-red-50 rounded-lg px-3 py-2">
                 {tr(error)}
               </p>
             )}
