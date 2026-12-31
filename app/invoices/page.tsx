@@ -144,7 +144,7 @@ export default function InvoicesPage() {
     if(!editing && paidAt !== form.paymentTime) setForm({ ...form, paymentTime: paidAt });
     const payload = {
       customer_id: form.customer_id,
-      invoice_number: form.invoice_number,
+      invoice_number: String(form.invoice_number).trim(),
       line_items: lineItems,
       subtotal: calculatedSubtotal,
       total: calculatedTotal,
@@ -155,11 +155,16 @@ export default function InvoicesPage() {
       paid_at: paidAt,
     };
     if (editing) {
-      let query=supabase.from("invoices").update(payload).eq("business_id",workspace.id).eq("id",editing.id).eq("total",editing.total).eq("amount_paid",editing.amount_paid);
+      let query=supabase.from("invoices").update(payload).eq("business_id",workspace.id).eq("id",editing.id).eq("total",editing.total).eq("amount_paid",editing.amount_paid)
+         .eq("customer_id",editing.customer_id).eq("subtotal",editing.subtotal).eq("tax",editing.tax);
+       // Equal totals do not mean equal documents: another manager may have changed the terms or lines.
+       for(const [field,previous] of Object.entries({invoice_number:editing.invoice_number,due_date:editing.due_date,paid_at:editing.paid_at,line_items:editing.line_items==null?null:JSON.stringify(editing.line_items)})){
+         query=previous==null?query.is(field,null):query.eq(field,previous);
+       }
       query=editing.status==="draft"?query.eq("status","draft"):query.in("status",["unpaid","overdue","partial","paid"]);
       const {data,error}=await query.select("id").maybeSingle();
       if(liveScope.current!==scope)return;
-      if (error||!data) setSaveError(error?.message||"Record changed or access unavailable. Refresh and try again.");
+      if (error||!data) setSaveError("Could not confirm the update. Refresh the invoice and review its latest details before retrying.");
       else { setItems((p) => p.map((x) => (x.id === editing.id ? { ...x, ...payload } : x))); push("Invoice updated"); setModal(false); }
     } else {
       const data = await insertFinancialRecord(supabase, "invoices", {
@@ -207,7 +212,7 @@ export default function InvoicesPage() {
 
   const today = calendarDate();
   const visible=items.filter(i=>(!customerFilter||i.customer_id===customerFilter)&&(!invoiceFilter||i.id===invoiceFilter)&&(view==="all"||(view==="draft"?i.status==="draft":!["draft","void","cancelled"].includes(i.status)&&(view==="received"?Number(i.amount_paid)>0:view==="overdue"?Number(i.total)>Number(i.amount_paid)&&!!i.due_date&&i.due_date<today:Number(i.total)>Number(i.amount_paid)))));
-  async function issueDraft(i:Invoice){if(!workspace||!["owner","admin","manager"].includes(workspace.role)||i.business_id!==workspace.id||liveScope.current!==scope)return;if(!window.confirm("Issue this reviewed invoice? This records an outstanding balance but does not send a message."))return;const status=invoiceStatus(Number(i.total),0,i.due_date);const r=await supabase.from("invoices").update({status}).eq("business_id",workspace.id).eq("id",i.id).eq("total",i.total).eq("amount_paid",0).eq("status","draft").select("id").maybeSingle();if(liveScope.current!==scope)return;if(r.error||!r.data)push(r.error?.message||"Draft changed; refresh","error");else{push("Invoice issued");await load()}}
+  async function issueDraft(i:Invoice){if(!workspace||!["owner","admin","manager"].includes(workspace.role)||i.business_id!==workspace.id||liveScope.current!==scope)return;if(!window.confirm("Issue this reviewed invoice? This records an outstanding balance but does not send a message."))return;const status=invoiceStatus(Number(i.total),0,i.due_date);let query=supabase.from("invoices").update({status}).eq("business_id",workspace.id).eq("id",i.id).eq("total",i.total).eq("amount_paid",0).eq("status","draft").eq("customer_id",i.customer_id).eq("subtotal",i.subtotal).eq("tax",i.tax);for(const [field,previous] of Object.entries({invoice_number:i.invoice_number,due_date:i.due_date,line_items:i.line_items==null?null:JSON.stringify(i.line_items)}))query=previous==null?query.is(field,null):query.eq(field,previous);const r=await query.select("id").maybeSingle();if(liveScope.current!==scope)return;if(r.error||!r.data)push(r.error?.message||"Draft changed; refresh","error");else{push("Invoice issued");await load()}}
   if (role === "loading") {
     return <div className="card h-40 animate-pulse" />;
   }

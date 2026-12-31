@@ -14,6 +14,7 @@ import { StatusBadge } from "@/components/ui/StatusBadge";
 import { money, formatDate } from "@/lib/utils";
 import { Briefcase, Plus, Pencil, Trash2, Camera, MapPin, Calendar as CalIcon, CheckCircle2, XCircle, DollarSign, Upload } from "lucide-react";
 import { validAmount } from "@/lib/record-amounts";
+import {assignmentIssue,scheduleChanged,scheduleRejection} from "@/lib/schedule-safety";
 import {recurringDates,type RepeatCadence} from "@/lib/recurring-dates";
 import type { Job, Customer, Employee } from "@/lib/types";
 import { useBusinessRole } from "@/lib/business-context";
@@ -73,7 +74,7 @@ export default function JobsPage() {
       const [j,c,e]=await Promise.all([
         (jobFilter?supabase.from("jobs").select("*").eq("business_id",workspaceId).eq("id",jobFilter):supabase.from("jobs").select("*").eq("business_id",workspaceId)).order("created_at",{ascending:false}),
         supabase.from("customers").select("id,user_id,business_id,name,email,phone,address,whatsapp_opt_in,created_at").eq("business_id",workspaceId).order("name"),
-        supabase.from("employees").select("id,user_id,business_id,name,role,hourly_rate,active,created_at").eq("business_id",workspaceId).order("name")
+        supabase.from("employees").select("id,user_id,business_id,name,role,hourly_rate,active,working_start,working_end,created_at").eq("business_id",workspaceId).order("name")
       ]);
       if(request!==requestSequence.current||liveScope.current!==scope)return;
       if(j.error || !j.data)throw Error("Jobs unavailable");
@@ -124,6 +125,11 @@ export default function JobsPage() {
     if(![form.labor_rate,form.material_cost].every(v=>validAmount(Number(v)))){
       setSaveError("Use non-negative costs with up to two decimal places.");return;
     }
+    const candidate={id:editing?.id||form.draftIds?.[0],assigned_employee_id:form.assigned_employee_id||null,scheduled_date:form.scheduled_date||null,scheduled_time:form.scheduled_time||null,estimated_hours:Number(form.estimated_hours),status:form.status};
+    if(!form.attempted&&(!editing||scheduleChanged(editing,candidate))){
+      const conflict=assignmentIssue(candidate,employeeById.get(form.assigned_employee_id),items);
+      if(conflict){setSaveError(conflict);return;}
+    }
     if(!editing&&repeat!=="once"&&(!dates.length||form.assigned_employee_id||form.status!=="scheduled"||Number(form.actual_hours)!==0||form.auto_invoice)){
       setSaveError("Choose a date and 2–12 unassigned scheduled jobs.");return;
     }
@@ -146,14 +152,14 @@ export default function JobsPage() {
       let update = supabase.from("jobs").update(payload)
         .eq("business_id",businessId).eq("id",editing.id).eq("status",editing.status);
       // Avoid undoing a reschedule, assignment or approval made while this form was open.
-      for (const key of ["scheduled_date","scheduled_time","assigned_employee_id","approval_status"] as const) {
+      for (const key of ["scheduled_date","scheduled_time","assigned_employee_id","estimated_hours","approval_status"] as const) {
         const before = editing[key];
         update = before == null ? update.is(key,null) : update.eq(key,before);
       }
       const {data,error}=await update.select("id").maybeSingle();
       if(liveScope.current!==scope)return;
       if(error || data?.id!==editing.id){
-        setSaveError(error ? "Check the job details and employee availability." : "This job changed or access was lost. Refresh Jobs before editing again.");
+        setSaveError(error ? scheduleRejection(error.message)||"Check the job details and employee availability." : "This job changed or access was lost. Refresh Jobs before editing again.");
         return;
       }
       await load();

@@ -2,6 +2,7 @@
 import {createContext,useContext,useEffect,useState} from "react";
 import {useWorkspace} from "@/lib/use-workspace";
 import type {BillingStatus} from "@/lib/billing-plans";
+import {parseBillingStatus} from "@/lib/billing-response";
 function useBillingState(enabled:boolean){
  const {db,workspace,error}=useWorkspace();
  const scope=workspace?workspace.userId+":"+workspace.id+":"+workspace.role:"";
@@ -10,7 +11,7 @@ function useBillingState(enabled:boolean){
  useEffect(()=>{
    if(!enabled)return;
    if(!id||!scope){setResult(null);return;}
-   let active=true,running=false,recheck=false;
+   let active=true,running=false,recheck=false,revision=0,lastStarted=0;
    function publish(billing:BillingStatus|null) {
      if(!active)return;
      const issue=billing?"":"Could not verify subscription status.";
@@ -20,28 +21,30 @@ function useBillingState(enabled:boolean){
    }
    async function load(){
      if(!active||running)return;
-     running=true;
+     running=true;lastStarted=Date.now();const attempt=revision;
      try{
        const r=await db.rpc("workspace_billing_status",{p_business:id});
-       publish(r.error?null:r.data??null);
-     }catch{publish(null)}
+       if(attempt===revision)publish(r.error?null:parseBillingStatus(r.data));
+     }catch{if(attempt===revision)publish(null)}
      finally{
        running=false;
        if(recheck&&active){recheck=false;void load()}
      }
    }
    // A payment callback can arrive while an older status request is in flight.
-   const changed=()=>{if(running)recheck=true;else void load()};
-   const check=()=>{if(document.visibilityState==="visible")void load()};
+   const changed=()=>{revision++;if(running)recheck=true;else void load()};
+   const check=()=>{if(document.visibilityState==="visible"&&Date.now()-lastStarted>=5000)void load()};
    void load();
    const interval=setInterval(check,30000);
    window.addEventListener("focus",check);
+   document.addEventListener("visibilitychange",check);
    window.addEventListener("online",changed);
    window.addEventListener("fh-billing-changed",changed);
    return()=>{
      active=false;
      clearInterval(interval);
      window.removeEventListener("focus",check);
+     document.removeEventListener("visibilitychange",check);
      window.removeEventListener("online",changed);
      window.removeEventListener("fh-billing-changed",changed);
    };
