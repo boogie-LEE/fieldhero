@@ -31,8 +31,8 @@ create function fieldhero_private.emit_leave_update() returns trigger language p
 begin
  if tg_op='INSERT' and new.status='pending' then
   insert into public.leave_update_events(business_id,request_id,recipient_id,kind)
-    select new.business_id,new.id,m.user_id,'pending' from public.business_members m
-    where m.business_id=new.business_id and m.role in ('owner','manager') and m.user_id<>new.requested_by;
+    select distinct new.business_id,new.id,m.user_id,'pending' from public.business_members m
+    where m.business_id=new.business_id and m.role in ('owner','manager') and m.user_id is not null and m.user_id<>new.requested_by;
  elsif tg_op='UPDATE' and new.status in ('approved','rejected') and new.status is distinct from old.status then
   insert into public.leave_update_events(business_id,request_id,recipient_id,kind)
     values(new.business_id,new.id,new.requested_by,new.status);

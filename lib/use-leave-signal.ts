@@ -21,14 +21,13 @@ export function useLeaveSignal(enabled:boolean,onUpdate:()=>void){
     if(initialized&&latest&&latest!==last)callback.current();
     last=latest;initialized=true;
     if(!channel){
-      channel=db.channel("leave-updates:"+id+":"+user+":"+crypto.randomUUID()).on("postgres_changes",{event:"INSERT",schema:"public",table:"leave_update_events",filter:"recipient_id=eq."+user},()=>{void refresh()}).subscribe(status=>{if(alive)setConnected(status==="SUBSCRIBED")});
-      interval=setInterval(()=>{if(document.visibilityState==="visible")void refresh()},30000);
+      channel=db.channel("leave-updates:"+id+":"+user+":"+crypto.randomUUID()).on("postgres_changes",{event:"INSERT",schema:"public",table:"leave_update_events",filter:"recipient_id=eq."+user},()=>{void refresh()}).subscribe(status=>{if(alive){setConnected(status==="SUBSCRIBED");if(status==="SUBSCRIBED")void refresh()}});
     }
    }catch{/* Access or connectivity unavailable; no assumed event. */}
    finally{running=false;if(again&&alive){again=false;void refresh()}}
   }
   const focus=()=>{if(document.visibilityState==="visible")void refresh()};
-  void refresh();window.addEventListener("focus",focus);window.addEventListener("online",focus);document.addEventListener("visibilitychange",focus);
+  interval=setInterval(()=>{if(document.visibilityState==="visible")void refresh()},30000);void refresh();window.addEventListener("focus",focus);window.addEventListener("online",focus);document.addEventListener("visibilitychange",focus);
   return()=>{alive=false;if(interval)clearInterval(interval);if(channel)void db.removeChannel(channel);window.removeEventListener("focus",focus);window.removeEventListener("online",focus);document.removeEventListener("visibilitychange",focus)};
  },[db,id,user,role,enabled]);
  return connected;
