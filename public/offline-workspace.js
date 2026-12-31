@@ -586,13 +586,17 @@ function showError(field,message){
  field.focus();
  field.setCustomValidity(t(message));field.reportValidity();field.setCustomValidity("");
 }
-function connection(reachable){
+// When the worker serves the offline shell for a failed navigation, the
+// address is still the requested page. The phone may still report Wi-Fi.
+let reachable=location.pathname==="/offline-workspace.html";
+function connection(result){
+ if(typeof result==="boolean")reachable=result;
  const online=navigator.onLine&&reachable!==false;
  $("connection").dataset.online=String(online);
  $("connection").textContent=t(!navigator.onLine?"Offline":online?"Online":"No connection");
  $("setup").disabled=busy||!navigator.onLine||prepared;
  $("unlock").disabled=busy||!prepared;
- if(!prepared)$("accessDescription").textContent=t(navigator.onLine?
+ if(!prepared)$("accessDescription").textContent=t(online?
    "Save a copy of your records while you have signal. You can work for up to 8 hours offline.":
    "Connect to the internet and sign in once to prepare this device.");
  if(state)updateControls();
@@ -1009,7 +1013,7 @@ for(const button of document.querySelectorAll("[data-go]"))button.onclick=()=>{
  if(target.tagName==="DETAILS")target.open=true;
  target.scrollIntoView({block:"start"});
 };
-window.addEventListener("online",()=>{connection();void sync()});
+window.addEventListener("online",()=>{connection(true);void sync()});
 window.addEventListener("offline",()=>{connection(false);if(state?.queue.length)say("Saved on this device. Waiting to sync.","wait")});
 window.addEventListener("storage",e=>{if(e.key===null||e.key===store||e.key==="fh-offline-lock")lock()});
 document.addEventListener("visibilitychange",()=>{if(document.hidden)lock()});

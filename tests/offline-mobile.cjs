@@ -22,14 +22,25 @@ module.exports = async function offlineMobile(browser,base) {
       job.status = item.patch.status;
       return r.abort("failed"); // commit accepted, phone loses the response
     });
+    // A failed page navigation keeps its original address even when the
+    // service worker serves the cached workspace over a dead Wi-Fi link.
+    await page.route(base+"/jobs",r=>r.fulfill({path:require("node:path").join(__dirname,"../public/offline-workspace.html"),contentType:"text/html; charset=utf-8"}));
+    await page.goto(base+"/jobs");
+    await page.locator("#connection").filter({hasText:"No connection"}).waitFor();
     await page.goto(base+"/offline-workspace.html");
     await page.waitForFunction(()=>!document.querySelector("#setup").disabled);
     const setup = await page.locator("#setup").boundingBox();
     assert(setup && setup.y+setup.height<=629,"Setup must fit on the first phone screen");
     const secret = "local fictional passphrase";
+    await page.route(base+"/api/offline",r=>r.abort("failed"),{times:1});
+    await page.fill("#pass",secret);
+    await page.click("#setup");
+    await page.getByText(/Check your signal/).waitFor();
+    assert.equal(await page.innerText("#connection"),"No connection");
     await page.fill("#pass",secret);
     await page.click("#setup");
     await page.locator("#workspace").waitFor();
+    assert.equal(await page.innerText("#connection"),"Online");
     assert.equal(await page.locator("#Jobs article").count(),25);
     assert.match(await page.innerText("#coverage"),/30\/40 Jobs/);
     assert.equal(reads,1);
