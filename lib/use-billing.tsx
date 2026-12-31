@@ -2,7 +2,7 @@
 import {createContext,useContext,useEffect,useState} from "react";
 import {useWorkspace} from "@/lib/use-workspace";
 import type {BillingStatus} from "@/lib/billing-plans";
-import {isBillingStatus} from "@/lib/billing-response";
+import {parseBillingStatus} from "@/lib/billing-response";
 function useBillingState(enabled:boolean){
  const {db,workspace,error}=useWorkspace();
  const scope=workspace?workspace.userId+":"+workspace.id+":"+workspace.role:"";
@@ -24,7 +24,7 @@ function useBillingState(enabled:boolean){
      running=true;lastStarted=Date.now();const attempt=revision;
      try{
        const r=await db.rpc("workspace_billing_status",{p_business:id});
-       if(attempt===revision)publish(!r.error&&isBillingStatus(r.data)?r.data:null);
+       if(attempt===revision)publish(r.error?null:parseBillingStatus(r.data));
      }catch{if(attempt===revision)publish(null)}
      finally{
        running=false;
