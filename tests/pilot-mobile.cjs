@@ -60,12 +60,19 @@ async function check(engine, device) {
     });
     page.on("request",observe);
     try {
-      await page.goto(base+"/settings");
+      await page.getByRole("button",{name:"Account menu",exact:true}).tap();
+      await page.locator("#fh-profile-menu").getByRole("link",{name:"Business settings"}).tap();
+      await page.waitForURL(base+"/settings");
       const name = page.getByLabel("Business name",{exact:true});
       await name.waitFor();
-      assert.equal(reads.filter(([p])=>p.endsWith("/business_members")).length,1);
+      assert.equal(reads.length,1,JSON.stringify(reads));
+      assert(reads[0][1]?.includes("logo_url") && reads[0][1].includes("address"));
+      reads.length=0;
+      await page.reload();
+      await name.waitFor();
+      assert.equal(reads.filter(([p])=>p.endsWith("/business_members")).length,1,JSON.stringify(reads));
       const settings=reads.filter(([p])=>p.endsWith("/businesses"));
-      assert.equal(settings.length,2);
+      assert.equal(settings.length,2,JSON.stringify(settings));
       assert(settings.some(([,cols])=>cols?.includes("logo_url")&&cols.includes("address")));
       await name.fill("Fictional edit");
       await name.evaluate(el=>{el.form.requestSubmit();el.form.requestSubmit()});

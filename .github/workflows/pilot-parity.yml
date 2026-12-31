@@ -38,7 +38,7 @@ jobs:
           grep -Fq 'https://eeadtdwzcwdjpcnwasie.supabase.co' middleware.ts
           sed -i 's|https://eeadtdwzcwdjpcnwasie\.supabase\.co|http://127.0.0.1:54321|g' middleware.ts
           npm install --no-audit --no-fund
-          node --test tests/{business-documents,financial-records,workspace-create,offline-deadlines,new-password}.test.cjs
+          node --test tests/{business-documents,financial-records,workspace-create,workspace-session,offline-deadlines,new-password}.test.cjs
           npm run build
           npm install --no-save --package-lock=false playwright@1.58.2
           npx playwright install --with-deps webkit chromium
