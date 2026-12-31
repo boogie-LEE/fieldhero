@@ -1,3 +1,4 @@
+import {packedCount} from "@/lib/pack-stock";
 export type Product={
  id:string;label:string;sku:string;branch:string;sealed:number;loose:number;size:number;rev:number;value:number;
  meta:{price:number;packPrice:number;unit:string;pack:string;barcode:string;brand:string;category:string;variant:string;low:number;supplier:string;expiry:string}
@@ -9,7 +10,7 @@ export type Result={lines?:RecordLine[];total:number;tax:number;cost:number;disc
 export type Entry={id:string;kind:string;actor:string;seq:number;happened:string;staff?:string;emp?:string;event?:string;title?:string;
  request:{bundle?:string;note?:string;ref?:string;start:string;end:string;name:string;type:string;amount:number;terms:string;fee:number;code:string;
    label:string;scope:string;days:number;drop:number;due:number;variance:number;commission:number};result:Result};
-export type Choice={id:string;name:string;date?:string};
+export type Choice={id:string;name:string;date?:string;rate?:number};
 export type Snapshot={role:"owner"|"contractor"|"cashier"|"stock";products:Product[];entries:Entry[];events:Choice[];employees:Choice[];
  links:{id:string;state:string;scope:string;expires:string}[];expenses:number;due:number;title?:string;fee:number;terms?:string;date?:string;time?:string;expires:string;staff?:string};
 export type Command={kind:string;[key:string]:unknown};
@@ -18,7 +19,7 @@ export type DeskProps={data:Snapshot;send:Submit;industry:string;event:string;em
 export const rand=(cents:number)=>new Intl.NumberFormat("en-ZA",{style:"currency",currency:"ZAR"}).format(cents/100);
 export const time=(iso:string)=>new Date(iso).toLocaleString("en-ZA",{timeZone:"Africa/Johannesburg",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
 export const qty=(i:Product)=>i.sealed*i.size+i.loose;
-export const count=(i:Product,n:number,tr:(s:string)=>string)=>i.size>1?Math.floor(n/i.size)+" × "+i.meta.pack+" + "+(n%i.size)+tr(" loose"):n+" × "+i.meta.unit;
+export const count=(i:Product,n:number,tr:(s:string)=>string)=>{const c=packedCount(n,i.size);return i.size>1?(c.negative?"−(":"")+c.packs+" × "+i.meta.pack+" + "+c.loose+tr(" loose")+(c.negative?")":""):n+" × "+i.meta.unit};
 export const sum=<T,>(rows:T[],pick:(e:T)=>number)=>rows.reduce((total,e)=>total+(pick(e)||0),0);
 export const title=(k:string)=>({buy:"Purchase",sale:"Sale",withdraw:"Stock used",waste:"Loss",count:"Stocktake",cashup:"Cash-up",clockIn:"Clock in",clockOut:"Clock out",invite:"Contract",staff:"Staff link",admit:"Check-in"}[k]||k.charAt(0).toUpperCase()+k.slice(1));
 export function cents(v:string){

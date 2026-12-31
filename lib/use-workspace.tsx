@@ -29,7 +29,7 @@ function useWorkspaceState(enabled:boolean){const db=useMemo(()=>createClient(),
        if(expectedUser && next.userId!==expectedUser)throw Error("Sign in again.");
        expectedUser=next.userId;
        setError("");
-       setWorkspace(next);
+       setWorkspace(previous=>previous&&Object.keys(next).every(key=>previous[key as keyof Workspace]===next[key as keyof Workspace])?previous:next);
      }catch(e){
        if(!active||attempt!==sequence)return;
        // A sign-in can resolve while the first getUser is still reading an older
