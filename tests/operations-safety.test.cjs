@@ -1,9 +1,16 @@
-import {test} from "node:test";
-import assert from "node:assert/strict";
-import {inventoryNumber,stockMovement,stockValue,rejectedStockMovement} from "../lib/stock-math.ts";
-import {assignmentIssue,scheduleChanged,scheduleRejection} from "../lib/schedule-safety.ts";
-import {isBillingStatus} from "../lib/billing-response.ts";
-import {lineSubtotal,taxOn,plusTax} from "../lib/record-amounts.ts";
+const {test}=require("node:test");
+const assert=require("node:assert/strict");
+const fs=require("node:fs"),path=require("node:path"),Module=require("node:module");
+function loadTypeScript(relative){
+ const filename=path.resolve(__dirname,relative);
+ let ts;try{ts=require("typescript")}catch(e){if(e.code==="MODULE_NOT_FOUND")return require(filename);throw e}
+ const js=ts.transpileModule(fs.readFileSync(filename,"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+ const m=new Module(filename,module);m._compile(js,filename);return m.exports;
+}
+const {inventoryNumber,stockMovement,stockValue,rejectedStockMovement}=loadTypeScript("../lib/stock-math.ts");
+const {assignmentIssue,scheduleChanged,scheduleRejection}=loadTypeScript("../lib/schedule-safety.ts");
+const {isBillingStatus}=loadTypeScript("../lib/billing-response.ts");
+const {lineSubtotal,taxOn,plusTax}=loadTypeScript("../lib/record-amounts.ts");
 test("crate and fractional stock previews use exact thousandths and cents",()=>{
  assert.deepEqual(stockMovement(48,"-10",210),{ok:true,amount:-10,remaining:38,estimatedCost:2100});
  assert.deepEqual(stockMovement("0.300","-0.100","0.99"),{ok:true,amount:-0.1,remaining:0.2,estimatedCost:0.1});

@@ -1,6 +1,13 @@
-import {test} from "node:test";
-import assert from "node:assert/strict";
-import {packPreview,packedCount,wholeStockCount,shiftPreview} from "../lib/pack-stock.ts";
+const {test}=require("node:test");
+const assert=require("node:assert/strict");
+const fs=require("node:fs"),path=require("node:path"),Module=require("node:module");
+function loadTypeScript(relative){
+ const filename=path.resolve(__dirname,relative);
+ let ts;try{ts=require("typescript")}catch(e){if(e.code==="MODULE_NOT_FOUND")return require(filename);throw e}
+ const js=ts.transpileModule(fs.readFileSync(filename,"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+ const m=new Module(filename,module);m._compile(js,filename);return m.exports;
+}
+const {packPreview,packedCount,wholeStockCount,shiftPreview}=loadTypeScript("../lib/pack-stock.ts");
 const blackLabel={sealed:48,loose:0,size:24,value:1440000};
 test("club: withdraw ten crates without confusing packs and bottles",()=>{
  assert.deepEqual(packPreview(blackLabel,"withdraw","10","0"),{ok:true,sealed:38,loose:0,remaining:912,change:-240,opened:0,costChange:-300000});
