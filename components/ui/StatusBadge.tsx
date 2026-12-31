@@ -16,7 +16,8 @@ const statusMap: Record<string, string> = {
   partial: "bg-blue-50 text-blue-700",
 };
 
-export function StatusBadge({ status }: { status: string }) {
+export function StatusBadge({ status }: { status?: string | null }) {
+  if (!status?.trim()) return null;
   return (
     <span className={`badge ${statusMap[status] || "bg-slate-100 text-slate-600"} capitalize`}>
       {status.replace("-", " ")}
