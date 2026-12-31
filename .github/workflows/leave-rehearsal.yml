@@ -1,0 +1,64 @@
+name: Leave workflow isolated database rehearsal
+on:
+  pull_request:
+    paths:
+      - 'docs/leave-draft/**'
+      - 'tests/leave-calendar.test.cjs'
+      - 'lib/leave-calendar.ts'
+      - 'lib/use-leave-signal.ts'
+      - '.github/workflows/leave-rehearsal.yml'
+permissions:
+  contents: read
+jobs:
+  disposable-postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: disposable_fixture_only
+          POSTGRES_DB: leave_rehearsal
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: disposable_fixture_only
+      PGDATABASE: leave_rehearsal
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Validate isolated PostgreSQL server and schema
+        run: |
+          set -euo pipefail
+          psql -X -v ON_ERROR_STOP=1 -c 'select version(), current_database();'
+          psql -X -v ON_ERROR_STOP=1 -f docs/leave-draft/rehearsal-fixture.sql
+          psql -X -v ON_ERROR_STOP=1 -f docs/leave-draft/leave-review-v2.sql
+          psql -X -v ON_ERROR_STOP=1 -f docs/leave-draft/rehearsal-assertions.sql
+      - name: Concurrent competing decisions
+        shell: bash
+        run: |
+          set -euo pipefail
+          sql() { psql -X -Atq -v ON_ERROR_STOP=1 -c "$1"; }
+          req="$(sql "set role authenticated; set request.jwt.claim.sub = '10000000-0000-0000-0000-000000000004'; select public.request_leave('00000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001',current_date+40,current_date+40,'annual','concurrency test');")"
+          [[ "$req" =~ ^[0-9a-f-]{36}$ ]]
+          set +e
+          sql "set role authenticated; set request.jwt.claim.sub = '10000000-0000-0000-0000-000000000002'; select public.review_leave('00000000-0000-0000-0000-000000000001','$req','approved','manager decision');" > /tmp/manager-test.log 2>&1 &
+          p1=$!
+          sql "set role authenticated; set request.jwt.claim.sub = '10000000-0000-0000-0000-000000000001'; select public.review_leave('00000000-0000-0000-0000-000000000001','$req','rejected','owner decision');" > /tmp/owner-test.log 2>&1 &
+          p2=$!
+          wait "$p1"; a=$?
+          wait "$p2"; b=$?
+          set -e
+          if [[ "$a" == 0 && "$b" != 0 ]]; then grep -q 'Request unavailable' /tmp/owner-test.log; elif [[ "$a" != 0 && "$b" == 0 ]]; then grep -q 'Request unavailable' /tmp/manager-test.log; else cat /tmp/manager-test.log /tmp/owner-test.log; exit 1; fi
+          test "$(sql "select count(*) from leave_update_events where request_id='$req' and recipient_id='10000000-0000-0000-0000-000000000004' and kind in ('approved','rejected');")" = 1
+          echo "PASS: exactly one concurrent decision and recipient event"

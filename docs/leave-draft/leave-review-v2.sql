@@ -18,8 +18,11 @@ create table public.leave_update_events(
 alter table public.leave_update_events enable row level security;
 revoke all on public.leave_update_events from public,anon,authenticated;
 grant select on public.leave_update_events to authenticated;
+create function pilot.leave_event_member(b uuid) returns boolean language sql stable security definer set search_path='' as $select auth.uid() is not null and coalesce(pilot.active_workspace()=b,false) and exists(select 1 from public.business_members m where m.business_id=b and m.user_id=auth.uid())$;
+revoke all on function pilot.leave_event_member(uuid) from public,anon,authenticated;
+grant execute on function pilot.leave_event_member(uuid) to authenticated;
 create policy leave_update_recipient on public.leave_update_events for select to authenticated
- using(recipient_id=(select auth.uid()) and coalesce(pilot.active_workspace()=business_id,false));
+ using(recipient_id=(select auth.uid()) and coalesce(pilot.active_workspace()=business_id,false) and pilot.leave_event_member(business_id));
 create index leave_events_recipient_recent on public.leave_update_events(business_id,recipient_id,created_at desc,id desc);
 -- Only minimal events (never medical notes or payment data) are published; recording uses authenticated RLS.
 do $$begin
@@ -31,8 +34,8 @@ create function pilot.emit_leave_update() returns trigger language plpgsql secur
 begin
  if tg_op='INSERT' and new.status='pending' then
   insert into public.leave_update_events(business_id,request_id,recipient_id,kind)
-    select new.business_id,new.id,m.user_id,'pending' from public.business_members m
-    where m.business_id=new.business_id and m.role in ('owner','manager') and m.user_id<>new.requested_by;
+    select distinct new.business_id,new.id,m.user_id,'pending' from public.business_members m
+    where m.business_id=new.business_id and m.role in ('owner','manager') and m.user_id is not null and m.user_id<>new.requested_by;
  elsif tg_op='UPDATE' and new.status in ('approved','rejected') and new.status is distinct from old.status then
   insert into public.leave_update_events(business_id,request_id,recipient_id,kind)
     values(new.business_id,new.id,new.requested_by,new.status);
@@ -104,5 +107,18 @@ grant execute on function public.request_leave(uuid,uuid,date,date,text,text) to
 create policy self_leave_read on public.leave_requests for select to authenticated using(
  requested_by=(select auth.uid()) and coalesce(pilot.active_workspace()=business_id,false)
 );
+-- An approved absence must also prevent subsequent assignments. The review and job triggers share the same lock.
+create function pilot.guard_leave_job() returns trigger language plpgsql security definer set search_path='' as $
+begin
+ if tg_op='UPDATE' then
+  if row(new.business_id,new.assigned_employee_id,new.scheduled_date,new.status) is not distinct from row(old.business_id,old.assigned_employee_id,old.scheduled_date,old.status) then return new;end if;
+ end if;
+ if new.status not in ('scheduled','in-progress') or new.assigned_employee_id is null or new.scheduled_date is null then return new;end if;
+ perform pg_advisory_xact_lock(hashtextextended(new.business_id::text,20261207));
+ if exists(select 1 from public.leave_requests l where l.business_id=new.business_id and l.employee_id=new.assigned_employee_id and l.status='approved' and l.start_date<=new.scheduled_date and l.end_date>=new.scheduled_date) then raise exception 'Employee has approved leave';end if;
+ return new;
+end$;
+revoke all on function pilot.guard_leave_job() from public,anon,authenticated;
+create trigger zz_pilot_leave_job_guard before insert or update of business_id,assigned_employee_id,scheduled_date,status on public.jobs for each row execute function pilot.guard_leave_job();
 commit;
 -- Rollback is a separately reviewed migration. Do not delete notification history or original dates.
