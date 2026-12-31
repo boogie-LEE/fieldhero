@@ -14,5 +14,8 @@ test("related workflow links preserve route and plan gates",()=>{
 
 test("offline snapshot exposes capped data and never erases drafts on sync failure",()=>{
  const api=read("app/api/offline/route.ts"),offline=read("public/offline-workspace.js");
- assert.match(api,/recordCounts:\{customers:customers.count/);assert.match(api,/count:"exact"/);assert.match(offline,/Partial snapshot/);assert.match(offline,/Unsynced drafts retained/);assert.match(offline,/await request\("\/api\/offline",\{method:"POST"[\s\S]*?await save\(\{\.\.\.state,queue:state.queue.slice\(1\)\}/);
+ assert.match(api,/recordCounts:\{customers:customers.count/);assert.match(api,/count:"exact"/);
+ assert.match(offline,/partial\.length\?t\("Only some records are on this device\."\)/);
+ assert.match(offline,/lock\(\);say\("Access could not be confirmed\. Sign in again\. Encrypted drafts are retained\."/);
+ assert.match(offline,/await request\("\/api\/offline",\{method:"POST"[\s\S]*?if\(receipt\?\.id!==d\.id\|\|receipt\.saved===false\|\|receipt\.error\)throw[\s\S]*?await save\(\{\.\.\.state,snapshot,queue:state\.queue\.slice\(1\)\}/);
 });

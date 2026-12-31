@@ -7,11 +7,12 @@ module.exports = async function offlineMobile(browser,base) {
     const page = await context.newPage(), errors = [], attempts = [], saved = new Set();
     page.setDefaultTimeout(12000);
     page.on("pageerror",e=>errors.push(e.name));
+    let reads = 0;
     const jobs = Array.from({length:30},(_,i)=>({id:"job-"+i,title:"Demo "+i,status:"scheduled"}));
     const snapshot = {userId:"u",businessId:"b",role:"owner",business:{name:"Demo",currency_code:"ZAR"},
-      expires:Date.now()+3600000,customers:[{id:"c",name:"Fictional"}],jobs,quotes:[],invoices:[],recordCounts:{jobs:30}};
+      expires:Date.now()+3600000,customers:[{id:"c",name:"Fictional"}],jobs,quotes:[],invoices:[],recordCounts:{jobs:40}};
     await page.route(base+"/api/offline*",r=>{
-      if(r.request().method()==="GET")return r.fulfill({json:snapshot});
+      if(r.request().method()==="GET"){reads++;return r.fulfill({json:snapshot})}
       const item = r.request().postDataJSON();
       attempts.push(item.id);
       if(saved.has(item.id))return r.fulfill({json:{id:item.id,alreadySaved:true}});
@@ -30,6 +31,11 @@ module.exports = async function offlineMobile(browser,base) {
     await page.click("#setup");
     await page.locator("#workspace").waitFor();
     assert.equal(await page.locator("#Jobs article").count(),25);
+    assert.match(await page.innerText("#coverage"),/30\/40 Jobs/);
+    assert.equal(reads,1);
+    await page.click("#sync");
+    await page.getByText(/Workspace refreshed/).waitFor();
+    assert.equal(reads,2,"No extra download on an empty queue");
     await context.setOffline(true);
     const edit = async index=>{
       await page.locator('[data-go="Jobs"]').click();
