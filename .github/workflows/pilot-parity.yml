@@ -1,0 +1,55 @@
+name: FieldHero beta parity
+on:
+  pull_request:
+    branches: [fieldhero/isolated-pilot-15]
+  push:
+    branches: [fieldhero/isolated-pilot-15]
+permissions:
+  contents: read
+
+jobs:
+  beta:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: build-check-placeholder
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check that main is included in the candidate
+        run: |
+          git merge-base --is-ancestor origin/main HEAD || {
+            echo "::error::The beta is missing commits from main. Reconcile both branches before release."
+            exit 1
+          }
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build isolated test copy
+        run: |
+          mkdir "$RUNNER_TEMP/pilot"
+          git archive HEAD | tar -x -C "$RUNNER_TEMP/pilot"
+          cd "$RUNNER_TEMP/pilot"
+          # Only the test copy points to the loopback fixture. No deploy step or hosted credentials.
+          grep -Fq 'https://eeadtdwzcwdjpcnwasie.supabase.co' middleware.ts
+          sed -i 's|https://eeadtdwzcwdjpcnwasie\.supabase\.co|http://127.0.0.1:54321|g' middleware.ts
+          npm install --no-audit --no-fund
+          node --test tests/{business-documents,financial-records,workspace-create,offline-deadlines,new-password}.test.cjs
+          npm run build
+          npm install --no-save --package-lock=false playwright@1.58.2
+          npx playwright install --with-deps webkit chromium
+      - name: Run mobile WebKit and Chromium against fictional data
+        run: |
+          cd "$RUNNER_TEMP/pilot"
+          node tests/fixtures/local-supabase.cjs &
+          fixture=$!
+          node_modules/.bin/next start --hostname 127.0.0.1 --port 3000 &
+          server=$!
+          trap 'kill "$server" "$fixture" 2>/dev/null || true' EXIT
+          curl --retry-connrefused --retry 10 --retry-delay 1 -fsS http://127.0.0.1:54321/__counts >/dev/null
+          curl --retry-connrefused --retry 15 --retry-delay 1 -fsS http://127.0.0.1:3000/login >/dev/null
+          node tests/pilot-mobile.cjs

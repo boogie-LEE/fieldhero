@@ -18,19 +18,24 @@ export default function InstallApp(){
    if(current&&current!==worker?.controller)setUpdated(true);
    current=worker?.controller;
   };
-  const check=()=>{
-   if(!worker||document.hidden||!navigator.onLine||Date.now()-lastCheck<60000)return;
+  const check=(force=false)=>{
+   if(!worker||document.hidden||!navigator.onLine||(!force&&Date.now()-lastCheck<60000))return;
    lastCheck=Date.now();
    void worker.getRegistration().then(reg=>reg?.update()).catch(()=>{});
   };
+  const resume=()=>check();
+  const reconnect=()=>check(true);
+  // Cover long-running sessions even when a tester never backgrounds the app.
+  const timer=worker?window.setInterval(resume,5*60*1000):undefined;
   worker?.addEventListener("controllerchange",changed);
   void worker?.register("/sw.js",{updateViaCache:"none"}).catch(()=>{});
-  document.addEventListener("visibilitychange",check);
-  window.addEventListener("online",check);
+  document.addEventListener("visibilitychange",resume);
+  window.addEventListener("online",reconnect);
   return()=>{
+    window.clearInterval(timer);
     worker?.removeEventListener("controllerchange",changed);
-    document.removeEventListener("visibilitychange",check);
-    window.removeEventListener("online",check);
+    document.removeEventListener("visibilitychange",resume);
+    window.removeEventListener("online",reconnect);
     window.removeEventListener("beforeinstallprompt",listener);
   };
  },[]);

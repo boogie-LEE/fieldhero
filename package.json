@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "prebuild": "node --test tests/pilot-routes.cjs tests/pilot-offline.cjs tests/app-release.test.cjs tests/offline-service-worker.test.cjs && node scripts/prepare-worker.cjs",
     "build": "next build",
     "start": "next start",
     "lint": "next lint"

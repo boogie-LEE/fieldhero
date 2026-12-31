@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { createClient } from "@/lib/supabase/client";
+import { useEffect, useRef, useState } from "react";
+import { useWorkspace } from "@/lib/use-workspace";
 import { useBusinessCurrency, useSetBusinessCurrency, useSetBusinessTax } from "@/lib/business-context";
 import { useToast } from "@/components/ui/Toast";
 import CompanyBranding from "@/components/CompanyBranding";
@@ -30,76 +30,51 @@ const initialForm: BusinessForm = {
 };
 
 export default function SettingsPage() {
-  const supabase = useMemo(() => createClient(), []);
+  const { db: supabase, workspace, manage } = useWorkspace();
+  const workspaceId = workspace?.id;
+  const savingNow = useRef(false);
   const { push } = useToast();
   const currency = useBusinessCurrency();
   const setBusinessCurrency = useSetBusinessCurrency();
   const setBusinessTax = useSetBusinessTax();
   const [form, setForm] = useState<BusinessForm>(initialForm);
-  const [canEdit, setCanEdit] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [logo, setLogo] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
   const [saving, setSaving] = useState(false);
+  const loading = !workspaceId || form.id !== workspaceId;
+  const canEdit = manage && !loading && !failed;
 
   useEffect(() => {
-    let active = true;
-
+    if (!workspaceId) return;
+    const controller = new AbortController();
     async function load() {
-      const { data: auth, error: authError } = await supabase.auth.getUser();
-      if (authError || !auth.user) {
-        if (active) {
-          push("Please sign in again.", "error");
-          setLoading(false);
-        }
-        return;
-      }
-
-      const { data: membership, error: membershipError } = await supabase
-        .from("business_members")
-        .select("business_id, role")
-        .eq("user_id", auth.user.id)
-        .limit(1)
-        .maybeSingle();
-
-      if (membershipError || !membership) {
-        if (active) {
-          push(membershipError?.message || "No business workspace was found.", "error");
-          setLoading(false);
-        }
-        return;
-      }
-
-      const { data: business, error } = await supabase
-        .from("businesses")
-        .select("id, name, email, phone, address, currency_code, tax_label, tax_rate")
-        .eq("id", membership.business_id)
-        .single();
-
-      if (!active) return;
-      if (error || !business) {
-        push(error?.message || "Could not load business settings.", "error");
-      } else {
+      setFailed(false);
+      try {
+        // Always use the workspace already selected by the signed-in shell.
+        const { data, error } = await supabase.from("businesses")
+          .select("id,name,email,phone,address,currency_code,tax_label,tax_rate,logo_url")
+          .eq("id", workspaceId).abortSignal(controller.signal).single();
+        if (controller.signal.aborted) return;
+        if (error || !data || data.id !== workspaceId) throw Error();
+        setLogo(data.logo_url ?? null);
         setForm({
-          ...initialForm,
-          ...business,
-          email: business.email || "",
-          phone: business.phone || "",
-          address: business.address || "",
-          tax_rate: Number(business.tax_rate || 0),
+          id: data.id, name: data.name ?? "", email: data.email ?? "",
+          phone: data.phone ?? "", address: data.address ?? "",
+          currency_code: data.currency_code || "ZAR", tax_label: data.tax_label || "VAT",
+          tax_rate: Number(data.tax_rate ?? 0),
         });
-        setCanEdit(["owner", "admin", "manager"].includes(membership.role));
+      } catch {
+        if (!controller.signal.aborted) setFailed(true);
       }
-      setLoading(false);
     }
-
-    load();
-    return () => {
-      active = false;
-    };
-  }, [supabase, push]);
+    void load();
+    return () => controller.abort();
+  }, [supabase, workspaceId, retry]);
 
   async function save(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!canEdit) return;
+    if (!canEdit || savingNow.current) return;
     if (form.name.trim().length < 2) {
       push("Business name must contain at least 2 characters.", "error");
       return;
@@ -113,30 +88,32 @@ export default function SettingsPage() {
       return;
     }
 
+    savingNow.current = true;
     setSaving(true);
-    const { error, data:saved } = await supabase
-      .from("businesses")
-      .update({
-        name: form.name.trim(),
-        email: form.email.trim() || null,
-        phone: form.phone.trim() || null,
-        address: form.address.trim() || null,
-        currency_code: form.currency_code,
-        tax_label: form.tax_label.trim() || "Tax",
-        tax_rate: Number(form.tax_rate),
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", form.id).select("id").maybeSingle();
-
-    if (error || !saved) {
-      push(error?.message || "Changes could not be confirmed. Refresh and retry.", "error");
-    } else {
+    try {
+      const { error, data } = await supabase.from("businesses")
+        .update({
+          name: form.name.trim(),
+          email: form.email.trim() || null,
+          phone: form.phone.trim() || null,
+          address: form.address.trim() || null,
+          currency_code: form.currency_code,
+          tax_label: form.tax_label.trim() || "Tax",
+          tax_rate: Number(form.tax_rate),
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", form.id).select("id").maybeSingle();
+      if (error || data?.id !== form.id) throw Error();
       window.dispatchEvent(new Event("fh-business-updated"));
       setBusinessCurrency(form.currency_code);
       setBusinessTax({ rate: Number(form.tax_rate), label: form.tax_label.trim() || "Tax" });
       push("Business settings saved.");
+    } catch {
+      push("Changes could not be confirmed. Check your connection and try again.", "error");
+    } finally {
+      savingNow.current = false;
+      setSaving(false);
     }
-    setSaving(false);
   }
 
   return (
@@ -150,32 +127,37 @@ export default function SettingsPage() {
       </div>
 
       <p className="text-sm">Use sample details only. <a href="/dashboard" className="underline">Change business type on your dashboard</a>.</p>
-      <CompanyBranding/>
-      {loading ? (
+      {canEdit && <CompanyBranding key={form.id} initialLogo={logo}/>}
+      {failed ? (
+        <div role="alert" className="card p-5 space-y-3">
+          <p>Could not load business settings. Check your connection and try again.</p>
+          <button type="button" className="btn-secondary" onClick={()=>setRetry(n=>n+1)}>Retry settings</button>
+        </div>
+      ) : loading ? (
         <div className="card h-64 animate-pulse" />
       ) : (
         <form className="card p-5 space-y-4" onSubmit={save}>
           <div>
             <label className="label" htmlFor="business-name">Business name</label>
             <input id="business-name" className="input" required minLength={2} maxLength={120}
-              disabled={!canEdit} value={form.name}
+              disabled={!canEdit || saving} value={form.name}
               onChange={(e) => setForm({ ...form, name: e.target.value })} />
           </div>
           <div className="grid sm:grid-cols-2 gap-3">
             <div>
               <label className="label" htmlFor="business-email">Business email</label>
-              <input id="business-email" className="input" type="email" disabled={!canEdit}
+              <input id="business-email" className="input" type="email" disabled={!canEdit || saving}
                 value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
             </div>
             <div>
               <label className="label" htmlFor="business-phone">Business phone</label>
-              <input id="business-phone" className="input" disabled={!canEdit}
+              <input id="business-phone" className="input" disabled={!canEdit || saving}
                 value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
             </div>
           </div>
           <div>
             <label className="label" htmlFor="business-address">Business address</label>
-            <textarea id="business-address" className="input" rows={2} disabled={!canEdit}
+            <textarea id="business-address" className="input" rows={2} disabled={!canEdit || saving}
               value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} />
           </div>
           <div className="border-t border-slate-100 pt-4">
@@ -185,7 +167,7 @@ export default function SettingsPage() {
           <div className="grid sm:grid-cols-3 gap-3">
             <div>
               <label className="label" htmlFor="currency">Currency</label>
-              <select id="currency" className="input" disabled={!canEdit} value={form.currency_code}
+              <select id="currency" className="input" disabled={!canEdit || saving} value={form.currency_code}
                 onChange={(e) => setForm({ ...form, currency_code: e.target.value })}>
                 <option value="ZAR">South African Rand (ZAR)</option>
                 <option value="USD">US Dollar (USD)</option>
@@ -199,13 +181,13 @@ export default function SettingsPage() {
             </div>
             <div>
               <label className="label" htmlFor="tax-label">Tax label</label>
-              <input id="tax-label" className="input" disabled={!canEdit} value={form.tax_label}
+              <input id="tax-label" className="input" disabled={!canEdit || saving} value={form.tax_label}
                 onChange={(e) => setForm({ ...form, tax_label: e.target.value })} placeholder="VAT" />
             </div>
             <div>
               <label className="label" htmlFor="tax-rate">Default tax rate (%)</label>
               <input id="tax-rate" className="input" type="number" min="0" max="100" step="0.01"
-                disabled={!canEdit} value={form.tax_rate}
+                disabled={!canEdit || saving} value={form.tax_rate}
                 onChange={(e) => setForm({ ...form, tax_rate: Number(e.target.value) })} />
             </div>
           </div>
