@@ -6,6 +6,7 @@ const base = "http://127.0.0.1:3000", fixture = "http://127.0.0.1:54321";
 async function check(engine, device) {
   const browser = await engine.launch({headless:true});
   try {
+    await require("./offline-mobile.cjs")(browser,base);
     const ctx = await browser.newContext({...devices[device], serviceWorkers:"block", reducedMotion:"reduce"});
     const page = await ctx.newPage();
     page.setDefaultTimeout(15000);
@@ -43,6 +44,10 @@ async function check(engine, device) {
     await page.getByRole("button",{name:"Sign in",exact:true}).tap();
     await page.waitForURL("**/dashboard");
     await page.getByText("Fictional Navigation Job",{exact:true}).first().waitFor();
+    const task = page.getByRole("link",{name:"Open offline workspace",exact:true});
+    await task.waitFor();
+    assert.equal(await task.getAttribute("href"),"/offline-workspace.html");
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
     // A hard navigation makes one shell membership lookup and one settings read
     // for both the form and the logo. The server may decline an update with no row.
     const reads = [], edits = [];

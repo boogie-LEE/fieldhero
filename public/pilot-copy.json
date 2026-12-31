@@ -2110,5 +2110,29 @@
  "Offline workspace ready": [
   "Vanlyn werkruimte gereed",
   "Indawo yokusebenza isilungile"
+ ],
+ "Sign in with your private tester card. Use sample data only.": [
+  "Meld met jou private toetskaart aan. Gebruik net voorbeelddata.",
+  "Ngena ngemininingwane esekhadini lakho lokuhlola eliyimfihlo. Sebenzisa idatha eyisibonelo kuphela."
+ ],
+ "Use the email on your private tester card.": [
+  "Gebruik die e-posadres op jou private toetskaart.",
+  "Sebenzisa i-imeyili esekhadini lakho lokuhlola eliyimfihlo."
+ ],
+ "Try a sample job offline": [
+  "Probeer ’n voorbeeldtaak vanlyn",
+  "Zama umsebenzi oyisibonelo ungaxhunyiwe"
+ ],
+ "Prepare your device online. Turn off Wi-Fi and mobile data, then open Jobs. Change a scheduled job to In progress and save.": [
+  "Berei jou toestel aanlyn voor. Skakel Wi-Fi en mobiele data af en maak Werk oop. Verander ’n geskeduleerde taak na Besig en stoor dit.",
+  "Lungisa idivayisi yakho uxhumeke ku-inthanethi. Vala i-Wi-Fi nedatha yeselula, bese uvula Imisebenzi. Shintsha umsebenzi ohleliwe ube Kuyaqhubeka bese ulondoloza."
+ ],
+ "Reconnect and keep the workspace open until the waiting count reaches zero.": [
+  "Koppel weer en hou die werkruimte oop totdat die aantal wagtende veranderings nul is.",
+  "Phinda uxhumeke bese ugcina indawo yokusebenza ivuliwe kuze kungabe kusalindile lutho."
+ ],
+ "Open offline workspace": [
+  "Maak vanlyn werkruimte oop",
+  "Vula indawo yokusebenza engaxhunyiwe"
  ]
 }

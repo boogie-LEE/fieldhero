@@ -93,6 +93,16 @@ export default function DashboardPage() {
         </p>
       )}
 
+      {manager&&!loading&&!error&&!workspaceError&&recentJobs.some(job=>job.status==="scheduled")&&
+        !recentJobs.some(job=>job.status==="in-progress")&&(
+        <section className="card p-4 text-sm" aria-labelledby="pilot-practice">
+          <h2 id="pilot-practice" className="font-semibold">{tr("Try a sample job offline")}</h2>
+          <p className="mt-1">{tr("Prepare your device online. Turn off Wi-Fi and mobile data, then open Jobs. Change a scheduled job to In progress and save.")}</p>
+          <p className="mt-1">{tr("Reconnect and keep the workspace open until the waiting count reaches zero.")}</p>
+          <a href="/offline-workspace.html" className="btn-primary mt-3 min-h-11">{tr("Open offline workspace")}</a>
+        </section>
+      )}
+
       <div className="fh-metric-grid">
         {visibleCards.map(card=><Link href={card.href} key={tr(card.label)} className="card fh-metric"><span className={`fh-metric-icon ${card.color}`}><card.icon size={19}/></span><div className="min-w-0 flex-1"><p className="text-xs text-slate-500">{tr(card.label)}</p><p className="fh-metric-value">{loading?"—":card.value}</p></div><ArrowRight size={16} className="shrink-0 text-slate-400"/></Link>)}
       </div>
