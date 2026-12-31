@@ -9,7 +9,7 @@ async function check(engine, device) {
     const ctx = await browser.newContext({...devices[device], serviceWorkers:"block", reducedMotion:"reduce"});
     const page = await ctx.newPage();
     page.setDefaultTimeout(15000);
-    const errors = [], unexpected = [];
+    const errors = [], unexpected = [], localAliases = new Set();
     page.on("pageerror", e=>errors.push(e.name));
     const expires = new Date(Date.now()+86400000).toISOString();
     let ended = false;
@@ -23,6 +23,13 @@ async function check(engine, device) {
           contentType:"application/json",body:JSON.stringify(ended?null:status)});
       }
       if ([base,fixture].includes(url.origin)) return route.continue();
+      // Next may spell the local app host as localhost in asset or prefetch URLs.
+      // Resolve only local GETs to our running test server, never an external host.
+      if (url.origin === "http://localhost:3000" && route.request().method()==="GET") {
+        localAliases.add(route.request().resourceType()+" "+url.pathname);
+        url.hostname="127.0.0.1";
+        return route.continue({url:url.href});
+      }
       unexpected.push(url.origin);
       return route.abort();
     });
@@ -36,6 +43,40 @@ async function check(engine, device) {
     await page.getByRole("button",{name:"Sign in",exact:true}).tap();
     await page.waitForURL("**/dashboard");
     await page.getByText("Fictional Navigation Job",{exact:true}).first().waitFor();
+    // A hard navigation makes one shell membership lookup and one settings read
+    // for both the form and the logo. The server may decline an update with no row.
+    const reads = [], edits = [];
+    const observe = req=>{
+      const u = new URL(req.url());
+      if (u.origin===fixture && req.method()==="GET" &&
+          ["/rest/v1/businesses","/rest/v1/business_members"].includes(u.pathname))
+        reads.push([u.pathname,u.searchParams.get("select")]);
+    };
+    const endpoint = fixture+"/rest/v1/businesses*";
+    await page.route(endpoint, route=>{
+      if(route.request().method()!=="PATCH") return route.fallback();
+      edits.push(new URL(route.request().url()).searchParams.get("id"));
+      return route.fulfill({headers:{"access-control-allow-origin":base},json:[]});
+    });
+    page.on("request",observe);
+    try {
+      await page.goto(base+"/settings");
+      const name = page.getByLabel("Business name",{exact:true});
+      await name.waitFor();
+      assert.equal(reads.filter(([p])=>p.endsWith("/business_members")).length,1);
+      const settings=reads.filter(([p])=>p.endsWith("/businesses"));
+      assert.equal(settings.length,2);
+      assert(settings.some(([,cols])=>cols?.includes("logo_url")&&cols.includes("address")));
+      await name.fill("Fictional edit");
+      await name.evaluate(el=>{el.form.requestSubmit();el.form.requestSubmit()});
+      await page.getByText(/Changes could not be confirmed/).waitFor();
+      assert.deepEqual(edits,["eq.20000000-0000-4000-8000-000000000001"]);
+      assert.equal(await name.inputValue(),"Fictional edit");
+      console.log("Confirmed scoped settings reads, duplicate-submit lock and failed-save feedback.");
+    } finally {
+      page.off("request",observe);
+      await page.unroute(endpoint);
+    }
     await page.goto(base+"/subscriptions");
     await page.getByText("Pilot trial",{exact:true}).waitFor();
     await page.getByText(/Checkout and automatic renewal are disabled/).waitFor();
@@ -48,6 +89,7 @@ async function check(engine, device) {
     assert.equal(await page.locator("[data-fh-page-content]").count(),0);
     assert.deepEqual(errors,[]);
     assert.deepEqual(unexpected,[]);
+    if(localAliases.size) console.log("Local GET aliases", [...localAliases]);
     console.log(device+" passed beta sign-in, reporting, save recovery, billing and end of access");
   } finally { await browser.close(); }
 }
