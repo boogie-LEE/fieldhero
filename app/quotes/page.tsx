@@ -116,7 +116,7 @@ export default function QuotesPage() {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user||user.id!==workspace.userId||liveScope.current!==scope) { setSaveError("Session or workspace changed. Reopen the record.");return; }
     const payload = {
-      customer_id:form.customer_id,quote_number:form.quote_number,status:form.status,notes:form.notes||null,
+      customer_id:form.customer_id,quote_number:String(form.quote_number).trim(),status:form.status,notes:form.notes||null,
       line_items: lineItems,
       subtotal: calculatedSubtotal,
       total: plusTax(calculatedSubtotal,taxAmount),
@@ -124,9 +124,14 @@ export default function QuotesPage() {
       valid_until: form.valid_until || null,
     };
     if (editing) {
-      const {data,error}=await supabase.from("quotes").update(payload).eq("business_id",workspace.id).eq("id",editing.id).eq("status",editing.status).select("id").maybeSingle();
+      let query=supabase.from("quotes").update(payload).eq("business_id",workspace.id).eq("id",editing.id).eq("status",editing.status)
+         .eq("customer_id",editing.customer_id).eq("subtotal",editing.subtotal).eq("total",editing.total).eq("tax",editing.tax);
+       for(const [field,previous] of Object.entries({quote_number:editing.quote_number,valid_until:editing.valid_until,notes:editing.notes,line_items:editing.line_items==null?null:JSON.stringify(editing.line_items)})){
+         query=previous==null?query.is(field,null):query.eq(field,previous);
+       }
+       const {data,error}=await query.select("id").maybeSingle();
       if(liveScope.current!==scope)return;
-      if (error||!data) setSaveError(error?.message||"Record changed or access unavailable. Refresh and try again.");
+      if (error||!data) setSaveError("Could not confirm the update. Refresh the quote and review its latest details before retrying.");
       else { setItems((p) => p.map((x) => (x.id === editing.id ? { ...x, ...payload } : x))); push("Quote updated"); setModal(false); }
     } else {
       const data = await insertFinancialRecord(supabase, "quotes", {

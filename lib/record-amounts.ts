@@ -14,10 +14,14 @@ export function validAmount(value: number) {
   const cents = Math.round(value * 100);
   return value >= 0 && Number.isSafeInteger(cents) && cents / 100 === value;
 }
+function documentDecimal(value:number|string){
+ if(typeof value==="string"&&!/^\d+(?:\.\d{1,8})?$/.test(value.trim()))return null;
+ return decimal(Number(value));
+}
 export function lineSubtotal(items: {qty: number|string; rate: number|string}[]) {
   let sum = BigInt(0);
   for (const item of items) {
-    const qty = decimal(Number(item.qty)), rate = decimal(Number(item.rate));
+    const qty = documentDecimal(item.qty), rate = documentDecimal(item.rate);
     if (qty === null || rate === null) return NaN;
     sum += qty * rate;
   }

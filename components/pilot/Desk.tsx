@@ -12,8 +12,8 @@ import {title,rand,time,type Snapshot,type Command,type Result} from "./model";
 const tabs=["stock","sell","team","events","results","alerts"];
 const hex=(buf:ArrayBuffer)=>Array.from(new Uint8Array(buf),v=>v.toString(16).padStart(2,"0")).join("");
 const empty={products:[],entries:[],links:[],events:[],employees:[],expenses:0,due:0};
-type Props={business?:string;industry?:string;capability?:string};
-export default function Desk({business,industry="service",capability}:Props){
+type Props={business?:string;actor?:string;industry?:string;capability?:string};
+export default function Desk({business,actor,industry="service",capability}:Props){
  const tr=useCopy();
  const db=useMemo(()=>createClient(),[]);
  const [data,setData]=useState<Snapshot|null>(null),[event,setEvent]=useState(""),[emp,setEmp]=useState("");
@@ -22,7 +22,8 @@ export default function Desk({business,industry="service",capability}:Props){
  const [url,share]=useState(""),[pending,queue]=useState<Command|null>(null),[done,finish]=useState(false);
  const [receipt,setReceipt]=useState(""),[reload,key]=useState(0);
  const completed=useRef(false),lock=useRef(false),cache=useRef<Snapshot|null>(null),top=useRef<HTMLDivElement>(null);
- const keyName=business?"fh-pilot-draft:"+business:"";
+ const keyName=business&&actor?"fh-pilot-draft:"+business+":"+actor:"";
+ const [legacyDraft,setLegacyDraft]=useState(false);
  const t=["Stock","Sell","Team","Events","Results","Alerts","Refresh","Employee","Job or event","Saved","Clock in","Clock out"].map(tr);
  const load=useCallback(async()=>{
   const past=cache.current?.entries||[];
@@ -40,7 +41,8 @@ export default function Desk({business,industry="service",capability}:Props){
   if(q&&tabs.includes(q))go(q);
   try{
 
-   const draft=keyName&&sessionStorage.getItem(keyName);if(draft)queue(JSON.parse(draft));
+   const draft=keyName&&sessionStorage.getItem(keyName);if(draft){const parsed=JSON.parse(draft);if(parsed?.business===business&&typeof parsed.id==="string"&&typeof parsed.kind==="string")queue(parsed)}
+    setLegacyDraft(!!(business&&sessionStorage.getItem("fh-pilot-draft:"+business)));
   }catch{}
   void refresh();
   function online(){if(!completed.current&&!lock.current)void refresh()}
@@ -106,7 +108,8 @@ export default function Desk({business,industry="service",capability}:Props){
  return <div lang={lang} className="space-y-4 text-sm break-words" style={{overflowWrap:"anywhere",scrollMarginTop:"5rem"}} ref={top}>
  {error&&<div role="alert" className="card p-3 border-amber-400">{tr(error)} <button className="underline" disabled={busy} onClick={refresh}>{t[6]}</button></div>}
  {message&&<div role="status" className="card p-3 border-emerald-400"><strong>{message}</strong>{sale&&<Receipt row={sale}/>}</div>}
- {pending&&!busy&&<div className="card p-4 space-y-2"><strong>{tr("Unconfirmed ·")} {tr(title(pending.kind))}</strong>
+ {legacyDraft&&<p role="status" className="card p-3">{tr("An older draft could not be matched to this user. It was not restored or deleted. Check the register before recording that movement again.")}</p>}
+  {pending&&!busy&&<div className="card p-4 space-y-2"><strong>{tr("Unconfirmed ·")} {tr(title(pending.kind))}</strong>
  {Array.isArray(pending.lines)&&pending.lines.map((line:{item:string;packs:number;singles:number})=><p key={line.item}>{data?.products.find(p=>p.id===line.item)?.label} · {line.packs} {tr("packs +")} {line.singles} {tr("loose")}</p>)}
  <p>{tr("Check the audit trail before discarding. A retry uses the original reference and rejects changed stock.")}</p>
  <button className="btn-primary" onClick={()=>send(pending,true)}>{tr("Retry sync")}</button>{" "}
