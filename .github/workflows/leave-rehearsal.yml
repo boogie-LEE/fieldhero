@@ -62,3 +62,44 @@ jobs:
           if [[ "$a" == 0 && "$b" != 0 ]]; then grep -q 'Request unavailable' /tmp/owner-test.log; elif [[ "$a" != 0 && "$b" == 0 ]]; then grep -q 'Request unavailable' /tmp/manager-test.log; else cat /tmp/manager-test.log /tmp/owner-test.log; exit 1; fi
           test "$(sql "select count(*) from leave_update_events where request_id='$req' and recipient_id='10000000-0000-0000-0000-000000000004' and kind in ('approved','rejected');")" = 1
           echo "PASS: exactly one concurrent decision and recipient event"
+
+  local-supabase-transport:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+      - name: Rehearse authenticated Realtime delivery on isolated local Supabase
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          repo="$PWD"
+          scratch="$(mktemp -d)"
+          cd "$scratch"
+          sb() { npx --yes supabase@2.81.3 "$@"; }
+          sb --version
+          sb init --help >/dev/null
+          sb init
+          sb start --help >/dev/null
+          trap 'sb stop >/dev/null 2>&1 || true; cd "$repo"; rm -rf "$scratch"' EXIT
+          if ! sb start > "$scratch/start.log" 2>&1; then
+            echo 'Local Supabase startup failed. No hosted resources were accessed.'
+            grep -Ei 'failed|error|timeout|not found|unavailable' "$scratch/start.log" | cut -c1-200 | tail -10 || true
+            exit 1
+          fi
+          sb status --help >/dev/null
+          sb status --output json > "$scratch/status.json"
+          sb migration new --help >/dev/null
+          sb migration new leave_review_v2
+          migration="$(find "$scratch/supabase/migrations" -maxdepth 1 -name '*_leave_review_v2.sql' -type f)"
+          test -n "$migration"
+          cp "$repo/docs/leave-draft/leave-review-v2.sql" "$migration"
+          echo "CLI generated migration: $(basename "$migration")"
+          npm install --prefix "$scratch" --no-save --no-package-lock --ignore-scripts @supabase/supabase-js@2.105.0
+          cp "$repo/docs/leave-draft/rehearsal-realtime.cjs" "$scratch/rehearsal-realtime.cjs"
+          node "$scratch/rehearsal-realtime.cjs" "$scratch/status.json" "$repo/docs/leave-draft/rehearsal-fixture.sql" "$migration"
