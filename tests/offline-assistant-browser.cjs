@@ -3,6 +3,7 @@ const assert=require("node:assert/strict");
 module.exports=async function verifyOffline(browser,owner,base,fixture){
  assert.equal(base,"http://127.0.0.1:3000");
  assert.equal(fixture,"http://127.0.0.1:54321");
+ await require("./offline-mobile.cjs")(browser,base);
  const storageState=await owner.context().storageState();
  const context=await browser.newContext({storageState,viewport:{width:375,height:740},serviceWorkers:"block"});
  const page=await context.newPage();
@@ -100,7 +101,7 @@ module.exports=async function verifyOffline(browser,owner,base,fixture){
    await page.getByText("Pending: 1",{exact:true}).waitFor();
    await page.reload();
    await unlock();
-   await page.getByText(/all pending drafts synchronized/).waitFor();
+   await page.getByText(/All changes confirmed online/).waitFor();
    await page.getByText("Pending: 0",{exact:true}).waitFor();
    assert.deepEqual(attempts,[attempts[0],attempts[0]]);
    assert.equal(receipts[1].alreadySaved,true);
