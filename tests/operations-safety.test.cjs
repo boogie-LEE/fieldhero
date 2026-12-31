@@ -9,7 +9,7 @@ function loadTypeScript(relative){
 }
 const {inventoryNumber,stockMovement,stockValue,rejectedStockMovement}=loadTypeScript("../lib/stock-math.ts");
 const {assignmentIssue,scheduleChanged,scheduleRejection}=loadTypeScript("../lib/schedule-safety.ts");
-const {isBillingStatus}=loadTypeScript("../lib/billing-response.ts");
+const {isBillingStatus,parseBillingStatus}=loadTypeScript("../lib/billing-response.ts");
 const {lineSubtotal,taxOn,plusTax}=loadTypeScript("../lib/record-amounts.ts");
 test("crate and fractional stock previews use exact thousandths and cents",()=>{
  assert.deepEqual(stockMovement(48,"-10",210),{ok:true,amount:-10,remaining:38,estimatedCost:2100});
@@ -49,6 +49,10 @@ test("scheduler checks shift hours, cross-midnight, adjacent jobs, unknown time 
 test("billing response must be typed and an inactive workspace cannot report enabled features",()=>{
  const base={status:"active",active:true,pro:true,enterprise:false,plan:"pro",paid_plan:"pro",trial_ends_at:null,period_end:"2027-02-01T00:00:00Z",staff_count:2,employee_limit:15};
  assert.equal(isBillingStatus(base),true);
+ const livePilot={status:"trialing",plan:"enterprise",period_end:"2027-01-20T00:00:00Z",trial_ends_at:"2027-01-20T00:00:00Z",active:true,pro:true,enterprise:true,internal_testing:false,staff_count:0};
+ assert.deepEqual(parseBillingStatus(livePilot),{...livePilot,paid_plan:null,employee_limit:null});
+ assert.equal(parseBillingStatus({...livePilot,active:"true"}),null);
+ assert.equal(parseBillingStatus({...base,paid_plan:undefined}),null);
  assert.equal(isBillingStatus({...base,active:false,pro:false,enterprise:false}),true);
  assert.equal(isBillingStatus({...base,internal_testing:true,plan:"enterprise",enterprise:true,employee_limit:null,paid_plan:null}),true);
  for(const bad of [null,[],{...base,active:"false"},{...base,pro:"true"},{...base,active:false},{...base,staff_count:-1},{...base,employee_limit:"15"},{...base,internal_testing:"true"}])assert.equal(isBillingStatus(bad),false);

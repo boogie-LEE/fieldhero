@@ -10,3 +10,12 @@ export function isBillingStatus(value:unknown):value is BillingStatus{
   optionalText(b.plan)&&optionalText(b.paid_plan)&&optionalText(b.trial_ends_at)&&optionalText(b.period_end)&&
   (b.internal_testing===undefined||typeof b.internal_testing==="boolean");
 }
+
+// The isolated pilot's verified RPC intentionally omits paid-plan and seat-limit fields.
+// Normalize only that trialing response, never infer access or feature flags.
+export function parseBillingStatus(value:unknown):BillingStatus|null{
+ if(!value||typeof value!=="object"||Array.isArray(value))return null;
+ const record=value as Record<string,unknown>;
+ const normalized=record.status==="trialing"?{...record,paid_plan:record.paid_plan===undefined?null:record.paid_plan,employee_limit:record.employee_limit===undefined?null:record.employee_limit}:record;
+ return isBillingStatus(normalized)?normalized:null;
+}
