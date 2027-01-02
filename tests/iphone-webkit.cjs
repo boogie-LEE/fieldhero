@@ -29,6 +29,7 @@ const base="http://127.0.0.1:3000", fixture="http://127.0.0.1:54321";
     await require("./report-mobile.cjs")(page,base,fixture);
     await require("./workspace-save-mobile.cjs")(page,base,fixture);
     await require("./financial-mobile.cjs")(page,base,fixture);
+    await require("./assistant-responsive.cjs")(page,base,fixture);
     await require("./subscription-mobile.cjs")(page,base,fixture);
     assert.deepEqual(errors,[],"Unhandled page errors");
     assert.deepEqual(external,[],"Unexpected remote requests in local billing flow");
