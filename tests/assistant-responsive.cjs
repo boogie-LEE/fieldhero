@@ -69,7 +69,10 @@ module.exports=async function assistantResponsive(page,base,fixture){
   await page.locator(".fh-chat-composer input[type=checkbox]").check();await send.click();
   await page.getByText("Fictional assistant response.",{exact:true}).waitFor();assert.equal(providerCalls,1);assert.equal(providerBody.fictionalOnly,true);assert.deepEqual(providerBody.history,[]);assert.equal(providerBody.prompt,"Fictional example for a training business.");
   assert.equal(await page.locator(".fh-chat-composer input[type=checkbox]").isChecked(),false);
+  // Wait for the final usage refresh and mutation lifecycle before restoring fixture routes.
+  await page.waitForFunction(()=>{const b=document.querySelector('.fh-assistant-toolbar button[aria-label="Save conversation"]');return b&&!b.disabled});
   await page.evaluate(theme=>{if(theme)localStorage.setItem("fh-theme",theme);else localStorage.removeItem("fh-theme")},priorTheme);
+  admin=false;await page.reload();await page.getByRole("button",{name:"Quotation",exact:true}).waitFor();await page.waitForLoadState("networkidle");
   console.log("Assistant responsive: 320/375/390/430px dark mode, one template picker, no initial jump or nested scroll, private tabs lazy, unsaved drafts retained; local mode makes no upstream calls and fictional test mode requires consent.");
  } finally {page.off("request",watch);await page.unroute(usage);await page.unroute(provider);await page.unroute(history);if(previous)await page.setViewportSize(previous)}
 };

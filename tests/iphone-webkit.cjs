@@ -11,7 +11,8 @@ const base="http://127.0.0.1:3000", fixture="http://127.0.0.1:54321";
     const ctx=await browser.newContext({...devices["iPhone 13 Mini"],serviceWorkers:"block",reducedMotion:"reduce"});
     const page=await ctx.newPage();
     const errors=[];
-    page.on("pageerror",e=>errors.push(e.name));
+    page.on("pageerror",e=>{errors.push(e.name);console.error("Page error (local fixture)",String(e.message).replace(/\?[^\s)]+/g,"?[redacted]"),String(e.stack||"").split("\n").slice(0,4).join("\n"));});
+    page.on("requestfailed",r=>{const u=new URL(r.url());if([base,fixture].includes(u.origin))console.log("Fixture request failed",r.method(),u.origin+u.pathname,r.failure()?.errorText);});
     const external=[];
     await ctx.route(/^https?:/,route=>{
       const origin=new URL(route.request().url()).origin;
