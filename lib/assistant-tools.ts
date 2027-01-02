@@ -8,9 +8,9 @@ const rounded=(n:bigint,d:bigint)=>(n+d/2n)/d;
 export function calculateQuote(lines:QuoteLine[],taxRate:string){
  if(!lines.length||lines.length>50)throw Error("Add 1–50 items.");
  const rate=scaled(taxRate,2,3);if(rate>BigInt(10000))throw Error("Tax must be 0–100%.");
- const totals=lines.map(l=>{if(!l.description.trim()||l.description.trim().length>300)throw Error("Enter each description.");const qty=scaled(l.qty,3,6),price=scaled(l.rate,2,8);if(qty<=BigInt(0))throw Error("Quantity must be positive.");return rounded(qty*price,BigInt(1000));});
- const sub=totals.reduce((a,b)=>a+b,BigInt(0)),tax=rounded(sub*rate,BigInt(10000));if(sub+tax>BigInt(10000000000))throw Error("Quote amount exceeds limit.");
- return {subtotal:Number(sub)/100,tax:Number(tax)/100,total:Number(sub+tax)/100,amounts:totals.map(v=>Number(v)/100)};
+ const products=lines.map(l=>{if(!l.description.trim()||l.description.trim().length>300)throw Error("Enter each description.");const qty=scaled(l.qty,3,6),price=scaled(l.rate,2,8);if(qty<=BigInt(0))throw Error("Quantity must be positive.");return qty*price;});
+ const totals=products.map(p=>rounded(p,1000n));const sub=rounded(products.reduce((a,b)=>a+b,0n),1000n),tax=rounded(sub*rate,10000n);if(sub+tax>BigInt(10000000000))throw Error("Quote amount exceeds limit.");
+ return {subtotal:Number(sub)/100,tax:Number(tax)/100,total:Number(sub+tax)/100,amounts:totals.map(v=>Number(v)/100),adjustment:Number(sub-totals.reduce((x,y)=>x+y,0n))/100};
 }
 export function calculateBusiness(revenue:string,expenses:string,jobs:string){
  const r=scaled(revenue,2,10),e=scaled(expenses,2,10);if(!/^[0-9]{1,8}$/.test(jobs))throw Error("Enter a whole number of jobs.");const n=Number(jobs);

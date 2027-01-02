@@ -1,0 +1,39 @@
+name: Quote precision isolated rehearsal
+on:
+  pull_request:
+    paths:
+      - 'docs/finance-rounding/**'
+      - '.github/workflows/quote-precision.yml'
+permissions:
+  contents: read
+jobs:
+  disposable-quote-database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: disposable_fixture_only
+          POSTGRES_DB: quotation_rehearsal
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: disposable_fixture_only
+      PGDATABASE: quotation_rehearsal
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Rehearse quote precision and authorization
+        run: |
+          set -euo pipefail
+          psql -X -v ON_ERROR_STOP=1 -f docs/finance-rounding/fixture.sql
+          psql -X -v ON_ERROR_STOP=1 -f docs/finance-rounding/assistant-quote-v2.sql
+          psql -X -v ON_ERROR_STOP=1 -f docs/finance-rounding/assertions.sql

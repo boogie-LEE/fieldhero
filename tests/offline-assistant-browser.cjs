@@ -9,6 +9,7 @@ module.exports=async function verifyOffline(browser,owner,base,fixture){
  const page=await context.newPage();
  page.setDefaultTimeout(12000);
  try{
+   await require("./assistant-responsive.cjs")(page,base,fixture);
    let pilot=false,remaining=30,requests=[];
    const headers={"access-control-allow-origin":base};
    await page.route(fixture+"/rest/v1/rpc/assistant_usage*",r=>r.request().method()==="OPTIONS"?r.continue():

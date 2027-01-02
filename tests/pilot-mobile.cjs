@@ -11,7 +11,8 @@ async function check(engine, device) {
     const page = await ctx.newPage();
     page.setDefaultTimeout(15000);
     const errors = [], unexpected = [], localAliases = new Set();
-    page.on("pageerror", e=>errors.push(e.name));
+    page.on("pageerror",e=>{errors.push(e.name);console.error("Page error (local fixture)",String(e.message).replace(/\?[^\s)]+/g,"?[redacted]"),String(e.stack||"").split("\n").slice(0,4).join("\n"));});
+    page.on("requestfailed",r=>{const u=new URL(r.url());if([base,fixture].includes(u.origin))console.log("Fixture request failed",r.method(),u.origin+u.pathname,r.failure()?.errorText);});
     const expires = new Date(Date.now()+86400000).toISOString();
     let ended = false;
     await ctx.route(/^https?:/, route=>{
@@ -95,6 +96,7 @@ async function check(engine, device) {
     await require("./report-mobile.cjs")(page,base,fixture);
     await require("./workspace-save-mobile.cjs")(page,base,fixture);
     await require("./financial-mobile.cjs")(page,base,fixture);
+    await require("./assistant-responsive.cjs")(page,base,fixture);
     ended = true;
     await page.evaluate(()=>window.dispatchEvent(new Event("fh-billing-changed")));
     await page.getByRole("heading",{name:"Beta workspace unavailable"}).waitFor();
