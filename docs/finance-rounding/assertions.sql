@@ -31,3 +31,8 @@ do $$declare b uuid:='20000000-0000-0000-0000-000000000001';q uuid;i uuid;begin
  begin perform public.convert_accepted_quote(b,'50000000-0000-0000-0000-000000000002');raise exception 'Invalid total converted';exception when raise_exception then if sqlerrm<>'Check customer and quote totals.' then raise;end if;end;
 end$$;
 reset role;select 'PASS: canonical and legacy accepted quote convert once; invalid amount denied';
+
+set role authenticated;set request.jwt.claim.sub='10000000-0000-0000-0000-000000000002';
+do $$begin begin perform public.convert_accepted_quote('20000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001');raise exception 'Employee conversion allowed';exception when raise_exception then if sqlerrm<>'Access denied' then raise;end if;end;end$$;
+reset role;
+select 'PASS: employee cannot convert accepted quotations';

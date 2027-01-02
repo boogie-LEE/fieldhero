@@ -36,6 +36,7 @@ CREATE OR REPLACE FUNCTION public.convert_accepted_quote(p_business uuid, p_quot
 AS $function$
 declare q public.quotes;result uuid;
 begin
+if auth.uid() is null or not coalesce(pilot.manages(p_business),false) then raise exception 'Access denied';end if;
 select * into strict q from public.quotes where business_id=p_business and id=p_quote and status='accepted' for update;
 if q.job_id is not null and not exists(select from public.jobs where id=q.job_id and customer_id=q.customer_id and business_id=p_business and status='completed' and approval_status='approved') then raise exception 'Complete and approve the linked job with its original customer first.';end if;
 select id into result from public.invoices where business_id=p_business and quote_id=q.id;
