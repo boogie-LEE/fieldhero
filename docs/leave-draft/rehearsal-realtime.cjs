@@ -24,18 +24,23 @@ async function user(role){
  const client=createClient(url,anon,opts);
  const login=await client.auth.signInWithPassword({email,password});
  if(login.error||!login.data.user)throw Error("Fixture sign-in failed: "+role);
+ await client.realtime.setAuth(login.data.session.access_token);
  return {id:login.data.user.id,client,role};
 }
 function stream(client,recipient,events) {
- const channel=client.channel("leave-test-"+randomUUID()).on("postgres_changes",{event:"INSERT",schema:"public",table:"leave_update_events",filter:"recipient_id=eq."+recipient},event=>events.push(event.new));
- const ready=new Promise((resolve,reject)=>{
-  const timer=setTimeout(()=>reject(Error("Subscription timed out")),20000);
-  channel.subscribe(state=>{
-   if(state==="SUBSCRIBED"){clearTimeout(timer);resolve();}
-   else if(state==="CHANNEL_ERROR"||state==="TIMED_OUT"){clearTimeout(timer);reject(Error("Subscription failed: "+state));}
-  });
+ let socketReady=false,changesReady=false;
+ let resolveReady,rejectReady;
+ const ready=new Promise((resolve,reject)=>{resolveReady=resolve;rejectReady=reject;});
+ const timer=setTimeout(()=>rejectReady(Error("Replication readiness timed out: socket="+socketReady+", changes="+changesReady)),30000);
+ function confirm(){if(socketReady&&changesReady){clearTimeout(timer);resolveReady();}}
+ const channel=client.channel("leave-test-"+randomUUID()).on("system","*",payload=>{
+   if(payload.extension==="postgres_changes"&&payload.status==="ok"){changesReady=true;confirm();}
+ }).on("postgres_changes",{event:"INSERT",schema:"public",table:"leave_update_events",filter:"recipient_id=eq."+recipient},event=>events.push(event.new));
+ channel.subscribe(state=>{
+   if(state==="SUBSCRIBED"){socketReady=true;confirm();}
+   else if(state==="CHANNEL_ERROR"||state==="TIMED_OUT"){clearTimeout(timer);rejectReady(Error("Subscription failed: "+state));}
  });
- return {ready,close:()=>client.removeChannel(channel)};
+ return {ready,close:()=>{clearTimeout(timer);return client.removeChannel(channel)}};
 }
 async function until(events,predicate,msg){
  for(let i=0;i<80;i++){const found=events.find(predicate);if(found)return found;await pause(250);}
@@ -58,6 +63,9 @@ async function until(events,predicate,msg){
   const request=await employee.client.rpc("request_leave",{p_business:business,p_employee:profile,p_start:requested,p_end:requested,p_type:"annual",p_note:"Fictional leave note"});
   if(request.error||!request.data)throw Error("Local employee RPC failed: "+request.error?.message);
   const req=request.data;
+  const managerRead=await manager.client.from("leave_update_events").select("id,kind").eq("request_id",req);
+  if(managerRead.error||managerRead.data?.filter(x=>x.kind==="pending").length!==1)throw Error("Pending recipient event is not visible through authenticated Data API");
+  console.log("PASS: manager can read exactly one pending event via Data API");
   await until(managerEvents,x=>x.request_id===req&&x.kind==="pending","Manager did not receive pending Realtime event");
   const review=await manager.client.rpc("review_leave_alternative",{p_business:business,p_id:req,p_start:alternative,p_end:alternative,p_note:"Fictional alternative reason"});
   if(review.error)throw Error("Local review RPC failed: "+review.error.message);
