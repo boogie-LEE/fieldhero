@@ -21,7 +21,7 @@ export function useLeaveSignal(enabled:boolean,onUpdate:()=>void){
     if(initialized&&latest&&latest!==last)callback.current();
     last=latest;initialized=true;
     if(!channel){
-      channel=db.channel("leave-updates:"+id+":"+user+":"+crypto.randomUUID()).on("postgres_changes",{event:"INSERT",schema:"public",table:"leave_update_events",filter:"recipient_id=eq."+user},()=>{void refresh()}).subscribe(status=>{if(alive){setConnected(status==="SUBSCRIBED");if(status==="SUBSCRIBED")void refresh()}});
+      channel=db.channel("leave-updates:"+id+":"+user+":"+crypto.randomUUID()).on("system",{},(payload:{extension?:string;status?:string})=>{if(alive&&payload.extension==="postgres_changes"&&payload.status==="ok"){setConnected(true);void refresh()}}).on("postgres_changes",{event:"INSERT",schema:"public",table:"leave_update_events",filter:"recipient_id=eq."+user},()=>{void refresh()}).subscribe(status=>{if(alive){if(status!=="SUBSCRIBED")setConnected(false);else void refresh()}});
     }
    }catch{/* Access or connectivity unavailable; no assumed event. */}
    finally{running=false;if(again&&alive){again=false;void refresh()}}
