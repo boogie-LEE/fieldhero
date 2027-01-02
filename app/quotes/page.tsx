@@ -179,7 +179,9 @@ export default function QuotesPage() {
   async function confirmDelete() {
     if(!delTarget||!workspace||!["owner","admin","manager"].includes(workspace.role)||deleting||liveScope.current!==scope)return;
     setDeleting(true);
-    const {data,error}=await supabase.from("quotes").delete().eq("business_id",workspace.id).eq("id",delTarget.id).eq("status",delTarget.status).select("id").maybeSingle();
+    let query=supabase.from("quotes").delete().eq("business_id",workspace.id).eq("id",delTarget.id).eq("status",delTarget.status).neq("status","accepted").eq("customer_id",delTarget.customer_id).eq("subtotal",delTarget.subtotal).eq("total",delTarget.total).eq("tax",delTarget.tax);
+    for(const [field,previous] of Object.entries({quote_number:delTarget.quote_number,valid_until:delTarget.valid_until,notes:delTarget.notes,line_items:delTarget.line_items==null?null:JSON.stringify(delTarget.line_items)}))query=previous==null?query.is(field,null):query.eq(field,previous);
+    const {data,error}=await query.select("id").maybeSingle();
     if(liveScope.current!==scope){setDeleting(false);return;}
     if(error||!data)push(error?.message||"Record changed or access unavailable. Refresh and try again.","error");
     else { setItems((p) => p.filter((x) => x.id !== delTarget.id)); push("Quote deleted"); }
