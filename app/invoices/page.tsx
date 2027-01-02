@@ -19,6 +19,7 @@ import { Receipt, Plus, Pencil, Trash2, Bell, CheckCircle2 } from "lucide-react"
 import type { Invoice, Customer, LineItem } from "@/lib/types";
 import { useBusinessCurrency, useBusinessTax, useBusinessRole } from "@/lib/business-context";
 
+type ReviewedInvoice=Invoice & {stored_status: string};
 const empty = { customer_id: "", invoice_number: "", line_items: [] as LineItem[], tax: 0, amount_paid: 0, status: "unpaid", due_date: "" };
 
 function invoiceStatus(total: number, amountPaid: number, dueDate?: string | null) {
@@ -43,7 +44,7 @@ export default function InvoicesPage() {
   const liveScope=useRef(scope);liveScope.current=scope;
   const requestSequence=useRef(0),saveLock=useRef(false);
   const [customerError,setCustomerError]=useState("");
-  const [items, setItems] = useState<Invoice[]>([]);
+  const [items, setItems] = useState<ReviewedInvoice[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const customerById=useMemo(()=>new Map(customers.map(c=>[c.id,c])),[customers]);
   const [modal, setModal] = useState(false);
@@ -52,7 +53,7 @@ export default function InvoicesPage() {
   const draft=useRecordDraft("invoice",modal&&!editing,form);
   const [saveError,setSaveError]=useState("");
   const [saving, setSaving] = useState(false);
-  const [delTarget, setDelTarget] = useState<Invoice | null>(null);
+  const [delTarget, setDelTarget] = useState<ReviewedInvoice | null>(null);
   const [deleting, setDeleting] = useState(false);
 
   async function load() {
@@ -66,7 +67,7 @@ export default function InvoicesPage() {
     if(sequence!==requestSequence.current||liveScope.current!==scope)return;
     if(i.error){setLoadError("Unable to load invoices. Please retry.");setLoading(false);return;}
     setItems((i.data || []).map((invoice) => ({
-      ...invoice,
+      ...invoice,stored_status:invoice.status,
       status: ["draft","cancelled","void"].includes(invoice.status)?invoice.status:invoiceStatus(Number(invoice.total || 0), Number(invoice.amount_paid || 0), invoice.due_date),
     })));
     setCustomers(c.data || []);
@@ -167,13 +168,13 @@ export default function InvoicesPage() {
       const {data,error}=await query.select("id").maybeSingle();
       if(liveScope.current!==scope)return;
       if (error||!data) setSaveError("Could not confirm the update. Refresh the invoice and review its latest details before retrying.");
-      else { setItems((p) => p.map((x) => (x.id === editing.id ? { ...x, ...payload } : x))); push("Invoice updated"); setModal(false); }
+      else { setItems((p) => p.map((x) => (x.id === editing.id ? { ...x, ...payload,stored_status:payload.status } : x))); push("Invoice updated"); setModal(false); }
     } else {
       const data = await insertFinancialRecord(supabase, "invoices", {
         ...payload, id: form.createId, user_id: user.id, business_id: workspace.id,
       });
       if(liveScope.current!==scope)return;
-      setItems((p) => [data, ...p.filter(row => row.id !== data.id)]);
+      setItems((p) => [{...data,stored_status:data.status}, ...p.filter(row => row.id !== data.id)]);
       draft.clear();push("Invoice created");setModal(false);
     }
     }catch(error){
@@ -182,13 +183,15 @@ export default function InvoicesPage() {
     finally{saveLock.current=false;setSaving(false);}
   }
 
-  async function markPaid(i: Invoice) {
+  async function markPaid(i: ReviewedInvoice) {
     if(!workspace||!["owner","admin","manager"].includes(workspace.role)||i.business_id!==workspace.id||liveScope.current!==scope)return;
     const paidAt = new Date().toISOString();
-    const {data,error}=await supabase.from("invoices").update({status:"paid",amount_paid:i.total,paid_at:paidAt}).eq("business_id",workspace.id).eq("id",i.id).eq("total",i.total).eq("amount_paid",i.amount_paid).in("status",["unpaid","overdue","partial"]).select("id").maybeSingle();
+    let query=supabase.from("invoices").update({status:"paid",amount_paid:i.total,paid_at:paidAt}).eq("business_id",workspace.id).eq("id",i.id).eq("total",i.total).eq("amount_paid",i.amount_paid).eq("status",i.stored_status).in("status",["unpaid","overdue","partial"]).eq("customer_id",i.customer_id).eq("subtotal",i.subtotal).eq("tax",i.tax);
+    for(const [field,previous] of Object.entries({invoice_number:i.invoice_number,due_date:i.due_date,paid_at:i.paid_at,line_items:i.line_items==null?null:JSON.stringify(i.line_items)}))query=previous==null?query.is(field,null):query.eq(field,previous);
+    const {data,error}=await query.select("id").maybeSingle();
     if(liveScope.current!==scope)return;
     if(error||!data){push(error?.message||"Invoice changed or access unavailable. Refresh and try again.","error");await load();return;}
-    setItems(p=>p.map(x=>x.id===i.id?{...x,status:"paid",amount_paid:i.total,paid_at:paidAt}:x));push("Marked as paid");
+    setItems(p=>p.map(x=>x.id===i.id?{...x,status:"paid",stored_status:"paid",amount_paid:i.total,paid_at:paidAt}:x));push("Marked as paid");
   }
 
   function reminder(i: Invoice) {
@@ -204,7 +207,9 @@ export default function InvoicesPage() {
   async function confirmDelete() {
     if(!delTarget||!workspace||!["owner","admin","manager"].includes(workspace.role)||deleting||liveScope.current!==scope)return;
     setDeleting(true);
-    const {data,error}=await supabase.from("invoices").delete().eq("business_id",workspace.id).eq("id",delTarget.id).eq("total",delTarget.total).eq("amount_paid",delTarget.amount_paid).select("id").maybeSingle();
+    let query=supabase.from("invoices").delete().eq("business_id",workspace.id).eq("id",delTarget.id).eq("total",delTarget.total).eq("amount_paid",delTarget.amount_paid).eq("status",delTarget.stored_status).eq("customer_id",delTarget.customer_id).eq("subtotal",delTarget.subtotal).eq("tax",delTarget.tax);
+    for(const [field,previous] of Object.entries({invoice_number:delTarget.invoice_number,due_date:delTarget.due_date,paid_at:delTarget.paid_at,line_items:delTarget.line_items==null?null:JSON.stringify(delTarget.line_items)}))query=previous==null?query.is(field,null):query.eq(field,previous);
+    const {data,error}=await query.select("id").maybeSingle();
     if(liveScope.current!==scope){setDeleting(false);return;}
     if(error||!data)push(error?.message||"Record changed or access unavailable. Refresh and try again.","error");
     else { setItems((p) => p.filter((x) => x.id !== delTarget.id)); push("Invoice deleted"); }
