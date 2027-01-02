@@ -1,0 +1,57 @@
+name: Database performance and industry stock rehearsal
+on:
+  pull_request:
+    paths:
+      - 'docs/reliability-20270102/**'
+      - '.github/workflows/reliability-rehearsal.yml'
+permissions:
+  contents: read
+jobs:
+  disposable-db:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: disposable_fixture_only
+          POSTGRES_DB: fh_reliability
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: disposable_fixture_only
+      PGDATABASE: fh_reliability
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Rehearse scoped indexes and permissions
+        shell: bash
+        run: |
+          set -euo pipefail
+          psql -X -v ON_ERROR_STOP=1 -f docs/leave-draft/rehearsal-fixture.sql
+          psql -X -v ON_ERROR_STOP=1 -f docs/leave-draft/leave-review-v2.sql
+          psql -X -v ON_ERROR_STOP=1 -f docs/reliability-20270102/main-indexes.sql
+          psql -X -v ON_ERROR_STOP=1 -c "select 1/(case when count(*)=3 then 1 else 0 end) as main_indexes_pass from pg_indexes where schemaname='public' and indexname in ('leave_events_request_id_idx','leave_requests_workspace_start_idx','leave_requests_requester_review_idx');"
+          if [[ -f docs/pilot/operations.sql ]]; then
+            psql -X -v ON_ERROR_STOP=1 -f docs/reliability-20270102/beta-fixture.sql
+            psql -X -v ON_ERROR_STOP=1 -f docs/reliability-20270102/beta-indexes.sql
+            psql -X -v ON_ERROR_STOP=1 -f docs/reliability-20270102/beta-assertions.sql
+          fi
+      - name: Rehearse exact Beta industry operations with fictional identities
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ ! -f docs/pilot/operations.sql ]]; then echo 'Main does not include the isolated industry operations module.'; exit 0; fi
+          createdb fh_industry
+          export PGDATABASE=fh_industry
+          psql -X -v ON_ERROR_STOP=1 -f docs/reliability-20270102/industry-fixture.sql
+          psql -X -v ON_ERROR_STOP=1 -f docs/pilot/operations.sql
+          psql -X -v ON_ERROR_STOP=1 -f tests/pilot-desk.sql
+          psql -X -v ON_ERROR_STOP=1 -f docs/reliability-20270102/industry-assertions.sql
