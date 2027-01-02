@@ -11,3 +11,7 @@ test("offline calculator logic can run without a network",()=>{const elements={}
 
 const {whatsappNumber,whatsappLink}=load("lib/whatsapp.ts");
 test("WhatsApp drafts require opt-in and normalize South African mobile numbers",()=>{assert.equal(whatsappNumber("082 123 4567"),"27821234567");assert.equal(whatsappNumber("+27 (82) 123-4567"),"27821234567");assert.equal(whatsappNumber("0027 82 123 4567"),"27821234567");assert.equal(whatsappNumber("invalid"),null);assert.equal(whatsappLink("082 123 4567",false,"test"),null);assert.equal(whatsappLink("invalid",true,"test"),null);const url=new URL(whatsappLink("0821234567",true,"Review & send?"));assert.equal(url.origin,"https://wa.me");assert.equal(url.searchParams.get("text"),"Review & send?")});
+
+test("assistant uses the same single aggregate rounding as manual quotations",()=>{
+const q=calculateQuote([{description:"Half cent one",qty:"0.5",rate:"0.01"},{description:"Half cent two",qty:"0.5",rate:"0.01"}],"15");assert.equal(q.subtotal,.01);assert.equal(q.tax,0);assert.equal(q.total,.01);assert.deepEqual(q.amounts,[.01,.01]);assert.equal(q.adjustment,-.01);
+});
