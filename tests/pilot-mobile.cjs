@@ -95,6 +95,7 @@ async function check(engine, device) {
     await require("./report-mobile.cjs")(page,base,fixture);
     await require("./workspace-save-mobile.cjs")(page,base,fixture);
     await require("./financial-mobile.cjs")(page,base,fixture);
+    await require("./assistant-responsive.cjs")(page,base,fixture);
     ended = true;
     await page.evaluate(()=>window.dispatchEvent(new Event("fh-billing-changed")));
     await page.getByRole("heading",{name:"Beta workspace unavailable"}).waitFor();
