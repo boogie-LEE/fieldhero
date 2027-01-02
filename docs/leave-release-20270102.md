@@ -1,0 +1,5 @@
+# Leave review release — 2 January 2027
+
+The rehearsal proposal in docs/leave-draft is archived as the isolated test source. The live migration was applied as `20270102085711_leave_review_v2` (Main) and `20270102085653_leave_review_v2` (Beta). The latter is isolated and must not be applied to Main. No existing leave was backfilled; event history starts at release. Real local Supabase Auth, PostgREST and Realtime integration passed for both (GitHub Actions 53274709036 and 53274715654), as did disposable database authorization and concurrency. Hosted read-only verification confirmed recipient-only RLS, no client writes, no anonymous reads/review and publication. No production test rows or paid services. Main UI merged at 7531cfc9daea93b6ae192d88990e0f82c759e339. Live physical-device app-open/fallback testing remains necessary. Existing plan and pilot seat gates retained.
+
+Rollback: revert UI first if needed; forward migration to restore review RPC while preserving dates and event history. Never delete leave history in a rollback.

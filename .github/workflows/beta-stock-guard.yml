@@ -1,0 +1,39 @@
+name: Beta basic stock permission rehearsal
+on:
+  pull_request:
+    paths:
+      - 'docs/pilot-migrations/stock-guard/**'
+      - '.github/workflows/beta-stock-guard.yml'
+permissions:
+  contents: read
+jobs:
+  rehearsal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: disposable_fixture_only
+          POSTGRES_DB: stock_guard
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: disposable_fixture_only
+      PGDATABASE: stock_guard
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Role and arithmetic tests on isolated PostgreSQL
+        run: |
+          set -euo pipefail
+          psql -X -v ON_ERROR_STOP=1 -f docs/pilot-migrations/stock-guard/fixture.sql
+          psql -X -v ON_ERROR_STOP=1 -f docs/pilot-migrations/stock-guard/migration.sql
+          psql -X -v ON_ERROR_STOP=1 -f docs/pilot-migrations/stock-guard/assertions.sql

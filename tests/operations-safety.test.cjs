@@ -7,7 +7,7 @@ function loadTypeScript(relative){
  const js=ts.transpileModule(fs.readFileSync(filename,"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
  const m=new Module(filename,module);m._compile(js,filename);return m.exports;
 }
-const {inventoryNumber,stockMovement,stockValue,rejectedStockMovement}=loadTypeScript("../lib/stock-math.ts");
+const {inventoryNumber,stockMovement,stockValue,rejectedStockMovement,packEquivalent,wholeStockUnit}=loadTypeScript("../lib/stock-math.ts");
 const {assignmentIssue,scheduleChanged,scheduleRejection}=loadTypeScript("../lib/schedule-safety.ts");
 const {isBillingStatus,parseBillingStatus}=loadTypeScript("../lib/billing-response.ts");
 const {lineSubtotal,taxOn,plusTax}=loadTypeScript("../lib/record-amounts.ts");
@@ -62,4 +62,14 @@ test("documents reject malformed string amounts and keep aggregate tax exact",()
  assert.equal(lineSubtotal([{qty:"0.5",rate:"0.01"},{qty:"0.5",rate:"0.01"}]),0.01);
  const sub=lineSubtotal([{qty:"1.25",rate:"199.99"}]);
  assert.equal(sub,249.99);assert.equal(plusTax(sub,taxOn(sub,15)),287.49);
+});
+
+test("whole units, precise pack contents and explicit beta rollback",()=>{
+ assert.equal(stockMovement(48,"-10",210,true).remaining,38);
+ assert.equal(stockMovement(48,"-0.5",210,true).ok,false);
+ assert.equal(stockMovement(10,"-0.5",1,false).ok,true);
+ assert.equal(packEquivalent("38","24"),"912");assert.equal(packEquivalent("0.123","0.009"),"0.001107");assert.equal(packEquivalent("-0.1","50.125"),"-5.0125");assert.equal(packEquivalent("99999999999.999","9999999.999"),"999999999899990000.000001");
+ assert.equal(wholeStockUnit("crates"),true);assert.equal(wholeStockUnit("kg"),false);
+ for(const message of ["Check quantity and reason. Stock cannot go below zero.","Use a whole number for this unit.","Invalid job"])assert.equal(rejectedStockMovement({code:"P0001",message}),true);
+ for(const message of ["Inactive pilot","Conflicting operation"])assert.equal(rejectedStockMovement({code:"P0001",message}),false);
 });

@@ -12,10 +12,11 @@ export function inventoryNumber(value:string|number,places:2|3):number|null{
  const units=fixed(value,places);
  return units===null?null:Number(units)/10**places;
 }
-export function stockMovement(quantity:number|string,delta:string,unitCost:number|string){
+export function stockMovement(quantity:number|string,delta:string,unitCost:number|string,wholeUnit=false){
  const before=fixed(quantity,3),change=fixed(delta,3,true),cost=fixed(unitCost,2);
  if(before===null||cost===null||change===null||change===0n||change>MAX_DELTA||change< -MAX_DELTA)
   return {ok:false as const,message:"Enter a non-zero movement with up to three decimal places."};
+ if(wholeUnit&&change%Q!==0n)return {ok:false as const,message:"Use a whole number for this unit."};
  const after=before+change;
  if(after<0n)return {ok:false as const,message:"Insufficient stock at the last loaded balance. Refresh or reduce the withdrawal."};
  if(after>MAX)return {ok:false as const,message:"Stock balance exceeds the supported quantity."};
@@ -40,5 +41,15 @@ export function stockValue(items:{quantity:number|string;unit_cost:number|string
 // A known, explicit business rejection means the transaction rolled back.
 // A timeout, unknown error or operation conflict never permits a new operation ID.
 export function rejectedStockMovement(error:{code?:string;message?:string}):boolean{
- return error.code==="P0001"&&["Invalid movement","Insufficient stock","Item unavailable","Restore archived item before recording stock"].includes(error.message||"");
+ return error.code==="P0001"&&["Invalid movement","Insufficient stock","Item unavailable","Restore archived item before recording stock","Check quantity and reason. Stock cannot go below zero.","Use a whole number for this unit.","Invalid job"].includes(error.message||"");
 }
+
+// Exact decimal conversion from crates/bags into their contents; no lossy float products.
+export function packEquivalent(amount:number|string,pack:number|string):string|null{
+ const quantity=fixed(amount,3,true),size=fixed(pack,3);
+ if(quantity===null||size===null||size===0n)return null;
+ const product=quantity*size,sign=product<0n?"-":"",absolute=product<0n?-product:product;
+ const tail=String(absolute%1000000n).padStart(6,"0").replace(/0+$/,'');
+ return sign+String(absolute/1000000n)+(tail?"."+tail:"");
+}
+export function wholeStockUnit(unit:string){return ["crates","birds","bottles","each","cans"].includes(unit)}
