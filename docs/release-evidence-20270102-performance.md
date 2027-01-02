@@ -1,0 +1,7 @@
+# Main/Beta reliability release record
+
+- Main merge 3a1707983b9e192350671b19164e365473a5255c, hosted migration 20270102171538 leave_calendar_read_performance (the exact main-indexes.sql in docs/reliability-20270102). Main CI 53315418335, performance 53315418587, and real leave transport 53315418412 passed.
+- Beta merge 2cddf7c0b9afb8c18a41d70bf3094144b916162e, hosted migration 20270102171630 beta_additive_read_performance (the applied subset in docs/pilot-migrations). Beta CI 53315421413, performance/industry stock 53315421452, real leave transport 53315421421 passed.
+- Full Beta policy consolidation was rehearsed and passed, but combined hosted migration request timed out with no changes applied. The verified additive subset installed 11 indices and the assistant identity initplan optimization; both existing Beta leave-read policies remain intact. Do not rerun the staged beta-indexes.sql as if it were an unapplied migration.
+- Main and Beta shared assistant and leave calculation files verified by blob SHA. Preserve Beta-specific sample leave UI and SQL. No application runtime difference is introduced by this source-history synchronization. No real charges, production test records or private credentials.
+- Remaining manual gates: physical iPhone, participation of all testers, successful live payment only with founder approval, security-definer review and remaining Beta policy advisory.
