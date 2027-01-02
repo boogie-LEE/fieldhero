@@ -78,5 +78,22 @@ async function until(events,predicate,msg){
   if(outsideEvents.length!==0)throw Error("Cross-tenant Realtime event leak");
   if(employeeEvents.filter(e=>e.request_id===req&&e.kind==="approved").length!==1)throw Error("Duplicated recipient event");
   console.log("PASS: real local Supabase Auth, PostgREST and Realtime: manager received pending, employee received approved alternative, outsider denied");
+  const secondDate=date(22);
+  const second=await employee.client.rpc("request_leave",{p_business:business,p_employee:profile,p_start:secondDate,p_end:secondDate,p_type:"annual",p_note:"Fictional decline test"});
+  if(second.error||!second.data)throw Error("Second employee request failed");
+  await until(managerEvents,x=>x.request_id===second.data&&x.kind==="pending","Manager did not receive second pending event");
+  const denied=await employee.client.rpc("review_leave",{p_business:business,p_id:second.data,p_action:"approved",p_note:"Fictional unauthorized review"});
+  if(!denied.error)throw Error("Employee was able to approve their own request");
+  const decline=await manager.client.rpc("review_leave",{p_business:business,p_id:second.data,p_action:"rejected",p_note:"Fictional staffing conflict"});
+  if(decline.error)throw Error("Manager decline failed: "+decline.error.message);
+  await until(employeeEvents,x=>x.request_id===second.data&&x.kind==="rejected","Employee did not receive decline event");
+  const duplicate=await manager.client.rpc("review_leave",{p_business:business,p_id:second.data,p_action:"approved",p_note:"Fictional duplicate decision"});
+  if(!duplicate.error)throw Error("Previously declined request accepted a second decision");
+  const deniedRows=await outsider.client.from("leave_update_events").select("id").eq("request_id",second.data);
+  if(deniedRows.error||deniedRows.data.length)throw Error("Decline event crossed workspace boundary");
+  await pause(1000);
+  if(outsideEvents.length||employeeEvents.filter(e=>e.request_id===second.data&&e.kind==="rejected").length!==1)throw Error("Duplicate or exposed decline notification");
+  console.log("PASS: second real transport request, manager decline, employee notification, self-review and duplicate decision denied");
+
  }finally {await Promise.all(subscriptions.map(s=>s.close()));await Promise.all([employee,manager,outsider].map(u=>u.client.auth.signOut()));}
 })().then(()=>process.exit(0),err=>{console.error(err.message);process.exit(1)});
