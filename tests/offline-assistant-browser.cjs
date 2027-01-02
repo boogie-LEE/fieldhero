@@ -9,6 +9,8 @@ module.exports=async function verifyOffline(browser,owner,base,fixture){
  const page=await context.newPage();
  page.setDefaultTimeout(12000);
  try{
+   // This context starts at about:blank. Establish the fixture origin without mounting the authenticated shell twice.
+   await page.goto(base+"/offline-assistant.html");
    await require("./assistant-responsive.cjs")(page,base,fixture);
    let pilot=false,remaining=30,requests=[];
    const headers={"access-control-allow-origin":base};
