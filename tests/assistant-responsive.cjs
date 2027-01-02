@@ -11,8 +11,11 @@ module.exports=async function assistantResponsive(page,base,fixture){
  await page.route(history,r=>r.request().method()==="GET"?r.fulfill({headers,json:[]}):r.fallback());
  page.on("request",watch);
  try {
-  await page.goto(base+"/assistant");const priorTheme=await page.evaluate(()=>localStorage.getItem("fh-theme"));
-  await page.evaluate(()=>localStorage.setItem("fh-theme","dark"));await page.reload();
+  // Set the fixture theme on the already loaded same-origin page. Reloading a freshly mounted page interrupted the WebKit auth handshake.
+  assert.equal(new URL(page.url()).origin,base);
+  await page.waitForLoadState("networkidle");
+  const priorTheme=await page.evaluate(()=>localStorage.getItem("fh-theme"));
+  await page.evaluate(()=>localStorage.setItem("fh-theme","dark"));await page.goto(base+"/assistant");
   const quotation=page.getByRole("button",{name:"Quotation",exact:true});
   await quotation.waitFor();await page.waitForFunction(()=>document.documentElement.classList.contains("fh-dark"));
   for(const width of [320,375,390,430]){await page.setViewportSize({width,height:740});await layout();assert.equal(await page.locator('[data-testid="assistant-template-choices"]').count(),1);assert.equal(await quotation.count(),1);assert.equal(await page.locator(".fh-chat-composer").count(),0);}
@@ -60,7 +63,7 @@ module.exports=async function assistantResponsive(page,base,fixture){
   await page.getByText("Fixture announcement draft with a long private message.",{exact:true}).waitFor();
   await layout();assert.equal(providerCalls,0);
   // Administrator fictional test mode: consent is still required; suggested prompt changes only when unedited.
-  admin=true;await page.reload();const prompt=page.getByRole("textbox",{name:"Fictional prompt"});await prompt.waitFor();
+  await page.waitForLoadState("networkidle");admin=true;await page.reload();const prompt=page.getByRole("textbox",{name:"Fictional prompt"});await prompt.waitFor();
   await page.getByRole("button",{name:"Quotation",exact:true}).click();assert.match(await prompt.inputValue(),/fictional quotation/i);
   await page.getByRole("button",{name:"Job plan",exact:true}).click();assert.match(await prompt.inputValue(),/fictional five-day schedule/i);
   await prompt.fill("Fictional example for a training business.");
